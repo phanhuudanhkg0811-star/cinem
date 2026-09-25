@@ -1,0 +1,24 @@
+# ============================================
+# Root .gitignore
+# ============================================
+
+# --- Environment ---
+.env
+*.env.local
+
+# --- IDE ---
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.DS_Store
+Thumbs.db
+
+# --- OS ---
+*.swp
+*.swo
+*~
+
+# --- Docker ---
+docker-compose.override.yml

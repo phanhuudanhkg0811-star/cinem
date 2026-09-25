@@ -1,0 +1,49 @@
+.PHONY: help dev up down restart logs db-shell clean
+
+help: ## Hiển thị danh sách commands
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
+
+# ---- Development (chạy từng service riêng) ----
+
+dev-db: ## Chạy PostgreSQL bằng Docker
+	docker compose up -d postgres
+
+dev-backend: ## Chạy backend (cần Java 21)
+	cd cinem-backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+
+dev-frontend: ## Chạy frontend (cần Node.js)
+	cd ticket-frontend && npm run dev
+
+# ---- Docker Compose (chạy tất cả) ----
+
+up: ## Khởi động tất cả services
+	docker compose up -d --build
+
+down: ## Dừng tất cả services
+	docker compose down
+
+restart: ## Restart tất cả services
+	docker compose restart
+
+logs: ## Xem logs tất cả services
+	docker compose logs -f
+
+logs-backend: ## Xem logs backend
+	docker compose logs -f backend
+
+logs-frontend: ## Xem logs frontend
+	docker compose logs -f frontend
+
+# ---- Database ----
+
+db-shell: ## Kết nối vào PostgreSQL shell
+	docker compose exec postgres psql -U cinem_user -d cinem_db
+
+db-reset: ## Reset database (xóa volume và khởi tạo lại)
+	docker compose down -v
+	docker compose up -d postgres
+
+# ---- Cleanup ----
+
+clean: ## Xóa tất cả containers, volumes, images
+	docker compose down -v --rmi local
