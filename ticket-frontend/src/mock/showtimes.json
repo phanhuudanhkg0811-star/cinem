@@ -1,0 +1,86 @@
+[
+  {
+    "id": "st-101",
+    "movieId": 1,
+    "cinemaName": "CINEM Landmark 81",
+    "roomName": "Phòng Chiếu 01 (IMAX Laser)",
+    "format": "IMAX 2D",
+    "date": "2026-10-17",
+    "time": "18:45",
+    "priceStandard": 120000,
+    "priceVip": 150000,
+    "priceCouple": 280000
+  },
+  {
+    "id": "st-102",
+    "movieId": 1,
+    "cinemaName": "CINEM Landmark 81",
+    "roomName": "Phòng Chiếu 02 (Dolby Atmos)",
+    "format": "2D Phụ Đề",
+    "date": "2026-10-17",
+    "time": "20:30",
+    "priceStandard": 95000,
+    "priceVip": 120000,
+    "priceCouple": 240000
+  },
+  {
+    "id": "st-103",
+    "movieId": 1,
+    "cinemaName": "CINEM Nguyễn Huệ",
+    "roomName": "Phòng Chiếu 03",
+    "format": "2D Phụ Đề",
+    "date": "2026-10-18",
+    "time": "14:15",
+    "priceStandard": 85000,
+    "priceVip": 110000,
+    "priceCouple": 220000
+  },
+  {
+    "id": "st-201",
+    "movieId": 2,
+    "cinemaName": "CINEM Landmark 81",
+    "roomName": "Phòng Chiếu 04",
+    "format": "2D",
+    "date": "2026-10-17",
+    "time": "19:15",
+    "priceStandard": 90000,
+    "priceVip": 115000,
+    "priceCouple": 230000
+  },
+  {
+    "id": "st-202",
+    "movieId": 2,
+    "cinemaName": "CINEM Nguyễn Huệ",
+    "roomName": "Phòng Chiếu 01",
+    "format": "2D",
+    "date": "2026-10-17",
+    "time": "21:30",
+    "priceStandard": 90000,
+    "priceVip": 115000,
+    "priceCouple": 230000
+  },
+  {
+    "id": "st-301",
+    "movieId": 3,
+    "cinemaName": "CINEM Landmark 81",
+    "roomName": "Phòng Chiếu 05 (Horror Screen)",
+    "format": "2D Phụ Đề",
+    "date": "2026-10-17",
+    "time": "22:00",
+    "priceStandard": 95000,
+    "priceVip": 120000,
+    "priceCouple": 240000
+  },
+  {
+    "id": "st-401",
+    "movieId": 4,
+    "cinemaName": "CINEM Landmark 81",
+    "roomName": "Phòng Chiếu 02",
+    "format": "2D Lồng Tiếng",
+    "date": "2026-10-18",
+    "time": "10:30",
+    "priceStandard": 85000,
+    "priceVip": 105000,
+    "priceCouple": 210000
+  }
+]
