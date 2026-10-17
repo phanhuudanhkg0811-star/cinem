@@ -48,7 +48,7 @@ export default function SeatSelectionPage() {
     loadData();
   }, [showtimeId]);
 
-  // Handler chọn ghế (bọc useCallback để giữ nguyên tham chiếu cho React.memo)
+  // Handler chọn ghế
   const handleSeatClick = useCallback((seat) => {
     setSelectedSeats((prev) => {
       const isAlreadySelected = prev.some((s) => s.id === seat.id);
@@ -137,7 +137,7 @@ export default function SeatSelectionPage() {
   if (!showtime || !movie) {
     return (
       <div className="min-h-screen flex items-center justify-center text-gray-500 bg-[#fdfdfd]">
-        Đang tải sơ đồ phòng chiếu...
+        Đang tải sơ đồ phòng chiếu CINEM...
       </div>
     );
   }
@@ -149,7 +149,7 @@ export default function SeatSelectionPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <Link
             to={`/movies/${movie.id}`}
-            className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-[#f26b38] transition-colors"
+            className="flex items-center gap-1 text-xs font-extrabold text-gray-600 hover:text-[#f26b38] transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Đổi Suất Chiếu</span>
@@ -169,7 +169,7 @@ export default function SeatSelectionPage() {
             </p>
           </div>
 
-          {/* Timer */}
+          {/* Timer Giữ Ghế Redis */}
           <div
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-xs font-bold transition-colors ${
               isUrgent
@@ -202,9 +202,9 @@ export default function SeatSelectionPage() {
         </div>
       )}
 
-      {/* Cinema Room Layout Wrapper */}
+      {/* Cinema Room Layout Wrapper (Nền xám sạch, độ tương phản cao, dễ nhìn) */}
       <div className="max-w-5xl mx-auto px-4 mt-6">
-        <div className="bg-[#151722] rounded-2xl p-6 sm:p-10 shadow-xl border border-gray-800 text-white">
+        <div className="bg-[#f8f9fa] rounded-2xl p-6 sm:p-10 shadow-xs border border-gray-200/90 text-gray-900">
           {/* Screen Curved with Projector Light */}
           <ScreenCurved />
 

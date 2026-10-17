@@ -72,7 +72,7 @@ export default function TicketQRModal({ isOpen = true, ticket, onClose }) {
         </div>
 
         <p className="text-[11px] text-gray-500">
-          Xuất trình mã QR này tại cổng soát vé rạp Galaxy Cinema để vào phòng xem phim.
+          Xuất trình mã QR này tại cổng soát vé rạp CINEM để vào phòng xem phim.
         </p>
 
         <button

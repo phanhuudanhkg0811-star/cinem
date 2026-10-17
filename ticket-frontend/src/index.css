@@ -6,33 +6,35 @@
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Nunito Sans', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: #fdfdfd;
     color: #333333;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.01em;
   }
 }
 
-/* Galaxy Cinema Brand Color Utilities */
+/* CINEM Brand Color Utilities */
 :root {
-  --galaxy-orange: #f26b38;
-  --galaxy-orange-hover: #d9531e;
-  --galaxy-blue: #034ea2;
-  --galaxy-text-dark: #333333;
-  --galaxy-text-muted: #777777;
-  --galaxy-border: #e5e7eb;
+  --cinem-blue: #034ea2;
+  --cinem-orange: #f26b38;
+  --cinem-orange-hover: #d9531e;
+  --cinem-text-dark: #222222;
+  --cinem-text-muted: #6b7280;
+  --cinem-bg-light: #fdfdfd;
+  --cinem-border: #e5e7eb;
 }
 
-/* Custom scrollbar matching Galaxy style */
+/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #f3f4f6;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -44,23 +46,35 @@
   background: #f26b38;
 }
 
-/* Galaxy Cinema specific surfaces */
-.galaxy-card {
-  background-color: #ffffff;
-  border: 1px solid #f1f3f5;
-  transition: all 0.25s ease;
+/* Cinema Seat Realistic Shapes & Ergonomics */
+.cinema-seat-chair {
+  position: relative;
+  border-radius: 6px 6px 3px 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.galaxy-card:hover {
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+.cinema-seat-chair::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: rgba(255, 255, 255, 0.25);
+  pointer-events: none;
 }
 
-.galaxy-title-indicator {
-  display: inline-block;
-  width: 4px;
-  height: 22px;
-  background-color: #034ea2;
-  border-radius: 2px;
-  margin-right: 8px;
-  vertical-align: middle;
+.cinema-seat-chair:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px -1px rgba(242, 107, 56, 0.25);
+}
+
+/* Screen Curve Effect */
+.cinema-screen-arch {
+  height: 8px;
+  background: linear-gradient(90deg, transparent 0%, #034ea2 20%, #f26b38 50%, #034ea2 80%, transparent 100%);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  box-shadow: 0 10px 25px rgba(242, 107, 56, 0.25);
 }

@@ -61,18 +61,18 @@ export default function HomePage() {
     return matchesTab && matchesGenre && matchesSearch;
   });
 
-  // Mock Galaxy Promotions
+  // Mock CINEM Promotions
   const promotions = [
     {
       id: 1,
       title: 'Happy Day - Thứ 3 Vui Vẻ Vé Chỉ Từ 50K',
-      description: 'Áp dụng cho mọi khách hàng xem phim vào ngày Thứ Ba hàng tuần tại mọi cụm rạp Galaxy.',
+      description: 'Áp dụng cho mọi khách hàng xem phim vào ngày Thứ Ba hàng tuần tại toàn bộ cụm rạp CINEM.',
       imageUrl: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?q=80&w=600&auto=format&fit=crop',
       badge: 'Thứ 3 Hàng Tuần',
     },
     {
       id: 2,
-      title: 'Ngày Hội Thành Viên Galaxy Star - Tích Điểm X2',
+      title: 'Ngày Hội Thành Viên CINEM Star - Tích Điểm X2',
       description: 'Nhân đôi điểm thưởng Star Rewards cho toàn bộ giao dịch mua vé và combo bắp nước trực tuyến.',
       imageUrl: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=600&auto=format&fit=crop',
       badge: 'Ưu Đãi Star',
@@ -86,7 +86,7 @@ export default function HomePage() {
     },
   ];
 
-  // Mock Galaxy Cinema Blog / News
+  // Mock CINEM Cinema Blog / News
   const movieNews = [
     {
       id: 1,
@@ -104,7 +104,7 @@ export default function HomePage() {
     },
     {
       id: 3,
-      title: 'Trải nghiệm chuẩn điện ảnh IMAX Laser đỉnh cao tại Galaxy Cinema',
+      title: 'Trải nghiệm chuẩn điện ảnh IMAX Laser đỉnh cao tại CINEM',
       date: '15/10/2026',
       readTime: '5 phút đọc',
       imageUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?q=80&w=600&auto=format&fit=crop',
@@ -132,7 +132,7 @@ export default function HomePage() {
             <div className="absolute inset-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 sm:pb-20">
               <div className="max-w-xl space-y-3">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#f26b38] text-white text-xs font-bold uppercase tracking-wider shadow-sm">
-                  <span>Phim Nổi Bật Galaxy</span>
+                  <span>Phim Nổi Bật CINEM</span>
                 </div>
 
                 <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white uppercase tracking-tight drop-shadow-md">

@@ -58,7 +58,7 @@ export default function FnBComboModal({
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-black text-gray-900 uppercase">
-                Combo Bắp Nước Galaxy
+                Combo Bắp Nước CINEM
               </h3>
               <p className="text-xs text-gray-500">Thưởng thức bắp rang giòn rụm và nước ngọt thơm ngon</p>
             </div>

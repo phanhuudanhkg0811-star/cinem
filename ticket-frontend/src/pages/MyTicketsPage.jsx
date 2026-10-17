@@ -47,7 +47,7 @@ export default function MyTicketsPage() {
                 Vé Của Tôi
               </h1>
               <p className="text-xs text-gray-500 mt-0.5">
-                Quản lý vé điện tử và mã QR xuất trình trực tiếp tại rạp Galaxy Cinema
+                Quản lý vé điện tử và mã QR xuất trình trực tiếp tại rạp CINEM
               </p>
             </div>
           </div>
@@ -134,7 +134,7 @@ export default function MyTicketsPage() {
               {activeTab === 'upcoming' ? 'Bạn chưa có vé sắp chiếu nào' : 'Bạn chưa có lịch sử xem phim'}
             </h3>
             <p className="text-xs text-gray-500 max-w-sm mx-auto">
-              Hãy chọn ngay một bộ phim bom tấn yêu thích trên Galaxy Cinema để trải nghiệm âm thanh và hình ảnh sống động nhất.
+              Hãy chọn ngay một bộ phim bom tấn yêu thích trên rạp CINEM để trải nghiệm âm thanh và hình ảnh sống động nhất.
             </p>
             <div className="pt-2">
               <Link

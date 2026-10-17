@@ -45,7 +45,7 @@ export default function MockPaymentModal({
             Thanh Toán Thành Công!
           </h3>
           <p className="text-xs text-gray-500 mt-1">
-            Vé điện tử Galaxy Cinema đã được lưu và gửi tới bạn
+            Vé điện tử rạp CINEM đã được lưu và gửi tới bạn
           </p>
         </div>
 
@@ -109,7 +109,7 @@ export default function MockPaymentModal({
         </div>
 
         <p className="text-[11px] text-gray-500">
-          Xuất trình mã QR này tại cổng soát vé rạp Galaxy Cinema để vào phòng chiếu.
+          Xuất trình mã QR này tại cổng soát vé rạp CINEM để vào phòng chiếu.
         </p>
 
         {/* Action Buttons */}
