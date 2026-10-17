@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { Film, Search, Play, Ticket, Star, Sparkles, Tv, Heart, QrCode } from 'lucide-react';
+import { Film, Search, Play, Ticket, Star, ChevronLeft, ChevronRight, Gift, Newspaper, Sparkles } from 'lucide-react';
 import movieService from '../services/movieService';
 import MovieCard from '../components/MovieCard';
 import TrailerModal from '../components/TrailerModal';
@@ -13,6 +12,7 @@ export default function HomePage() {
   const [selectedGenre, setSelectedGenre] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [trailerMovie, setTrailerMovie] = useState(null);
+  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
 
   useEffect(() => {
     async function fetchMovies() {
@@ -22,8 +22,31 @@ export default function HomePage() {
     fetchMovies();
   }, []);
 
-  // Featured hero movie
-  const heroMovie = movies.find((m) => m.isFeatured) || movies[0] || null;
+  // Featured movies for banner carousel
+  const bannerMovies = movies.filter((m) => m.backdropUrl) || [];
+
+  // Auto rotate banner every 5 seconds
+  useEffect(() => {
+    if (bannerMovies.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentBannerIndex((prev) => (prev + 1) % bannerMovies.length);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [bannerMovies.length]);
+
+  const activeBannerMovie = bannerMovies[currentBannerIndex] || movies[0] || null;
+
+  const nextBanner = () => {
+    if (bannerMovies.length > 0) {
+      setCurrentBannerIndex((prev) => (prev + 1) % bannerMovies.length);
+    }
+  };
+
+  const prevBanner = () => {
+    if (bannerMovies.length > 0) {
+      setCurrentBannerIndex((prev) => (prev - 1 + bannerMovies.length) % bannerMovies.length);
+    }
+  };
 
   // Distinct genres
   const allGenres = ['all', 'Hành Động', 'Khoa Học Viễn Tưởng', 'Tâm Lý', 'Kinh Dị', 'Hoạt Hình'];
@@ -38,168 +61,243 @@ export default function HomePage() {
     return matchesTab && matchesGenre && matchesSearch;
   });
 
+  // Mock Galaxy Promotions
+  const promotions = [
+    {
+      id: 1,
+      title: 'Happy Day - Thứ 3 Vui Vẻ Vé Chỉ Từ 50K',
+      description: 'Áp dụng cho mọi khách hàng xem phim vào ngày Thứ Ba hàng tuần tại mọi cụm rạp Galaxy.',
+      imageUrl: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?q=80&w=600&auto=format&fit=crop',
+      badge: 'Thứ 3 Hàng Tuần',
+    },
+    {
+      id: 2,
+      title: 'Ngày Hội Thành Viên Galaxy Star - Tích Điểm X2',
+      description: 'Nhân đôi điểm thưởng Star Rewards cho toàn bộ giao dịch mua vé và combo bắp nước trực tuyến.',
+      imageUrl: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=600&auto=format&fit=crop',
+      badge: 'Ưu Đãi Star',
+    },
+    {
+      id: 3,
+      title: 'Ưu Đãi Học Sinh - Sinh Viên & U22 Giá 45K',
+      description: 'Đồng giá vé 45.000 VNĐ cho khán giả dưới 22 tuổi xuất trình thẻ HSSV hoặc CCCD tại quầy.',
+      imageUrl: 'https://images.unsplash.com/photo-1574267432553-4b4628081c31?q=80&w=600&auto=format&fit=crop',
+      badge: 'U22 Giá Tốt',
+    },
+  ];
+
+  // Mock Galaxy Cinema Blog / News
+  const movieNews = [
+    {
+      id: 1,
+      title: 'Giải mã sức hút khổng lồ của siêu bom tấn phòng vé tháng này',
+      date: '17/10/2026',
+      readTime: '4 phút đọc',
+      imageUrl: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=600&auto=format&fit=crop',
+    },
+    {
+      id: 2,
+      title: 'Top 5 tựa phim rạp đáng thưởng thức nhất cùng gia đình và bạn bè',
+      date: '16/10/2026',
+      readTime: '3 phút đọc',
+      imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=600&auto=format&fit=crop',
+    },
+    {
+      id: 3,
+      title: 'Trải nghiệm chuẩn điện ảnh IMAX Laser đỉnh cao tại Galaxy Cinema',
+      date: '15/10/2026',
+      readTime: '5 phút đọc',
+      imageUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?q=80&w=600&auto=format&fit=crop',
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#0b0c0e]">
-      {/* ================= HERO SECTION ================= */}
-      {heroMovie && (
-        <section className="relative w-full h-[520px] lg:h-[600px] overflow-hidden bg-black">
-          {/* Backdrop Image */}
-          <div className="absolute inset-0">
+    <div className="min-h-screen bg-[#fdfdfd] text-[#333333]">
+      {/* ================= HERO BANNER CAROUSEL (GALAXY STYLE) ================= */}
+      {activeBannerMovie && (
+        <section className="relative w-full bg-black overflow-hidden select-none">
+          <div className="relative w-full h-[400px] sm:h-[480px] lg:h-[540px]">
+            {/* Banner Background Image */}
             <img
-              src={heroMovie.backdropUrl}
-              alt={heroMovie.title}
-              className="w-full h-full object-cover object-top opacity-50"
+              src={activeBannerMovie.backdropUrl}
+              alt={activeBannerMovie.title}
+              className="w-full h-full object-cover object-center transition-all duration-700 ease-out"
             />
-            {/* Cinematic Gradient Vignette */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c0e] via-[#0b0c0e]/60 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0b0c0e] via-[#0b0c0e]/80 to-transparent w-full lg:w-3/5" />
-          </div>
 
-          {/* Hero Content */}
-          <div className="relative max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 lg:pb-20">
-            <div className="max-w-2xl space-y-3.5">
-              {/* Badge */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-red-600/20 text-red-400 border border-red-500/30 text-[11px] font-bold uppercase tracking-wider">
-                <span>Phim Tiêu Điểm</span>
-              </div>
+            {/* Gradient Overlays (Clean Cinema Contrast) */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/30" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent w-full md:w-3/5" />
 
-              {/* Title */}
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-none">
-                {heroMovie.title}
-              </h1>
+            {/* Hero Text Information */}
+            <div className="absolute inset-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 sm:pb-20">
+              <div className="max-w-xl space-y-3">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#f26b38] text-white text-xs font-bold uppercase tracking-wider shadow-sm">
+                  <span>Phim Nổi Bật Galaxy</span>
+                </div>
 
-              {/* Meta */}
-              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-zinc-300 font-medium">
-                <span className="flex items-center gap-1 text-amber-400 font-bold">
-                  <Star className="w-3.5 h-3.5 fill-current" />
-                  <span>{heroMovie.rating} / 10</span>
-                </span>
-                <span>•</span>
-                <span>{heroMovie.duration} Phút</span>
-                <span>•</span>
-                <span className="text-zinc-300">{heroMovie.genres.join(', ')}</span>
-                <span>•</span>
-                <span className="px-2 py-0.5 rounded bg-white/10 text-white font-mono text-[11px] font-bold">
-                  {heroMovie.formats.join(' | ')}
-                </span>
-              </div>
+                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white uppercase tracking-tight drop-shadow-md">
+                  {activeBannerMovie.title}
+                </h1>
 
-              {/* Synopsis */}
-              <p className="text-xs sm:text-sm text-zinc-300 line-clamp-3 leading-relaxed max-w-xl">
-                {heroMovie.synopsis}
-              </p>
+                <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-gray-200 font-medium">
+                  <span className="flex items-center gap-1 text-[#f26b38] font-bold">
+                    <Star className="w-4 h-4 fill-[#f26b38]" />
+                    <span className="text-white">{activeBannerMovie.rating} / 10</span>
+                  </span>
+                  <span>•</span>
+                  <span>{activeBannerMovie.duration} Phút</span>
+                  <span>•</span>
+                  <span>{activeBannerMovie.genres.join(', ')}</span>
+                  <span>•</span>
+                  <span className="px-2 py-0.5 rounded bg-white/20 text-white font-mono text-xs font-bold">
+                    {activeBannerMovie.formats.join(' | ')}
+                  </span>
+                </div>
 
-              {/* Actions */}
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <Link
-                  to={`/movies/${heroMovie.id}`}
-                  className="flex items-center gap-2 px-6 py-3 rounded-lg font-bold text-xs sm:text-sm bg-red-600 hover:bg-red-500 active:bg-red-700 text-white transition-colors shadow-md shadow-red-950 cursor-pointer"
-                >
-                  <Ticket className="w-4 h-4" />
-                  <span>Đặt Vé Ngay</span>
-                </Link>
+                <p className="text-xs sm:text-sm text-gray-300 line-clamp-2 leading-relaxed max-w-lg">
+                  {activeBannerMovie.synopsis}
+                </p>
 
-                <button
-                  type="button"
-                  onClick={() => setTrailerMovie(heroMovie)}
-                  className="flex items-center gap-2 px-5 py-3 rounded-lg font-semibold text-xs sm:text-sm bg-[#1a1d26]/80 hover:bg-[#252a36] text-white border border-white/15 transition-colors cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-white" />
-                  <span>Xem Trailer</span>
-                </button>
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                  <Link
+                    to={`/movies/${activeBannerMovie.id}`}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-[#f26b38] hover:bg-[#d9531e] text-white transition-all shadow-md shadow-orange-500/30 cursor-pointer uppercase tracking-wider"
+                  >
+                    <Ticket className="w-4 h-4" />
+                    <span>Mua Vé Ngay</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => setTrailerMovie(activeBannerMovie)}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-white/10 hover:bg-white/20 text-white border border-white/30 backdrop-blur-xs transition-colors cursor-pointer"
+                  >
+                    <Play className="w-4 h-4 fill-white" />
+                    <span>Xem Trailer</span>
+                  </button>
+                </div>
               </div>
             </div>
+
+            {/* Slider Navigation Buttons */}
+            {bannerMovies.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={prevBanner}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-xs"
+                  title="Banner trước"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextBanner}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-xs"
+                  title="Banner kế tiếp"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+
+                {/* Dots indicator */}
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
+                  {bannerMovies.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setCurrentBannerIndex(idx)}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        currentBannerIndex === idx
+                          ? 'w-7 bg-[#f26b38]'
+                          : 'w-2 bg-white/50 hover:bg-white'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </section>
       )}
 
-      {/* ================= GALAXY/CGV STYLE QUICK BOOKING BAR ================= */}
+      {/* ================= GALAXY QUICK BOOKING BAR ================= */}
       <QuickBookingBar movies={movies} />
 
-      {/* ================= FILTER & SEARCH BAR ================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 relative z-10">
-        <div className="bg-[#12141a] rounded-xl p-3 sm:p-4 border border-white/[0.08] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          {/* Segment Control: Now Showing vs Coming Soon */}
-          <div className="flex bg-[#1a1d26] p-1 rounded-lg border border-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => setActiveTab('now_showing')}
-              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                activeTab === 'now_showing'
-                  ? 'bg-red-600 text-white shadow'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Phim Đang Chiếu
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('coming_soon')}
-              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                activeTab === 'coming_soon'
-                  ? 'bg-red-600 text-white shadow'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Phim Sắp Chiếu
-            </button>
+      {/* ================= MOVIE LIST SECTION ================= */}
+      <section id="movies" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-14 sm:mt-16">
+        {/* Galaxy Section Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-gray-200 gap-4">
+          <div className="flex items-center gap-3">
+            <span className="w-1.5 h-7 bg-[#034ea2] rounded-xs" />
+            <div className="flex items-center gap-6">
+              <button
+                type="button"
+                onClick={() => setActiveTab('now_showing')}
+                className={`text-lg sm:text-2xl font-black uppercase tracking-wide transition-colors cursor-pointer ${
+                  activeTab === 'now_showing'
+                    ? 'text-[#034ea2] border-b-2 border-[#034ea2] pb-1'
+                    : 'text-gray-400 hover:text-gray-700'
+                }`}
+              >
+                Phim Đang Chiếu
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('coming_soon')}
+                className={`text-lg sm:text-2xl font-black uppercase tracking-wide transition-colors cursor-pointer ${
+                  activeTab === 'coming_soon'
+                    ? 'text-[#034ea2] border-b-2 border-[#034ea2] pb-1'
+                    : 'text-gray-400 hover:text-gray-700'
+                }`}
+              >
+                Phim Sắp Chiếu
+              </button>
+            </div>
           </div>
 
           {/* Search Box */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative w-full md:w-72">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Tìm theo tên phim..."
+              placeholder="Tìm kiếm tên phim..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#1a1d26] border border-zinc-700/60 rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-red-600 transition-colors"
+              className="w-full bg-gray-50 border border-gray-200 focus:border-[#f26b38] focus:bg-white text-xs text-gray-800 rounded-full pl-9 pr-4 py-2 font-medium focus:outline-none transition-colors"
             />
           </div>
         </div>
 
-        {/* Genre Tags */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-3 scrollbar-none">
-          {allGenres.map((g) => (
+        {/* Genre Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto py-4 no-scrollbar">
+          {allGenres.map((genre) => (
             <button
-              key={g}
+              key={genre}
               type="button"
-              onClick={() => setSelectedGenre(g)}
-              className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer ${
-                selectedGenre === g
-                  ? 'bg-white text-black border-white font-bold'
-                  : 'bg-[#151720] text-zinc-400 border-white/[0.06] hover:text-white hover:border-zinc-600'
+              onClick={() => setSelectedGenre(genre)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                selectedGenre === genre
+                  ? 'bg-[#034ea2] text-white shadow-sm'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              {g === 'all' ? 'Tất Cả Thể Loại' : g}
+              {genre === 'all' ? 'Tất Cả Thể Loại' : genre}
             </button>
           ))}
         </div>
-      </section>
 
-      {/* ================= MOVIE LIST GRID ================= */}
-      <section id="movies" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="flex items-center justify-between mb-5">
-          <div className="flex items-center gap-2">
-            <span className="w-1.5 h-4 bg-red-600 rounded-full" />
-            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-              {activeTab === 'now_showing' ? 'Phim Đang Chiếu' : 'Phim Sắp Khởi Chiếu'}
-            </h2>
-          </div>
-
-          <span className="text-xs text-zinc-500 font-medium">
-            {filteredMovies.length} bộ phim
-          </span>
-        </div>
-
+        {/* Movies Grid */}
         {filteredMovies.length === 0 ? (
-          <div className="text-center py-16 bg-[#12141a] rounded-xl border border-white/[0.06]">
-            <Film className="w-10 h-10 text-zinc-600 mx-auto mb-2" />
-            <h3 className="text-sm font-bold text-zinc-300">Không tìm thấy phim phù hợp</h3>
-            <p className="text-xs text-zinc-500 mt-1">Vui lòng thử tìm kiếm với từ khóa hoặc thể loại khác.</p>
+          <div className="text-center py-20 bg-gray-50 rounded-2xl border border-gray-100 my-6">
+            <Film className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+            <h3 className="text-base font-bold text-gray-700">Không tìm thấy phim phù hợp</h3>
+            <p className="text-xs text-gray-500 mt-1">
+              Vui lòng thử chọn thể loại khác hoặc từ khóa tìm kiếm khác.
+            </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 mt-6">
             {filteredMovies.map((movie) => (
               <MovieCard
                 key={movie.id}
@@ -211,57 +309,104 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* ================= CINEMA EXPERIENCES HIGHLIGHT ================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="bg-[#12141a] rounded-2xl p-6 sm:p-8 border border-white/[0.08]">
-          <div className="text-center max-w-xl mx-auto mb-8">
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Trải Nghiệm Điện Ảnh Tại CINEM
+      {/* ================= GALAXY PROMOTIONS SECTION ================= */}
+      <section id="promotions" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 sm:mt-20">
+        <div className="flex items-center justify-between pb-4 border-b border-gray-200">
+          <div className="flex items-center gap-3">
+            <span className="w-1.5 h-7 bg-[#034ea2] rounded-xs" />
+            <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-[#333333]">
+              Tin Khuyến Mãi
             </h2>
-            <p className="text-xs text-zinc-400 mt-1">
-              Tiêu chuẩn rạp chiếu quốc tế, công nghệ hình ảnh sắc nét và dịch vụ đặt vé tối ưu
-            </p>
           </div>
+          <span className="text-xs font-bold text-[#f26b38] hover:underline cursor-pointer">
+            Xem Tất Cả Khuyến Mãi &rarr;
+          </span>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* Feature 1 */}
-            <div className="p-5 rounded-xl bg-[#171922] border border-white/[0.05]">
-              <div className="w-10 h-10 rounded-lg bg-red-950/80 text-red-500 flex items-center justify-center font-bold mb-3 border border-red-900/30">
-                <Tv className="w-5 h-5" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+          {promotions.map((promo) => (
+            <div
+              key={promo.id}
+              className="group bg-white rounded-xl border border-gray-100 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300"
+            >
+              <div className="relative aspect-[16/9] overflow-hidden bg-gray-100">
+                <img
+                  src={promo.imageUrl}
+                  alt={promo.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-[#f26b38] text-white text-[11px] font-black uppercase shadow-xs">
+                  {promo.badge}
+                </span>
               </div>
-              <h3 className="font-bold text-white text-sm mb-1">Màn Chiếu IMAX Laser</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Độ tương phản và độ sáng vượt trội, cùng hệ thống âm thanh vòm 12 kênh tái hiện trọn vẹn từng khoảnh khắc phim.
-              </p>
+              <div className="p-4 space-y-2">
+                <h3 className="font-bold text-sm sm:text-base text-gray-800 group-hover:text-[#f26b38] transition-colors line-clamp-1">
+                  {promo.title}
+                </h3>
+                <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">
+                  {promo.description}
+                </p>
+                <div className="pt-2">
+                  <span className="text-xs font-bold text-[#034ea2] group-hover:text-[#f26b38] flex items-center gap-1">
+                    <span>Xem chi tiết ưu đãi</span>
+                    <span>&rarr;</span>
+                  </span>
+                </div>
+              </div>
             </div>
+          ))}
+        </div>
+      </section>
 
-            {/* Feature 2 */}
-            <div className="p-5 rounded-xl bg-[#171922] border border-white/[0.05]">
-              <div className="w-10 h-10 rounded-lg bg-amber-950/80 text-amber-500 flex items-center justify-center font-bold mb-3 border border-amber-900/30">
-                <Heart className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-white text-sm mb-1">Ghế Đôi Sweetbox</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Vách ngăn riêng tư và nệm êm ái, mang lại trải nghiệm ấm cúng và thoải mái cho các cặp đôi yêu thích điện ảnh.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="p-5 rounded-xl bg-[#171922] border border-white/[0.05]">
-              <div className="w-10 h-10 rounded-lg bg-emerald-950/80 text-emerald-500 flex items-center justify-center font-bold mb-3 border border-emerald-900/30">
-                <QrCode className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-white text-sm mb-1">Vé Điện Tử & Vào Cửa Tức Thì</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Xuất trình mã QR trực tiếp từ điện thoại tại cổng soát vé, không cần chờ đợi in vé giấy tại quầy.
-              </p>
-            </div>
+      {/* ================= GALAXY MOVIE BLOG & NEWS ================= */}
+      <section id="blog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 sm:mt-20 mb-16">
+        <div className="flex items-center justify-between pb-4 border-b border-gray-200">
+          <div className="flex items-center gap-3">
+            <span className="w-1.5 h-7 bg-[#034ea2] rounded-xs" />
+            <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-[#333333]">
+              Góc Điện Ảnh
+            </h2>
           </div>
+          <span className="text-xs font-bold text-[#f26b38] hover:underline cursor-pointer">
+            Xem Tất Cả Bài Viết &rarr;
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+          {movieNews.map((news) => (
+            <div
+              key={news.id}
+              className="group bg-white rounded-xl border border-gray-100 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300"
+            >
+              <div className="relative aspect-[16/9] overflow-hidden bg-gray-100">
+                <img
+                  src={news.imageUrl}
+                  alt={news.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+              </div>
+              <div className="p-4 space-y-2">
+                <div className="flex items-center gap-2 text-[11px] text-gray-400 font-medium">
+                  <span>{news.date}</span>
+                  <span>•</span>
+                  <span>{news.readTime}</span>
+                </div>
+                <h3 className="font-bold text-sm sm:text-base text-gray-800 group-hover:text-[#034ea2] transition-colors line-clamp-2 leading-snug">
+                  {news.title}
+                </h3>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* Trailer Modal */}
-      <TrailerModal movie={trailerMovie} onClose={() => setTrailerMovie(null)} />
+      {trailerMovie && (
+        <TrailerModal
+          movie={trailerMovie}
+          onClose={() => setTrailerMovie(null)}
+        />
+      )}
     </div>
   );
 }

@@ -82,33 +82,33 @@ export default function QuickBookingBar({ movies }) {
   };
 
   return (
-    <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 sm:-mt-10 z-20">
-      <div className="bg-[#13151b] border border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-2xl shadow-black/90">
+    <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-12 z-20">
+      <div className="bg-white border border-gray-200/90 rounded-2xl p-4 sm:p-6 shadow-xl shadow-gray-400/20">
         {/* Header Bar */}
-        <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-white/[0.06]">
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-4 bg-red-600 rounded-full" />
-            <h3 className="text-xs font-bold text-white tracking-wider uppercase flex items-center gap-1.5">
+            <span className="w-1.5 h-4 bg-[#034ea2] rounded-full" />
+            <h3 className="text-xs sm:text-sm font-bold text-[#034ea2] tracking-wider uppercase flex items-center gap-1.5">
               <span>MUA VÉ NHANH</span>
             </h3>
           </div>
-          <span className="text-[11px] text-zinc-400 hidden sm:inline">
-            Chọn phim và suất chiếu để đến thẳng phòng vé
+          <span className="text-xs text-gray-400 hidden sm:inline">
+            Chọn phim và suất chiếu để đến thẳng bước chọn ghế
           </span>
         </div>
 
         {/* 4 Select Steps & Action Button */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-end">
           {/* Step 1: Chọn Phim */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1">
-              <Film className="w-3 h-3 text-red-500" />
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold text-gray-600 flex items-center gap-1 uppercase tracking-tight">
+              <Film className="w-3.5 h-3.5 text-[#f26b38]" />
               <span>1. Chọn Phim</span>
             </label>
             <select
               value={selectedMovieId}
               onChange={handleMovieChange}
-              className="w-full bg-[#1b1e28] border border-zinc-700/60 focus:border-red-600 text-white rounded-lg px-3 py-2 text-xs font-medium focus:outline-none transition-colors cursor-pointer"
+              className="w-full bg-gray-50/80 border border-gray-300 focus:border-[#f26b38] focus:bg-white text-gray-800 rounded-lg px-3 py-2.5 text-xs font-semibold focus:outline-none transition-colors cursor-pointer"
             >
               <option value="">-- Chọn phim --</option>
               {availableMovies.map((m) => (
@@ -120,16 +120,16 @@ export default function QuickBookingBar({ movies }) {
           </div>
 
           {/* Step 2: Chọn Rạp */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1">
-              <MapPin className="w-3 h-3 text-red-500" />
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold text-gray-600 flex items-center gap-1 uppercase tracking-tight">
+              <MapPin className="w-3.5 h-3.5 text-[#f26b38]" />
               <span>2. Chọn Rạp</span>
             </label>
             <select
               value={selectedCinema}
               onChange={handleCinemaChange}
               disabled={!selectedMovieId}
-              className="w-full bg-[#1b1e28] border border-zinc-700/60 focus:border-red-600 text-white rounded-lg px-3 py-2 text-xs font-medium focus:outline-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full bg-gray-50/80 border border-gray-300 focus:border-[#f26b38] focus:bg-white text-gray-800 rounded-lg px-3 py-2.5 text-xs font-semibold focus:outline-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <option value="">-- Chọn rạp --</option>
               {availableCinemas.map((cinema) => (
@@ -141,61 +141,62 @@ export default function QuickBookingBar({ movies }) {
           </div>
 
           {/* Step 3: Chọn Ngày */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-red-500" />
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold text-gray-600 flex items-center gap-1 uppercase tracking-tight">
+              <Calendar className="w-3.5 h-3.5 text-[#f26b38]" />
               <span>3. Chọn Ngày</span>
             </label>
             <select
               value={selectedDate}
               onChange={handleDateChange}
               disabled={!selectedCinema}
-              className="w-full bg-[#1b1e28] border border-zinc-700/60 focus:border-red-600 text-white rounded-lg px-3 py-2 text-xs font-medium focus:outline-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full bg-gray-50/80 border border-gray-300 focus:border-[#f26b38] focus:bg-white text-gray-800 rounded-lg px-3 py-2.5 text-xs font-semibold focus:outline-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <option value="">-- Chọn ngày --</option>
-              {availableDates.map((d) => (
-                <option key={d} value={d}>
-                  {formatDateLabel(d)}
+              {availableDates.map((date) => (
+                <option key={date} value={date}>
+                  {formatDateLabel(date)}
                 </option>
               ))}
             </select>
           </div>
 
           {/* Step 4: Chọn Suất */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1">
-              <Clock className="w-3 h-3 text-red-500" />
-              <span>4. Suất Chiếu</span>
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold text-gray-600 flex items-center gap-1 uppercase tracking-tight">
+              <Clock className="w-3.5 h-3.5 text-[#f26b38]" />
+              <span>4. Chọn Suất</span>
             </label>
             <select
               value={selectedShowtimeId}
               onChange={(e) => setSelectedShowtimeId(e.target.value)}
               disabled={!selectedDate}
-              className="w-full bg-[#1b1e28] border border-zinc-700/60 focus:border-red-600 text-white rounded-lg px-3 py-2 text-xs font-medium focus:outline-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full bg-gray-50/80 border border-gray-300 focus:border-[#f26b38] focus:bg-white text-gray-800 rounded-lg px-3 py-2.5 text-xs font-semibold focus:outline-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <option value="">-- Suất chiếu --</option>
+              <option value="">-- Chọn suất chiếu --</option>
               {availableShowtimes.map((st) => (
                 <option key={st.id} value={st.id}>
-                  {st.time} ({st.format})
+                  {st.startTime} ({st.format} - {st.roomName})
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Step 5: Action Button */}
-          <div className="flex flex-col justify-end">
+          {/* Step 5: Nút Mua Vé Nhanh Chuẩn Galaxy */}
+          <div>
             <button
               type="button"
               onClick={handleProceedBooking}
               disabled={!isReady}
-              className={`w-full py-2 px-4 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 h-[34px] ${
+              className={`w-full py-2.5 px-4 rounded-lg font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
                 isReady
-                  ? 'bg-red-600 hover:bg-red-500 active:bg-red-700 text-white shadow-md shadow-red-950 cursor-pointer'
-                  : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                  ? 'bg-[#f26b38] hover:bg-[#d9531e] text-white shadow-md shadow-orange-500/25 active:scale-95'
+                  : 'bg-gray-200 text-gray-400 cursor-not-allowed'
               }`}
             >
-              <Ticket className="w-3.5 h-3.5" />
-              <span>Mua Vé Nhanh</span>
+              <Ticket className="w-4 h-4" />
+              <span>MUA VÉ NHANH</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

@@ -136,20 +136,20 @@ export default function SeatSelectionPage() {
 
   if (!showtime || !movie) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-slate-400">
+      <div className="min-h-screen flex items-center justify-center text-gray-500 bg-[#fdfdfd]">
         Đang tải sơ đồ phòng chiếu...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen pb-36 text-slate-100">
+    <div className="min-h-screen pb-36 bg-[#fdfdfd] text-[#333333]">
       {/* Top Header Bar */}
-      <div className="glass-panel border-b border-white/10 sticky top-16 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white border-b border-gray-200 sticky top-20 z-30 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <Link
             to={`/movies/${movie.id}`}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white"
+            className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-[#f26b38] transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Đổi Suất Chiếu</span>
@@ -157,27 +157,27 @@ export default function SeatSelectionPage() {
 
           {/* Showtime metadata */}
           <div className="text-center sm:text-left">
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+            <h2 className="text-sm font-black text-gray-900 flex items-center gap-2 uppercase">
               <span>{movie.title}</span>
-              <span className="px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30">
+              <span className="px-2 py-0.5 rounded text-[10px] bg-blue-100 text-[#034ea2] border border-blue-200 font-bold">
                 {showtime.format}
               </span>
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-gray-500 mt-0.5">
               {showtime.cinemaName} • {showtime.roomName} • Suất:{' '}
-              <strong className="text-white">{showtime.time}</strong> ({showtime.date})
+              <strong className="text-[#f26b38] font-bold">{showtime.time}</strong> ({showtime.date})
             </p>
           </div>
 
           {/* Timer */}
           <div
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-xs font-semibold transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-xs font-bold transition-colors ${
               isUrgent
-                ? 'bg-red-950/80 text-red-400 border-red-600/60'
-                : 'bg-[#181a24] text-zinc-300 border-white/10'
+                ? 'bg-red-50 text-red-600 border-red-300 animate-pulse'
+                : 'bg-orange-50 text-[#f26b38] border-orange-200'
             }`}
           >
-            <Clock className="w-3.5 h-3.5 text-red-500" />
+            <Clock className="w-3.5 h-3.5" />
             <span>Thời gian giữ ghế: {formatTime}</span>
           </div>
         </div>
@@ -186,15 +186,15 @@ export default function SeatSelectionPage() {
       {/* Expiry Warning Alert */}
       {isExpired && (
         <div className="max-w-xl mx-auto mt-6 px-4">
-          <div className="p-3.5 rounded-xl bg-red-950/80 border border-red-600/40 text-red-200 text-xs flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
               <span>Đã hết thời gian giữ chỗ. Vui lòng chọn lại ghế để tiếp tục.</span>
             </div>
             <button
               type="button"
               onClick={resetTimer}
-              className="px-3 py-1 rounded-md bg-red-600 text-white font-bold hover:bg-red-500 cursor-pointer text-xs flex-shrink-0"
+              className="px-3 py-1 rounded-md bg-[#f26b38] text-white font-bold hover:bg-[#d9531e] cursor-pointer text-xs shrink-0"
             >
               Chọn lại
             </button>
@@ -202,25 +202,30 @@ export default function SeatSelectionPage() {
         </div>
       )}
 
-      {/* Screen Curved with Projector Light */}
-      <ScreenCurved />
+      {/* Cinema Room Layout Wrapper */}
+      <div className="max-w-5xl mx-auto px-4 mt-6">
+        <div className="bg-[#151722] rounded-2xl p-6 sm:p-10 shadow-xl border border-gray-800 text-white">
+          {/* Screen Curved with Projector Light */}
+          <ScreenCurved />
 
-      {/* Seat Matrix (Rows A to H, memoized seats) */}
-      <SeatMatrix
-        seatMap={seatMap}
-        selectedSeats={selectedSeats}
-        isDisabled={isExpired}
-        onSelectSeat={handleSeatClick}
-      />
+          {/* Seat Matrix (Rows A to H, memoized seats) */}
+          <SeatMatrix
+            seatMap={seatMap}
+            selectedSeats={selectedSeats}
+            isDisabled={isExpired}
+            onSelectSeat={handleSeatClick}
+          />
 
-      {/* Seat Legend */}
-      <SeatLegend
-        priceStandard={showtime.priceStandard}
-        priceVip={showtime.priceVip}
-        priceCouple={showtime.priceCouple}
-      />
+          {/* Seat Legend */}
+          <SeatLegend
+            priceStandard={showtime.priceStandard}
+            priceVip={showtime.priceVip}
+            priceCouple={showtime.priceCouple}
+          />
+        </div>
+      </div>
 
-      {/* Floating Summary & Shimmer Checkout Bar */}
+      {/* Floating Summary & Checkout Bar */}
       <BookingSummaryBar
         selectedSeats={selectedSeats}
         totalPrice={calculateTotal()}
@@ -228,7 +233,7 @@ export default function SeatSelectionPage() {
         onProceed={handleProceedToFnB}
       />
 
-      {/* Modal F&B Combo Popup (Trượt lên mượt mà trước khi thanh toán) */}
+      {/* Modal F&B Combo Popup */}
       <FnBComboModal
         isOpen={showFnBModal}
         seatTotal={calculateTotal()}

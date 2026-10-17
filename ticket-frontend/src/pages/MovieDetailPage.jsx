@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Star, Clock, Calendar, MapPin, Play, Sparkles, ChevronLeft, ThumbsUp } from 'lucide-react';
+import { Star, Clock, Calendar, MapPin, Play, ChevronLeft, ThumbsUp, AlertCircle, Ticket } from 'lucide-react';
 import movieService from '../services/movieService';
 import TrailerModal from '../components/TrailerModal';
 
@@ -33,7 +33,7 @@ export default function MovieDetailPage() {
 
   if (!movie) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-slate-400">
+      <div className="min-h-screen flex items-center justify-center text-gray-500 bg-[#fdfdfd]">
         Đang tải thông tin phim...
       </div>
     );
@@ -46,13 +46,30 @@ export default function MovieDetailPage() {
     return acc;
   }, {});
 
+  const getAgeRatingBadge = (rating) => {
+    switch (rating) {
+      case 'T18':
+      case 'C18':
+        return 'bg-red-600 text-white';
+      case 'T16':
+      case 'C16':
+        return 'bg-[#f26b38] text-white';
+      case 'T13':
+      case 'C13':
+        return 'bg-amber-500 text-white';
+      case 'P':
+      default:
+        return 'bg-emerald-600 text-white';
+    }
+  };
+
   return (
-    <div className="min-h-screen pb-20">
+    <div className="min-h-screen bg-[#fdfdfd] pb-20 text-[#333333]">
       {/* Back Button Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-[#f26b38] transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Quay lại trang chủ</span>
@@ -60,22 +77,12 @@ export default function MovieDetailPage() {
       </div>
 
       {/* ================= HERO BACKDROP & MOVIE DETAILS ================= */}
-      <section className="relative mt-4">
-        {/* Backdrop background */}
-        <div className="absolute inset-0 h-96 overflow-hidden opacity-30 pointer-events-none">
-          <img
-            src={movie.backdropUrl}
-            alt={movie.title}
-            className="w-full h-full object-cover object-top blur-sm"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-transparent" />
-        </div>
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
+      <section className="relative mt-2">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="bg-white rounded-2xl border border-gray-200/90 shadow-sm p-6 sm:p-8 flex flex-col md:flex-row gap-8 items-start">
             {/* Movie Poster */}
-            <div className="w-full sm:w-72 md:w-80 flex-shrink-0 mx-auto md:mx-0">
-              <div className="relative aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl border border-white/10 group">
+            <div className="w-full sm:w-72 md:w-80 shrink-0 mx-auto md:mx-0">
+              <div className="relative aspect-[2/3] rounded-xl overflow-hidden shadow-lg border border-gray-100 group">
                 <img
                   src={movie.posterUrl}
                   alt={movie.title}
@@ -84,7 +91,7 @@ export default function MovieDetailPage() {
                 <button
                   type="button"
                   onClick={() => setShowTrailer(true)}
-                  className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-rose-600/90 text-white flex items-center justify-center opacity-90 group-hover:opacity-100 group-hover:scale-110 transition-all shadow-xl shadow-rose-600/50 cursor-pointer"
+                  className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-[#f26b38] text-white flex items-center justify-center opacity-90 group-hover:opacity-100 group-hover:scale-110 transition-all shadow-xl shadow-orange-500/40 cursor-pointer"
                   title="Xem Trailer"
                 >
                   <Play className="w-6 h-6 ml-0.5 fill-current" />
@@ -95,61 +102,65 @@ export default function MovieDetailPage() {
             {/* Movie Info */}
             <div className="flex-1 space-y-4 text-left">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-3 py-1 rounded-md text-xs font-bold bg-rose-600/20 text-rose-400 border border-rose-500/40">
+                <span className={`px-2.5 py-0.5 rounded text-xs font-bold ${getAgeRatingBadge(movie.ageRating)}`}>
                   {movie.ageRating}
                 </span>
-                <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-white/10">
+                <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-blue-50 text-[#034ea2] border border-blue-200">
                   {movie.formats.join(' • ')}
                 </span>
-                <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-white/10">
+                <span className="px-2.5 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-700">
                   {movie.duration} phút
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">
-                {movie.title}
-              </h1>
-              <p className="text-base text-slate-400 font-medium italic">
-                {movie.originalTitle}
-              </p>
+              <div>
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#333333] uppercase tracking-tight">
+                  {movie.title}
+                </h1>
+                <p className="text-sm text-gray-400 font-medium italic mt-0.5">
+                  {movie.originalTitle}
+                </p>
+              </div>
 
               {/* Rating Card */}
-              <div className="inline-flex items-center gap-4 p-3 rounded-xl bg-slate-900/80 border border-white/10">
-                <div className="flex items-center gap-1.5 text-amber-400">
-                  <Star className="w-5 h-5 fill-amber-400" />
+              <div className="inline-flex items-center gap-4 p-3 rounded-xl bg-orange-50/70 border border-orange-200">
+                <div className="flex items-center gap-1.5 text-[#f26b38]">
+                  <Star className="w-5 h-5 fill-current" />
                   <span className="text-xl font-black">{movie.rating}</span>
-                  <span className="text-xs text-slate-400">/ 10</span>
+                  <span className="text-xs text-gray-500">/ 10</span>
                 </div>
-                <div className="h-6 w-px bg-white/10" />
-                <div className="text-xs text-slate-300">
-                  <span className="font-bold text-white">{movie.reviewCount.toLocaleString()}</span> lượt đánh giá
+                <div className="h-6 w-px bg-orange-200" />
+                <div className="text-xs text-gray-600">
+                  <span className="font-bold text-gray-900">{movie.reviewCount?.toLocaleString() || 1200}</span> lượt đánh giá
                 </div>
               </div>
 
               {/* Meta Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-300 pt-2 border-t border-white/5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-gray-600 pt-3 border-t border-gray-100">
                 <div>
-                  <span className="text-slate-400 block mb-0.5">Thể loại:</span>
-                  <span className="font-semibold text-white">{movie.genres.join(', ')}</span>
+                  <span className="text-gray-400 block mb-0.5">Thể loại:</span>
+                  <span className="font-bold text-gray-800">{movie.genres.join(', ')}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block mb-0.5">Khởi chiếu:</span>
-                  <span className="font-semibold text-white">{movie.releaseDate}</span>
+                  <span className="text-gray-400 block mb-0.5">Khởi chiếu:</span>
+                  <span className="font-bold text-gray-800">{movie.releaseDate}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block mb-0.5">Đạo diễn:</span>
-                  <span className="font-semibold text-white">{movie.director}</span>
+                  <span className="text-gray-400 block mb-0.5">Đạo diễn:</span>
+                  <span className="font-bold text-gray-800">{movie.director}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block mb-0.5">Diễn viên chính:</span>
-                  <span className="font-semibold text-white">{movie.cast.join(', ')}</span>
+                  <span className="text-gray-400 block mb-0.5">Diễn viên chính:</span>
+                  <span className="font-bold text-gray-800">{movie.cast.join(', ')}</span>
                 </div>
               </div>
 
               {/* Synopsis */}
               <div className="pt-2">
-                <h3 className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-1.5">Tóm Tắt Nội Dung</h3>
-                <p className="text-sm text-slate-300 leading-relaxed">
+                <h3 className="text-xs uppercase tracking-wider text-gray-400 font-bold mb-1.5">
+                  Nội Dung Phim
+                </h3>
+                <p className="text-sm text-gray-700 leading-relaxed">
                   {movie.synopsis}
                 </p>
               </div>
@@ -158,84 +169,31 @@ export default function MovieDetailPage() {
         </div>
       </section>
 
-      {/* ================= AI REVIEW SUMMARY (FEATURE F2) ================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-        <div className="glass-panel rounded-2xl p-6 border border-purple-500/30 bg-gradient-to-r from-purple-950/30 via-slate-900/60 to-rose-950/20 shadow-xl">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-rose-500 flex items-center justify-center text-white">
-                <Sparkles className="w-4 h-4 animate-spin" style={{ animationDuration: '6s' }} />
-              </div>
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                  Gemini AI: Tóm Tắt Đánh Giá Đa Chiều
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                    Non-Spoiler
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Tổng hợp thông minh từ hơn {movie.reviewCount.toLocaleString()} nhận xét đã xác thực
-                </p>
-              </div>
-            </div>
-
-            <span className="hidden sm:inline-flex text-[11px] font-mono text-purple-400 bg-purple-950/60 px-2.5 py-1 rounded-md border border-purple-800/40">
-              Độ chính xác &gt; 90%
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-white/5 space-y-2">
-              <div className="font-bold text-emerald-400 flex items-center gap-1.5">
-                <ThumbsUp className="w-4 h-4" />
-                <span>Điểm Nổi Bật Được Khen Ngợi</span>
-              </div>
-              <p className="text-slate-300 leading-relaxed">
-                Kỹ xảo hình ảnh mãn nhãn, trải nghiệm định dạng IMAX chân thực từng khung hình. Phần âm thanh Dolby Atmos tạo cảm giác rung chuyển chân thực. Diễn xuất xuất sắc, cốt truyện có chiều sâu triết lý.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-white/5 space-y-2">
-              <div className="font-bold text-amber-400 flex items-center gap-1.5">
-                <Clock className="w-4 h-4" />
-                <span>Lưu Ý Trước Khi Xem</span>
-              </div>
-              <p className="text-slate-300 leading-relaxed">
-                Thời lượng phim khá dài ({movie.duration} phút), nhịp độ nửa đầu phim chú trọng xây dựng bối cảnh chậm rãi. Khuyến khích chọn các hàng ghế VIP trung tâm (D, E, F) để có góc nhìn trọn vẹn nhất.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= SHOWTIMES PICKER SECTION ================= */}
-      <section id="showtimes" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-rose-500" />
-              Lịch Chiếu & Đặt Vé
+      {/* ================= SHOWTIMES PICKER SECTION (GALAXY STYLE) ================= */}
+      <section id="showtimes" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10">
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-3">
+            <span className="w-1.5 h-6 bg-[#034ea2] rounded-xs" />
+            <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-[#333333]">
+              Lịch Chiếu Phim
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Chọn ngày và suất chiếu phù hợp để tiến hành chọn vị trí ghế
-            </p>
           </div>
         </div>
 
         {/* Date Selector Pills */}
-        <div className="flex items-center gap-3 overflow-x-auto pb-4 scrollbar-none">
+        <div className="flex items-center gap-3 overflow-x-auto pb-3">
           {dates.map((d) => (
             <button
               key={d.date}
               type="button"
               onClick={() => setSelectedDate(d.date)}
-              className={`flex flex-col items-center min-w-[100px] p-3 rounded-2xl border transition-all text-center cursor-pointer ${
+              className={`flex flex-col items-center min-w-[110px] py-3 px-4 rounded-xl border transition-all text-center cursor-pointer ${
                 selectedDate === d.date
-                  ? 'bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-600/30 scale-105'
-                  : 'glass-card text-slate-300 border-white/5 hover:border-white/20'
+                  ? 'bg-[#034ea2] text-white border-[#034ea2] shadow-md'
+                  : 'bg-white text-gray-700 border-gray-200 hover:border-[#034ea2]'
               }`}
             >
-              <span className="text-[11px] font-medium opacity-80">{d.dayOfWeek}</span>
+              <span className="text-[11px] font-semibold opacity-90">{d.dayOfWeek}</span>
               <span className="text-sm font-bold mt-0.5">{d.label}</span>
             </button>
           ))}
@@ -244,23 +202,23 @@ export default function MovieDetailPage() {
         {/* Showtimes List */}
         <div className="mt-6 space-y-4">
           {Object.keys(cinemasGrouped).length === 0 ? (
-            <div className="text-center py-12 glass-panel rounded-2xl border border-white/5">
-              <p className="text-sm font-semibold text-slate-300">
+            <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
+              <p className="text-sm font-bold text-gray-700">
                 Chưa có suất chiếu cho ngày {selectedDate}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
-                Vui lòng chọn ngày "Hôm nay" hoặc "Ngày mai" để xem các suất chiếu đang mở bán.
+              <p className="text-xs text-gray-500 mt-1">
+                Vui lòng chọn ngày khác để xem các suất chiếu đang mở bán.
               </p>
             </div>
           ) : (
             Object.entries(cinemasGrouped).map(([cinemaName, sts]) => (
-              <div key={cinemaName} className="glass-panel rounded-2xl p-6 border border-white/10">
-                <div className="flex items-center gap-2 text-rose-400 font-bold text-base mb-1">
-                  <MapPin className="w-4 h-4" />
+              <div key={cinemaName} className="bg-white rounded-xl p-5 border border-gray-200 shadow-xs">
+                <div className="flex items-center gap-2 text-[#034ea2] font-black text-base mb-1">
+                  <MapPin className="w-4 h-4 text-[#f26b38]" />
                   <span>{cinemaName}</span>
                 </div>
-                <p className="text-xs text-slate-400 mb-4">
-                  Phòng chiếu chuẩn quốc tế • Điều hòa 24/7 • Giữ ghế Redis realtime
+                <p className="text-xs text-gray-500 mb-4">
+                  Phòng chiếu chuẩn quốc tế • Giữ chỗ tức thì 5 phút • Vào rạp bằng mã QR
                 </p>
 
                 {/* Showtimes Pills */}
@@ -269,15 +227,15 @@ export default function MovieDetailPage() {
                     <Link
                       key={st.id}
                       to={`/booking/${st.id}`}
-                      className="group p-3 rounded-xl bg-slate-900 border border-white/10 hover:border-rose-500 hover:bg-rose-950/30 active:scale-95 transition-all text-center flex flex-col items-center justify-between shadow-sm cursor-pointer"
+                      className="group p-3 rounded-lg bg-gray-50 border border-gray-200 hover:border-[#f26b38] hover:bg-orange-50 active:scale-95 transition-all text-center flex flex-col items-center justify-between cursor-pointer"
                     >
-                      <span className="text-lg font-black text-white group-hover:text-rose-400 transition-colors">
+                      <span className="text-lg font-black text-[#333333] group-hover:text-[#f26b38] transition-colors">
                         {st.time}
                       </span>
-                      <span className="text-[11px] text-slate-400 font-medium mt-0.5">
+                      <span className="text-[11px] text-gray-500 font-semibold mt-0.5">
                         {st.format}
                       </span>
-                      <span className="mt-2 text-[10px] font-semibold text-rose-300/80 bg-rose-500/10 px-2 py-0.5 rounded">
+                      <span className="mt-2 text-[10px] font-bold text-[#f26b38] bg-orange-100/70 px-2 py-0.5 rounded">
                         Từ {(st.priceStandard / 1000).toFixed(0)}k
                       </span>
                     </Link>
