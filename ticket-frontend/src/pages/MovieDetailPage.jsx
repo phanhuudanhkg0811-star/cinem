@@ -1,18 +1,14 @@
-import { useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Star, Clock, Calendar, MapPin, Play, Sparkles, ChevronLeft, Ticket, ShieldCheck, ThumbsUp } from 'lucide-react';
-import moviesData from '../mock/movies.json';
-import showtimesData from '../mock/showtimes.json';
+import { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { Star, Clock, Calendar, MapPin, Play, Sparkles, ChevronLeft, ThumbsUp } from 'lucide-react';
+import movieService from '../services/movieService';
 import TrailerModal from '../components/TrailerModal';
 
 export default function MovieDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const movieId = parseInt(id, 10);
-
-  const movie = moviesData.find((m) => m.id === movieId) || moviesData[0];
+  const [movie, setMovie] = useState(null);
+  const [showtimes, setShowtimes] = useState([]);
   const [selectedDate, setSelectedDate] = useState('2026-10-17');
-  const [selectedFormat, setSelectedFormat] = useState('all');
   const [showTrailer, setShowTrailer] = useState(false);
 
   // Available dates for booking
@@ -23,16 +19,28 @@ export default function MovieDetailPage() {
     { label: '20/10', date: '2026-10-20', dayOfWeek: 'Thứ 3' },
   ];
 
-  // Filter showtimes for this movie and selected date
-  const movieShowtimes = showtimesData.filter((st) => {
-    const matchesMovie = st.movieId === movie.id;
-    const matchesDate = st.date === selectedDate;
-    const matchesFormat = selectedFormat === 'all' || st.format.includes(selectedFormat);
-    return matchesMovie && matchesDate && matchesFormat;
-  });
+  useEffect(() => {
+    async function loadMovieAndShowtimes() {
+      const m = await movieService.getMovieById(id);
+      setMovie(m);
+      if (m) {
+        const sts = await movieService.getShowtimesByMovie(m.id, selectedDate);
+        setShowtimes(sts);
+      }
+    }
+    loadMovieAndShowtimes();
+  }, [id, selectedDate]);
+
+  if (!movie) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-slate-400">
+        Đang tải thông tin phim...
+      </div>
+    );
+  }
 
   // Group showtimes by cinema
-  const cinemasGrouped = movieShowtimes.reduce((acc, st) => {
+  const cinemasGrouped = showtimes.reduce((acc, st) => {
     if (!acc[st.cinemaName]) acc[st.cinemaName] = [];
     acc[st.cinemaName].push(st);
     return acc;
@@ -76,7 +84,7 @@ export default function MovieDetailPage() {
                 <button
                   type="button"
                   onClick={() => setShowTrailer(true)}
-                  className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-rose-600/90 text-white flex items-center justify-center opacity-90 group-hover:opacity-100 group-hover:scale-110 transition-all shadow-xl shadow-rose-600/50"
+                  className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-rose-600/90 text-white flex items-center justify-center opacity-90 group-hover:opacity-100 group-hover:scale-110 transition-all shadow-xl shadow-rose-600/50 cursor-pointer"
                   title="Xem Trailer"
                 >
                   <Play className="w-6 h-6 ml-0.5 fill-current" />
@@ -221,7 +229,7 @@ export default function MovieDetailPage() {
               key={d.date}
               type="button"
               onClick={() => setSelectedDate(d.date)}
-              className={`flex flex-col items-center min-w-[100px] p-3 rounded-2xl border transition-all text-center ${
+              className={`flex flex-col items-center min-w-[100px] p-3 rounded-2xl border transition-all text-center cursor-pointer ${
                 selectedDate === d.date
                   ? 'bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-600/30 scale-105'
                   : 'glass-card text-slate-300 border-white/5 hover:border-white/20'
@@ -245,7 +253,7 @@ export default function MovieDetailPage() {
               </p>
             </div>
           ) : (
-            Object.entries(cinemasGrouped).map(([cinemaName, showtimes]) => (
+            Object.entries(cinemasGrouped).map(([cinemaName, sts]) => (
               <div key={cinemaName} className="glass-panel rounded-2xl p-6 border border-white/10">
                 <div className="flex items-center gap-2 text-rose-400 font-bold text-base mb-1">
                   <MapPin className="w-4 h-4" />
@@ -257,11 +265,11 @@ export default function MovieDetailPage() {
 
                 {/* Showtimes Pills */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                  {showtimes.map((st) => (
+                  {sts.map((st) => (
                     <Link
                       key={st.id}
                       to={`/booking/${st.id}`}
-                      className="group p-3 rounded-xl bg-slate-900 border border-white/10 hover:border-rose-500 hover:bg-rose-950/30 active:scale-95 transition-all text-center flex flex-col items-center justify-between shadow-sm"
+                      className="group p-3 rounded-xl bg-slate-900 border border-white/10 hover:border-rose-500 hover:bg-rose-950/30 active:scale-95 transition-all text-center flex flex-col items-center justify-between shadow-sm cursor-pointer"
                     >
                       <span className="text-lg font-black text-white group-hover:text-rose-400 transition-colors">
                         {st.time}

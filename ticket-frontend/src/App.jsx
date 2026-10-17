@@ -6,6 +6,8 @@ import HomePage from './pages/HomePage';
 import MovieDetailPage from './pages/MovieDetailPage';
 import SeatSelectionPage from './pages/SeatSelectionPage';
 
+import CinemBotWidget from './components/ai/CinemBotWidget';
+
 // Scroll to top on navigation
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -32,6 +34,7 @@ export default function App() {
             <Route path="*" element={<HomePage />} />
           </Routes>
         </main>
+        <CinemBotWidget />
         <Footer />
       </div>
     </Router>
