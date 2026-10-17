@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { Film, Search, Play, Ticket, Star, ChevronLeft, ChevronRight, Gift, Newspaper, Sparkles } from 'lucide-react';
 import movieService from '../services/movieService';
 import MovieCard from '../components/MovieCard';
@@ -118,67 +119,87 @@ export default function HomePage() {
       {activeBannerMovie && (
         <section className="relative w-full bg-black overflow-hidden select-none">
           <div className="relative w-full h-[400px] sm:h-[480px] lg:h-[540px]">
-            {/* Banner Background Image */}
-            <img
-              src={activeBannerMovie.backdropUrl}
-              alt={activeBannerMovie.title}
-              className="w-full h-full object-cover object-center transition-all duration-700 ease-out"
-            />
+            {/* Banner Background Image with Smooth Crossfade */}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeBannerMovie.id}
+                initial={{ opacity: 0, scale: 1.05 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute inset-0"
+              >
+                <img
+                  src={activeBannerMovie.backdropUrl}
+                  alt={activeBannerMovie.title}
+                  className="w-full h-full object-cover object-center"
+                />
+              </motion.div>
+            </AnimatePresence>
 
             {/* Gradient Overlays (Clean Cinema Contrast) */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/30" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent w-full md:w-3/5" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/30 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent w-full md:w-3/5 pointer-events-none" />
 
-            {/* Hero Text Information */}
+            {/* Hero Text Information with Slide & Fade Animation */}
             <div className="absolute inset-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 sm:pb-20">
-              <div className="max-w-xl space-y-3">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f26b38] text-white text-xs font-black uppercase tracking-wider marquee-glow-badge border border-orange-300">
-                  <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-spin" style={{ animationDuration: '4s' }} />
-                  <span>Phim Nổi Bật CINEM</span>
-                </div>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeBannerMovie.id}
+                  initial={{ opacity: 0, y: 22 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -16 }}
+                  transition={{ duration: 0.45, ease: 'easeOut', delay: 0.1 }}
+                  className="max-w-xl space-y-3"
+                >
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f26b38] text-white text-xs font-black uppercase tracking-wider marquee-glow-badge border border-orange-300">
+                    <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-spin" style={{ animationDuration: '4s' }} />
+                    <span>Phim Nổi Bật CINEM</span>
+                  </div>
 
-                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white uppercase tracking-tight drop-shadow-md">
-                  {activeBannerMovie.title}
-                </h1>
+                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white uppercase tracking-tight drop-shadow-md">
+                    {activeBannerMovie.title}
+                  </h1>
 
-                <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-gray-200 font-medium">
-                  <span className="flex items-center gap-1 text-[#f26b38] font-bold">
-                    <Star className="w-4 h-4 fill-[#f26b38]" />
-                    <span className="text-white">{activeBannerMovie.rating} / 10</span>
-                  </span>
-                  <span>•</span>
-                  <span>{activeBannerMovie.duration} Phút</span>
-                  <span>•</span>
-                  <span>{activeBannerMovie.genres.join(', ')}</span>
-                  <span>•</span>
-                  <span className="px-2 py-0.5 rounded bg-white/20 text-white font-mono text-xs font-bold">
-                    {activeBannerMovie.formats.join(' | ')}
-                  </span>
-                </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-gray-200 font-medium">
+                    <span className="flex items-center gap-1 text-[#f26b38] font-bold">
+                      <Star className="w-4 h-4 fill-[#f26b38]" />
+                      <span className="text-white">{activeBannerMovie.rating} / 10</span>
+                    </span>
+                    <span>•</span>
+                    <span>{activeBannerMovie.duration} Phút</span>
+                    <span>•</span>
+                    <span>{activeBannerMovie.genres.join(', ')}</span>
+                    <span>•</span>
+                    <span className="px-2 py-0.5 rounded bg-white/20 text-white font-mono text-xs font-bold">
+                      {activeBannerMovie.formats.join(' | ')}
+                    </span>
+                  </div>
 
-                <p className="text-xs sm:text-sm text-gray-300 line-clamp-2 leading-relaxed max-w-lg">
-                  {activeBannerMovie.synopsis}
-                </p>
+                  <p className="text-xs sm:text-sm text-gray-300 line-clamp-2 leading-relaxed max-w-lg">
+                    {activeBannerMovie.synopsis}
+                  </p>
 
-                <div className="pt-2 flex flex-wrap items-center gap-3">
-                  <Link
-                    to={`/movies/${activeBannerMovie.id}`}
-                    className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-[#f26b38] hover:bg-[#d9531e] text-white transition-all shadow-md shadow-orange-500/30 cursor-pointer uppercase tracking-wider"
-                  >
-                    <Ticket className="w-4 h-4" />
-                    <span>Mua Vé Ngay</span>
-                  </Link>
+                  <div className="pt-2 flex flex-wrap items-center gap-3">
+                    <Link
+                      to={`/movies/${activeBannerMovie.id}`}
+                      className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-[#f26b38] hover:bg-[#d9531e] text-white transition-all shadow-md shadow-orange-500/30 cursor-pointer uppercase tracking-wider"
+                    >
+                      <Ticket className="w-4 h-4" />
+                      <span>Mua Vé Ngay</span>
+                    </Link>
 
-                  <button
-                    type="button"
-                    onClick={() => setTrailerMovie(activeBannerMovie)}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-white/10 hover:bg-white/20 text-white border border-white/30 backdrop-blur-xs transition-colors cursor-pointer"
-                  >
-                    <Play className="w-4 h-4 fill-white" />
-                    <span>Xem Trailer</span>
-                  </button>
-                </div>
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => setTrailerMovie(activeBannerMovie)}
+                      className="flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-white/10 hover:bg-white/20 text-white border border-white/30 backdrop-blur-xs transition-colors cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-white" />
+                      <span>Xem Trailer</span>
+                    </button>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             {/* Slider Navigation Buttons */}
@@ -289,7 +310,7 @@ export default function HomePage() {
           ))}
         </div>
 
-        {/* Movies Grid */}
+        {/* Movies Grid with Smooth Animated Transitions */}
         {filteredMovies.length === 0 ? (
           <div className="text-center py-20 bg-gray-50 rounded-2xl border border-gray-100 my-6">
             <Film className="w-12 h-12 text-gray-300 mx-auto mb-3" />
@@ -299,15 +320,28 @@ export default function HomePage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 mt-6">
-            {filteredMovies.map((movie) => (
-              <MovieCard
-                key={movie.id}
-                movie={movie}
-                onOpenTrailer={(m) => setTrailerMovie(m)}
-              />
-            ))}
-          </div>
+          <motion.div
+            layout
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 mt-6"
+          >
+            <AnimatePresence mode="popLayout">
+              {filteredMovies.map((movie) => (
+                <motion.div
+                  layout
+                  key={movie.id}
+                  initial={{ opacity: 0, scale: 0.9, y: 15 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.9, y: -10 }}
+                  transition={{ duration: 0.35, ease: 'easeOut' }}
+                >
+                  <MovieCard
+                    movie={movie}
+                    onOpenTrailer={(m) => setTrailerMovie(m)}
+                  />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
         )}
       </section>
 

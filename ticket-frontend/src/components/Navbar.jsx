@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Film, User, Menu, X, Ticket, MapPin, ChevronDown } from 'lucide-react';
+import { Film, User, Menu, X, Ticket, MapPin, ChevronDown, Tv } from 'lucide-react';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -62,6 +62,16 @@ export default function Navbar() {
               <span>TP. Hồ Chí Minh</span>
               <ChevronDown className="w-3 h-3 text-gray-400" />
             </div>
+
+            {/* Lobby Ambient TV Mode (Idea 4.3) */}
+            <Link
+              to="/lobby"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-gray-700 hover:text-[#034ea2] hover:bg-blue-50 border border-gray-200 transition-colors"
+              title="Chế độ màn hình TV sảnh rạp chiếu phim (Ambient Signage)"
+            >
+              <Tv className="w-3.5 h-3.5 text-[#034ea2]" />
+              <span>Sảnh Rạp TV</span>
+            </Link>
 
             {/* My Tickets Button */}
             <Link
@@ -130,6 +140,15 @@ export default function Navbar() {
           ))}
 
           <div className="pt-3 border-t border-gray-100 flex flex-col gap-2">
+            <Link
+              to="/lobby"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold text-gray-700 border border-gray-200 hover:bg-gray-50"
+            >
+              <Tv className="w-4 h-4 text-[#034ea2]" />
+              <span>Màn Hình Sảnh Rạp TV (Lobby)</span>
+            </Link>
+
             <Link
               to="/my-tickets"
               onClick={() => setMobileMenuOpen(false)}
