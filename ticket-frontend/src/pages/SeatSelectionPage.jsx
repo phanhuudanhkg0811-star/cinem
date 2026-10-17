@@ -9,6 +9,7 @@ import SeatMatrix from '../components/cinema/SeatMatrix';
 import SeatLegend from '../components/cinema/SeatLegend';
 import BookingSummaryBar from '../components/cinema/BookingSummaryBar';
 import MockPaymentModal from '../components/cinema/MockPaymentModal';
+import FnBComboModal from '../components/cinema/FnBComboModal';
 
 export default function SeatSelectionPage() {
   const { showtimeId } = useParams();
@@ -18,6 +19,9 @@ export default function SeatSelectionPage() {
   const [movie, setMovie] = useState(null);
   const [seatMap, setSeatMap] = useState([]);
   const [selectedSeats, setSelectedSeats] = useState([]);
+  const [showFnBModal, setShowFnBModal] = useState(false);
+  const [selectedCombos, setSelectedCombos] = useState([]);
+  const [grandTotalAmount, setGrandTotalAmount] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [bookingCode, setBookingCode] = useState('');
 
@@ -59,7 +63,7 @@ export default function SeatSelectionPage() {
     });
   }, []);
 
-  // Tính tổng tiền
+  // Tính tổng tiền vé
   const calculateTotal = useCallback(() => {
     if (!showtime) return 0;
     return selectedSeats.reduce((sum, seat) => {
@@ -69,14 +73,63 @@ export default function SeatSelectionPage() {
     }, 0);
   }, [selectedSeats, showtime]);
 
-  // Luồng hoàn tất đặt vé
-  const handleProceedCheckout = async () => {
+  // Bước 1: Mở Modal chọn Combo Bắp Nước sau khi đã chọn ghế
+  const handleProceedToFnB = () => {
     if (selectedSeats.length === 0 || !showtime) return;
+    setShowFnBModal(true);
+  };
+
+  // Bước 2: Xác nhận bắp nước (hoặc bỏ qua) -> Lưu vé và kích hoạt thanh toán
+  const handleConfirmFnBAndCheckout = async (combos = []) => {
+    setSelectedCombos(combos);
+    setShowFnBModal(false);
+
+    const seatTotal = calculateTotal();
+    const fnbTotal = combos.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const grandTotal = seatTotal + fnbTotal;
+    setGrandTotalAmount(grandTotal);
+
     const res = await bookingService.createBooking({
       showtimeId: showtime.id,
       seatIds: selectedSeats.map((s) => s.id),
-      totalAmount: calculateTotal(),
+      totalAmount: grandTotal,
+      combos,
     });
+
+    // Lưu vé vào LocalStorage để hỗ trợ xem lại vé điện tử & mã QR (Ví vé của tôi)
+    try {
+      const existing = JSON.parse(localStorage.getItem('cinem_saved_tickets') || '[]');
+      const newTicket = {
+        bookingCode: res.bookingCode,
+        createdAt: res.createdAt || new Date().toISOString(),
+        paymentStatus: 'PAID',
+        movie: {
+          id: movie.id,
+          title: movie.title,
+          posterUrl: movie.posterUrl,
+          duration: movie.duration,
+          ageRating: movie.ageRating,
+        },
+        showtime: {
+          id: showtime.id,
+          cinemaName: showtime.cinemaName,
+          roomName: showtime.roomName,
+          date: showtime.date,
+          time: showtime.time,
+          format: showtime.format,
+        },
+        seats: selectedSeats.map((s) => ({ id: s.id, label: s.label, type: s.type })),
+        combos,
+        seatTotal,
+        fnbTotal,
+        grandTotal,
+        qrData: res.qrData || `CINEM:${res.bookingCode}:${showtime.id}`,
+      };
+      localStorage.setItem('cinem_saved_tickets', JSON.stringify([newTicket, ...existing]));
+    } catch (e) {
+      console.warn('Lỗi lưu vé vào localStorage', e);
+    }
+
     setBookingCode(res.bookingCode);
     setShowModal(true);
   };
@@ -172,7 +225,15 @@ export default function SeatSelectionPage() {
         selectedSeats={selectedSeats}
         totalPrice={calculateTotal()}
         isDisabled={isExpired}
-        onProceed={handleProceedCheckout}
+        onProceed={handleProceedToFnB}
+      />
+
+      {/* Modal F&B Combo Popup (Trượt lên mượt mà trước khi thanh toán) */}
+      <FnBComboModal
+        isOpen={showFnBModal}
+        seatTotal={calculateTotal()}
+        onClose={() => setShowFnBModal(false)}
+        onConfirm={handleConfirmFnBAndCheckout}
       />
 
       {/* Mock Payment Modal */}
@@ -182,7 +243,8 @@ export default function SeatSelectionPage() {
         movie={movie}
         showtime={showtime}
         selectedSeats={selectedSeats}
-        totalPrice={calculateTotal()}
+        selectedCombos={selectedCombos}
+        totalPrice={grandTotalAmount || calculateTotal()}
         onClose={() => setShowModal(false)}
         onFinish={() => {
           setShowModal(false);
