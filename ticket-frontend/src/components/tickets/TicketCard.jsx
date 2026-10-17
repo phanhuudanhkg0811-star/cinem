@@ -215,9 +215,21 @@ export default function TicketCard({ ticket, onOpenQR }) {
                 <span>XÉ VÉ VÀO RẠP</span>
               </button>
             ) : (
-              <div className="flex items-center justify-center gap-1 py-1.5 text-xs font-bold text-red-600 bg-red-50 rounded-lg border border-red-200">
-                <CheckCheck className="w-4 h-4 text-red-600" />
-                <span>Đã Xé Cuống Vé</span>
+              <div className="space-y-1">
+                <div className="flex items-center justify-center gap-1 py-1.5 text-xs font-bold text-red-600 bg-red-50 rounded-lg border border-red-200">
+                  <CheckCheck className="w-4 h-4 text-red-600" />
+                  <span>Đã Soát Vé (Used)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTorn(false);
+                    localStorage.removeItem(storageKey);
+                  }}
+                  className="text-[10px] text-gray-400 hover:text-gray-600 underline cursor-pointer"
+                >
+                  Khôi phục vé (Demo)
+                </button>
               </div>
             )}
 
@@ -228,6 +240,10 @@ export default function TicketCard({ ticket, onOpenQR }) {
             >
               Xem QR Phóng To
             </button>
+
+            <span className="text-[9px] text-gray-400 block text-center leading-tight pt-1">
+              * Nhân viên soát vé bấm xác nhận tại cửa rạp trước giờ chiếu
+            </span>
           </div>
         </motion.div>
       </div>

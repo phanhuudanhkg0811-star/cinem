@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Star, Clock, Play, Ticket } from 'lucide-react';
+import { Star, Clock, Play, Ticket, Sparkles } from 'lucide-react';
 
 export default function MovieCard({ movie, onOpenTrailer }) {
+  const isNowShowing = movie.status === 'now_showing';
+
   const getAgeRatingBadge = (rating) => {
     switch (rating) {
       case 'T18':
@@ -20,9 +22,15 @@ export default function MovieCard({ movie, onOpenTrailer }) {
   };
 
   return (
-    <div className="group relative flex flex-col h-full rounded-xl overflow-hidden bg-white border border-gray-100 hover:border-orange-200 transition-all duration-300 hover:-translate-y-1 shadow-sm hover:shadow-xl hover:shadow-orange-500/10">
+    <div
+      className={`group relative flex flex-col h-full rounded-2xl overflow-hidden bg-white border transition-all duration-300 hover:-translate-y-1.5 ${
+        isNowShowing
+          ? 'border-orange-200/90 hover:border-[#f26b38] shadow-sm hover:shadow-xl hover:shadow-orange-500/15'
+          : 'border-gray-200/80 hover:border-gray-300 shadow-2xs'
+      }`}
+    >
       {/* Poster Box */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-gray-100 rounded-t-xl">
+      <div className="relative aspect-[2/3] w-full overflow-hidden bg-gray-100 rounded-t-2xl">
         <img
           src={movie.posterUrl}
           alt={movie.title}
@@ -30,26 +38,39 @@ export default function MovieCard({ movie, onOpenTrailer }) {
           loading="lazy"
         />
 
-        {/* Badges: Age Rating & Formats */}
+        {/* Badges: Age Rating & Marquee Lights Status (Idea 1.4) */}
         <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-10">
           <span className={`px-2 py-0.5 rounded text-[11px] font-black shadow-sm ${getAgeRatingBadge(movie.ageRating)}`}>
             {movie.ageRating}
           </span>
 
-          <div className="flex gap-1">
-            {movie.formats.map((fmt) => (
-              <span
-                key={fmt}
-                className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-black/60 text-white backdrop-blur-xs"
-              >
-                {fmt}
-              </span>
-            ))}
-          </div>
+          {/* Marquee Lights Indicator */}
+          {isNowShowing ? (
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f26b38] text-white text-[9px] font-black uppercase tracking-wider marquee-glow-badge shadow-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-yellow-300 animate-pulse" />
+              <span>ĐANG CHIẾU</span>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 text-gray-300 text-[9px] font-bold uppercase tracking-wider backdrop-blur-xs">
+              <span>SẮP CHIẾU</span>
+            </div>
+          )}
+        </div>
+
+        {/* Formats Tag Top Right Bottom */}
+        <div className="absolute bottom-2.5 left-2.5 flex gap-1 pointer-events-none z-10">
+          {movie.formats.map((fmt) => (
+            <span
+              key={fmt}
+              className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-black/70 text-white backdrop-blur-xs"
+            >
+              {fmt}
+            </span>
+          ))}
         </div>
 
         {/* Hover Overlay with Trailer & Buy Button */}
-        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-4">
+        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-4 z-20">
           {onOpenTrailer && (
             <button
               type="button"
@@ -63,7 +84,7 @@ export default function MovieCard({ movie, onOpenTrailer }) {
 
           <Link
             to={`/movies/${movie.id}`}
-            className="w-full py-2 px-3 rounded-lg text-xs font-bold bg-white text-[#f26b38] hover:bg-[#f26b38] hover:text-white transition-colors flex items-center justify-center gap-1.5 shadow-md"
+            className="w-full py-2 px-3 rounded-lg text-xs font-black bg-white text-[#f26b38] hover:bg-[#f26b38] hover:text-white transition-colors flex items-center justify-center gap-1.5 shadow-md uppercase tracking-wider"
           >
             <Ticket className="w-3.5 h-3.5" />
             <span>MUA VÉ NGAY</span>
@@ -75,7 +96,7 @@ export default function MovieCard({ movie, onOpenTrailer }) {
       <div className="p-3.5 flex flex-col flex-1 justify-between gap-2.5">
         <div className="space-y-1">
           {/* Movie Title */}
-          <h3 className="font-bold text-sm sm:text-base text-[#333333] group-hover:text-[#f26b38] transition-colors line-clamp-1 uppercase">
+          <h3 className="font-extrabold text-sm sm:text-base text-[#333333] group-hover:text-[#f26b38] transition-colors line-clamp-1 uppercase">
             <Link to={`/movies/${movie.id}`}>
               {movie.title}
             </Link>
@@ -103,7 +124,7 @@ export default function MovieCard({ movie, onOpenTrailer }) {
         {/* Action Button */}
         <Link
           to={`/movies/${movie.id}`}
-          className="w-full py-2 rounded-lg text-xs font-bold bg-[#f26b38] hover:bg-[#d9531e] active:bg-[#c44917] text-white transition-colors flex items-center justify-center gap-1.5 shadow-sm uppercase tracking-wide"
+          className="w-full py-2 rounded-lg text-xs font-black bg-[#f26b38] hover:bg-[#d9531e] active:bg-[#c44917] text-white transition-colors flex items-center justify-center gap-1.5 shadow-xs uppercase tracking-wider"
         >
           <Ticket className="w-3.5 h-3.5" />
           <span>Mua Vé</span>
