@@ -1,130 +1,235 @@
-import { QrCode, Clock, MapPin, Popcorn, Armchair } from 'lucide-react';
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { QrCode, Clock, MapPin, Popcorn, Armchair, Scissors, CheckCheck, Share2 } from 'lucide-react';
 
 export default function TicketCard({ ticket, onOpenQR }) {
+  // Trạng thái vé đã xé hay chưa (lưu theo mã bookingCode trong LocalStorage)
+  const storageKey = `cinem_ticket_torn_${ticket.bookingCode}`;
+  const [isTorn, setIsTorn] = useState(() => {
+    return localStorage.getItem(storageKey) === 'true';
+  });
+
   const isUpcoming = ticket.isUpcoming !== false;
 
+  const handleTearTicket = () => {
+    setIsTorn(true);
+    try {
+      localStorage.setItem(storageKey, 'true');
+    } catch (e) {
+      console.warn('Lỗi lưu trạng thái xé vé', e);
+    }
+  };
+
   return (
-    <div
-      className={`relative w-full rounded-2xl border overflow-hidden transition-all duration-200 ${
-        isUpcoming
-          ? 'bg-white border-gray-200 shadow-sm hover:shadow-md'
-          : 'bg-gray-50 border-gray-200 opacity-75'
-      }`}
-    >
-      <div className="flex flex-col lg:flex-row items-stretch">
-        {/* Phần Thân Vé */}
-        <div className="flex-1 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          {/* Poster Phim */}
-          <div className="w-20 h-28 sm:w-24 sm:h-36 rounded-lg overflow-hidden shrink-0 bg-gray-100 relative shadow-sm">
-            <img
-              src={ticket.movie?.posterUrl}
-              alt={ticket.movie?.title}
-              className="w-full h-full object-cover"
-            />
-            <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-black/70 text-white">
-              {ticket.showtime?.format || '2D'}
+    <div className="relative w-full select-none">
+      <div className="flex flex-col lg:flex-row items-stretch filter drop-shadow-sm transition-all duration-300 hover:drop-shadow-md">
+        {/* ================= PHẦN THÂN VÉ (TICKET MAIN BODY) ================= */}
+        <div
+          className={`flex-1 p-5 sm:p-6 rounded-2xl lg:rounded-r-none border border-gray-200/90 transition-all ${
+            isTorn ? 'bg-amber-50/20' : 'bg-white'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            {/* Poster Phim */}
+            <div className="w-20 h-28 sm:w-28 sm:h-40 rounded-xl overflow-hidden shrink-0 bg-gray-100 relative shadow-sm border border-gray-200">
+              <img
+                src={ticket.movie?.posterUrl}
+                alt={ticket.movie?.title}
+                className="w-full h-full object-cover"
+              />
+              <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[9px] font-black bg-black/75 text-white">
+                {ticket.showtime?.format || '2D'}
+              </span>
+            </div>
+
+            {/* Thông tin Suất Chiếu & Rạp */}
+            <div className="flex-1 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      isTorn
+                        ? 'bg-red-100 text-red-700 border border-red-200'
+                        : isUpcoming
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        : 'bg-gray-200 text-gray-600'
+                    }`}
+                  >
+                    {isTorn ? 'Đã Soát Vé' : isUpcoming ? 'Vé Sắp Chiếu' : 'Lịch Sử'}
+                  </span>
+
+                  <span className="text-[11px] font-mono font-bold text-gray-500">
+                    Mã Vé: <strong className="text-gray-900">{ticket.bookingCode}</strong>
+                  </span>
+                </div>
+
+                <span className="text-[10px] font-mono font-bold text-gray-400">
+                  SERIAL: #CINEM-{ticket.bookingCode?.slice(-4) || '9201'}
+                </span>
+              </div>
+
+              {/* Tên phim */}
+              <h3 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight uppercase leading-snug">
+                {ticket.movie?.title}
+              </h3>
+
+              {/* Thông tin Rạp, Suất, Phòng, Ghế */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 pt-0.5">
+                <div className="flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#f26b38] shrink-0" />
+                  <span className="font-bold text-gray-800 truncate">{ticket.showtime?.cinemaName}</span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                  <span>
+                    Suất: <strong className="text-[#034ea2]">{ticket.showtime?.time}</strong> ({ticket.showtime?.date})
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Armchair className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                  <span>
+                    Phòng chiếu: <strong>{ticket.showtime?.roomName}</strong>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 font-black text-[#f26b38]">
+                  <span>Vị trí ghế: {ticket.seats?.map((s) => s.label).join(', ')}</span>
+                </div>
+              </div>
+
+              {/* Combo Bắp Nước */}
+              {ticket.combos && ticket.combos.length > 0 && (
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-orange-50 border border-orange-200/80 text-xs text-orange-950 font-medium">
+                  <Popcorn className="w-3.5 h-3.5 text-[#f26b38] shrink-0" />
+                  <span className="truncate">
+                    {ticket.combos.map((c) => `${c.name} (x${c.quantity})`).join(' + ')}
+                  </span>
+                </div>
+              )}
+
+              {/* Tổng tiền & Giả lập Barcode Rạp In Nhiệt */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                <div className="text-xs text-gray-500">
+                  Tổng thanh toán:{' '}
+                  <strong className="text-sm sm:text-base font-black text-[#f26b38] font-mono">
+                    {ticket.grandTotal?.toLocaleString('vi-VN')} đ
+                  </strong>
+                </div>
+
+                {/* Barcode SVG Cinema Metaphor */}
+                <div className="flex items-center gap-1 opacity-70">
+                  <div className="h-5 w-1 bg-gray-800" />
+                  <div className="h-5 w-0.5 bg-gray-800" />
+                  <div className="h-5 w-1.5 bg-gray-800" />
+                  <div className="h-5 w-0.5 bg-gray-800" />
+                  <div className="h-5 w-2 bg-gray-800" />
+                  <div className="h-5 w-1 bg-gray-800" />
+                  <div className="h-5 w-0.5 bg-gray-800" />
+                  <div className="h-5 w-1.5 bg-gray-800" />
+                  <div className="h-5 w-0.5 bg-gray-800" />
+                  <div className="h-5 w-1 bg-gray-800" />
+                  <div className="h-5 w-2 bg-gray-800" />
+                  <span className="text-[9px] font-mono tracking-widest text-gray-500 ml-1">CINEM-PASS</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ================= ĐƯỜNG RĂNG CƯA ĐỤC LỖ XÉ VÉ (PERFORATIONS) ================= */}
+        <div className="relative hidden lg:flex flex-col items-center justify-between w-6 bg-white border-y border-gray-200/90 py-1 z-10">
+          {/* Lỗ khuyết trên */}
+          <div className="w-6 h-6 rounded-full bg-[#fdfdfd] -mt-4 border border-gray-300 shadow-inner" />
+
+          {/* Dải răng cưa đục lỗ (Perforation Holes) */}
+          <div className="flex flex-col items-center justify-around h-full space-y-2 py-2">
+            {[...Array(10)].map((_, i) => (
+              <div
+                key={i}
+                className="w-1.5 h-1.5 rounded-full bg-gray-300"
+              />
+            ))}
+          </div>
+
+          {/* Lỗ khuyết dưới */}
+          <div className="w-6 h-6 rounded-full bg-[#fdfdfd] -mb-4 border border-gray-300 shadow-inner" />
+        </div>
+
+        {/* ================= PHẦN CUỐNG VÉ KIỂM SOÁT (TICKET STUB) ================= */}
+        <motion.div
+          animate={
+            isTorn
+              ? { x: 10, rotate: 1.5, opacity: 0.95 }
+              : { x: 0, rotate: 0, opacity: 1 }
+          }
+          transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+          className={`lg:w-56 p-5 flex flex-col items-center justify-between gap-3 border-t lg:border-t lg:border-r lg:border-b border-gray-200/90 rounded-2xl lg:rounded-l-none text-center relative overflow-hidden ${
+            isTorn ? 'bg-amber-50/50' : 'bg-gray-50/90'
+          }`}
+        >
+          {/* Con dấu mực đỏ đã soát vé (Stamp khi xé vé) */}
+          <AnimatePresence>
+            {isTorn && (
+              <motion.div
+                initial={{ scale: 2, opacity: 0, rotate: -25 }}
+                animate={{ scale: 1, opacity: 1, rotate: -12 }}
+                exit={{ scale: 0, opacity: 0 }}
+                className="absolute inset-0 m-auto w-36 h-14 border-4 border-dashed border-red-600 rounded-lg flex flex-col items-center justify-center text-red-600 font-black pointer-events-none z-20 bg-white/70 backdrop-blur-2xs shadow-md"
+              >
+                <span className="text-xs tracking-wider uppercase">CINEM CHECK-IN</span>
+                <span className="text-[10px] tracking-widest font-mono">ĐÃ SOÁT VÉ</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Tiêu đề cuống vé */}
+          <div className="w-full text-center">
+            <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 block">
+              CUỐNG VÉ KIỂM SOÁT
+            </span>
+            <span className="text-xs font-mono font-black text-gray-800">
+              {ticket.bookingCode}
             </span>
           </div>
 
-          {/* Chi tiết suất chiếu & Ghế */}
-          <div className="flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${
-                  isUpcoming
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-gray-200 text-gray-600'
-                }`}
+          {/* Mã QR Code Check-in */}
+          <div
+            onClick={() => onOpenQR(ticket)}
+            className="w-20 h-20 bg-white p-1.5 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer hover:border-[#f26b38] transition-all hover:scale-105 shadow-xs"
+            title="Nhấp để phóng to mã QR check-in"
+          >
+            <QrCode className="w-16 h-16 text-gray-800" />
+          </div>
+
+          {/* Nút Xé Vé / Soát vé tương tác */}
+          <div className="w-full space-y-1.5">
+            {!isTorn ? (
+              <button
+                type="button"
+                onClick={handleTearTicket}
+                className="w-full py-2 px-3 rounded-lg text-xs font-black bg-gradient-to-r from-[#f26b38] to-[#d9531e] text-white hover:brightness-110 active:scale-95 transition-all shadow-md shadow-orange-500/20 cursor-pointer flex items-center justify-center gap-1.5 uppercase tracking-wider"
               >
-                {isUpcoming ? 'Vé Sắp Chiếu' : 'Đã Xem'}
-              </span>
-              <span className="text-xs font-mono text-gray-500">
-                Mã Đặt Vé: <strong className="text-gray-900">{ticket.bookingCode}</strong>
-              </span>
-            </div>
-
-            <h3 className="text-base sm:text-lg font-black text-gray-900 tracking-tight uppercase">
-              {ticket.movie?.title}
-            </h3>
-
-            {/* Thông tin Rạp & Giờ chiếu */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-gray-600">
-              <div className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#f26b38] shrink-0" />
-                <span className="truncate font-semibold">{ticket.showtime?.cinemaName}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-                <span>
-                  <strong>{ticket.showtime?.time}</strong> ({ticket.showtime?.date})
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Armchair className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-                <span>
-                  Phòng chiếu: <strong>{ticket.showtime?.roomName}</strong>
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 font-bold text-[#034ea2]">
-                <span>Ghế: {ticket.seats?.map((s) => s.label).join(', ')}</span>
-              </div>
-            </div>
-
-            {/* Combo Bắp Nước */}
-            {ticket.combos && ticket.combos.length > 0 && (
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-orange-50 border border-orange-100 text-xs text-orange-900">
-                <Popcorn className="w-3.5 h-3.5 text-[#f26b38] shrink-0" />
-                <span className="truncate font-semibold">
-                  {ticket.combos.map((c) => `${c.name} x${c.quantity}`).join(' + ')}
-                </span>
+                <Scissors className="w-3.5 h-3.5" />
+                <span>XÉ VÉ VÀO RẠP</span>
+              </button>
+            ) : (
+              <div className="flex items-center justify-center gap-1 py-1.5 text-xs font-bold text-red-600 bg-red-50 rounded-lg border border-red-200">
+                <CheckCheck className="w-4 h-4 text-red-600" />
+                <span>Đã Xé Cuống Vé</span>
               </div>
             )}
 
-            {/* Tổng tiền */}
-            <div className="text-xs text-gray-500">
-              Tổng tiền thanh toán:{' '}
-              <strong className="text-sm font-black text-[#f26b38] font-mono">
-                {ticket.grandTotal?.toLocaleString('vi-VN')} đ
-              </strong>
-            </div>
-          </div>
-        </div>
-
-        {/* Vết khuyết chia cuống vé */}
-        <div className="relative hidden lg:flex flex-col items-center justify-between w-4 py-2">
-          <div className="w-4 h-4 rounded-full bg-[#fdfdfd] -mt-4 border-b border-gray-200" />
-          <div className="w-0.5 flex-1 border-r border-dashed border-gray-300" />
-          <div className="w-4 h-4 rounded-full bg-[#fdfdfd] -mb-4 border-t border-gray-200" />
-        </div>
-
-        {/* Cuống Vé */}
-        <div className="lg:w-44 bg-gray-50/70 p-4 flex flex-row lg:flex-col items-center justify-between lg:justify-center gap-3 border-t lg:border-t-0 lg:border-l border-gray-200 text-center">
-          <div className="flex items-center lg:flex-col gap-3">
-            <div
+            <button
+              type="button"
               onClick={() => onOpenQR(ticket)}
-              className="w-16 h-16 bg-white p-1 rounded-lg border border-gray-200 flex items-center justify-center cursor-pointer hover:border-[#f26b38] transition-colors shadow-xs"
-              title="Click để phóng to mã QR"
+              className="text-[11px] font-bold text-[#034ea2] hover:text-[#f26b38] transition-colors block mx-auto underline cursor-pointer"
             >
-              <QrCode className="w-12 h-12 text-gray-800" />
-            </div>
-            <div className="text-left lg:text-center">
-              <span className="text-[10px] text-gray-500 uppercase tracking-wider block font-bold">
-                Mã Check-in
-              </span>
-              <span className="text-xs font-mono font-bold text-gray-800">
-                {ticket.bookingCode}
-              </span>
-            </div>
+              Xem QR Phóng To
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenQR(ticket)}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#f26b38] hover:bg-[#d9531e] text-white transition-colors cursor-pointer shadow-xs whitespace-nowrap"
-          >
-            Mở Mã QR
-          </button>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

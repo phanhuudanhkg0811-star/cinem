@@ -5,6 +5,7 @@ import movieService from '../services/movieService';
 import MovieCard from '../components/MovieCard';
 import TrailerModal from '../components/TrailerModal';
 import QuickBookingBar from '../components/home/QuickBookingBar';
+import FilmStripTimeline from '../components/cinema/FilmStripTimeline';
 
 export default function HomePage() {
   const [movies, setMovies] = useState([]);
@@ -131,7 +132,8 @@ export default function HomePage() {
             {/* Hero Text Information */}
             <div className="absolute inset-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 sm:pb-20">
               <div className="max-w-xl space-y-3">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#f26b38] text-white text-xs font-bold uppercase tracking-wider shadow-sm">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f26b38] text-white text-xs font-black uppercase tracking-wider marquee-glow-badge border border-orange-300">
+                  <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-spin" style={{ animationDuration: '4s' }} />
                   <span>Phim Nổi Bật CINEM</span>
                 </div>
 
@@ -308,6 +310,9 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      {/* ================= CINEMA-NATIVE FILM STRIP TIMELINE ================= */}
+      <FilmStripTimeline movies={movies} />
 
       {/* ================= GALAXY PROMOTIONS SECTION ================= */}
       <section id="promotions" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 sm:mt-20">
