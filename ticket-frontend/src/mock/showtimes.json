@@ -36,6 +36,18 @@
     "priceCouple": 220000
   },
   {
+    "id": "st-104",
+    "movieId": 1,
+    "cinemaName": "CINEM Thảo Điền",
+    "roomName": "Phòng Chiếu VIP",
+    "format": "IMAX 2D",
+    "date": "2026-10-17",
+    "time": "21:15",
+    "priceStandard": 120000,
+    "priceVip": 150000,
+    "priceCouple": 280000
+  },
+  {
     "id": "st-201",
     "movieId": 2,
     "cinemaName": "CINEM Landmark 81",
@@ -60,6 +72,18 @@
     "priceCouple": 230000
   },
   {
+    "id": "st-203",
+    "movieId": 2,
+    "cinemaName": "CINEM Landmark 81",
+    "roomName": "Phòng Chiếu 02",
+    "format": "2D",
+    "date": "2026-10-18",
+    "time": "16:00",
+    "priceStandard": 90000,
+    "priceVip": 115000,
+    "priceCouple": 230000
+  },
+  {
     "id": "st-301",
     "movieId": 3,
     "cinemaName": "CINEM Landmark 81",
@@ -72,6 +96,18 @@
     "priceCouple": 240000
   },
   {
+    "id": "st-302",
+    "movieId": 3,
+    "cinemaName": "CINEM Nguyễn Huệ",
+    "roomName": "Phòng Chiếu 02",
+    "format": "2D Phụ Đề",
+    "date": "2026-10-18",
+    "time": "20:45",
+    "priceStandard": 90000,
+    "priceVip": 115000,
+    "priceCouple": 230000
+  },
+  {
     "id": "st-401",
     "movieId": 4,
     "cinemaName": "CINEM Landmark 81",
@@ -82,5 +118,17 @@
     "priceStandard": 85000,
     "priceVip": 105000,
     "priceCouple": 210000
+  },
+  {
+    "id": "st-402",
+    "movieId": 4,
+    "cinemaName": "CINEM Thảo Điền",
+    "roomName": "Phòng Chiếu Gia Đình",
+    "format": "3D Lồng Tiếng",
+    "date": "2026-10-17",
+    "time": "15:30",
+    "priceStandard": 105000,
+    "priceVip": 130000,
+    "priceCouple": 250000
   }
 ]

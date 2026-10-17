@@ -5,6 +5,7 @@ import { Film, Sparkles, Search, Calendar, ChevronRight, Play, Ticket, Zap } fro
 import movieService from '../services/movieService';
 import MovieCard from '../components/MovieCard';
 import TrailerModal from '../components/TrailerModal';
+import QuickBookingBar from '../components/home/QuickBookingBar';
 
 export default function HomePage() {
   const [movies, setMovies] = useState([]);
@@ -54,7 +55,7 @@ export default function HomePage() {
           </div>
 
           {/* Hero Content */}
-          <div className="relative max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 lg:pb-20">
+          <div className="relative max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-20 lg:pb-24">
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
@@ -115,8 +116,11 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* ================= GALAXY/CGV STYLE QUICK BOOKING BAR ================= */}
+      <QuickBookingBar movies={movies} />
+
       {/* ================= FILTER & SEARCH BAR ================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-10">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 relative z-10">
         <div className="glass-panel rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
           {/* Tabs: Now Showing vs Coming Soon */}
           <div className="flex bg-slate-900/80 p-1 rounded-xl border border-white/5">
