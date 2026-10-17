@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Film, Search, User, Sparkles, Menu, X, Ticket } from 'lucide-react';
+import { Film, User, Menu, X, Ticket, HelpCircle } from 'lucide-react';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -10,76 +10,68 @@ export default function Navbar() {
     { name: 'Trang Chủ', path: '/' },
     { name: 'Vé Của Tôi', path: '/my-tickets' },
     { name: 'Lịch Chiếu', path: '/#showtimes' },
-    { name: 'Khám Phá Phim', path: '/#movies' },
-    { name: 'Tin Tức & Ưu Đãi', path: '/#promotions' },
+    { name: 'Phim Đang Chiếu', path: '/#movies' },
+    { name: 'Ưu Đãi', path: '/#promotions' },
   ];
 
   return (
-    <header className="sticky top-0 z-50 glass-panel border-b border-white/10 backdrop-blur-md">
+    <header className="sticky top-0 z-50 bg-[#0e1015]/90 border-b border-white/[0.07] backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-600/30 group-hover:scale-105 transition-transform">
-              <Film className="w-5 h-5 text-white" />
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center text-white shadow-md shadow-red-950">
+              <Film className="w-4 h-4" />
             </div>
-            <div>
-              <span className="text-xl font-bold tracking-wider bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl font-black tracking-tight text-white">
                 CINEM
               </span>
-              <span className="block text-[10px] text-rose-400 font-medium tracking-widest uppercase -mt-1">
-                Booking
+              <span className="text-[10px] text-red-500 font-bold tracking-widest uppercase">
+                CINEMAS
               </span>
             </div>
           </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                to={link.path}
-                className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                  location.pathname === link.path
-                    ? 'text-rose-400 bg-rose-500/10 font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                {link.name === 'Vé Của Tôi' && <Ticket className="w-4 h-4 text-rose-500" />}
-                <span>{link.name}</span>
-              </Link>
-            ))}
+            {navLinks.map((link) => {
+              const isActive = location.pathname === link.path;
+              return (
+                <Link
+                  key={link.name}
+                  to={link.path}
+                  className={`px-3 py-1.5 text-xs font-semibold transition-colors rounded-md ${
+                    isActive
+                      ? 'text-white bg-white/[0.08]'
+                      : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+                  }`}
+                >
+                  {link.name}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Right Action Buttons */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2.5">
             <Link
               to="/my-tickets"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 location.pathname === '/my-tickets'
-                  ? 'bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-600/30'
-                  : 'bg-slate-900/80 text-slate-300 border-white/10 hover:text-white hover:border-white/20'
+                  ? 'bg-red-600 text-white border-red-500'
+                  : 'bg-[#151720] text-zinc-300 border-white/[0.08] hover:border-zinc-600 hover:text-white'
               }`}
-              title="Xem danh sách vé điện tử & mã QR đã đặt"
             >
-              <Ticket className="w-3.5 h-3.5 text-rose-400" />
-              <span>Ví Vé Của Tôi</span>
+              <Ticket className="w-3.5 h-3.5 text-red-500" />
+              <span>Vé Của Tôi</span>
             </Link>
 
             <button
               type="button"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-purple-500/20 to-rose-500/20 border border-purple-500/30 text-purple-300 hover:text-white hover:border-purple-400 transition-colors shadow-sm"
-              title="CinemBot AI tư vấn phim"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-500 active:bg-red-700 text-white transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-              <span>CinemBot AI</span>
-            </button>
-
-            <button
-              type="button"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-500 active:scale-95 transition-all shadow-md shadow-rose-600/30 cursor-pointer"
-            >
-              <User className="w-4 h-4" />
+              <User className="w-3.5 h-3.5" />
               <span>Đăng Nhập</span>
             </button>
           </div>
@@ -89,9 +81,9 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+              className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
@@ -99,26 +91,25 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden glass-panel border-t border-white/10 px-4 pt-3 pb-4 space-y-2">
+        <div className="md:hidden bg-[#12141a] border-t border-white/[0.08] px-4 pt-3 pb-4 space-y-1">
           {navLinks.map((link) => (
             <Link
               key={link.name}
               to={link.path}
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-base font-medium ${
+              className={`block px-3 py-2 rounded-lg text-sm font-medium ${
                 location.pathname === link.path
-                  ? 'text-rose-400 bg-rose-500/10 font-bold'
-                  : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  ? 'text-white bg-white/[0.08] font-bold'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
               }`}
             >
-              {link.name === 'Vé Của Tôi' && <Ticket className="w-4 h-4 text-rose-500" />}
-              <span>{link.name}</span>
+              {link.name}
             </Link>
           ))}
-          <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
+          <div className="pt-2 border-t border-white/[0.06] flex flex-col gap-2">
             <button
               type="button"
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white shadow-md shadow-rose-600/30"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-red-600 text-white"
             >
               <User className="w-4 h-4" />
               <span>Đăng Nhập Thành Viên</span>

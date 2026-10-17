@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, MessageCircle, X, Send, Bot, User, Film } from 'lucide-react';
+import { MessageSquare, X, Send, User, Film } from 'lucide-react';
 
 export default function CinemBotWidget() {
   const [isOpen, setIsOpen] = useState(false);
@@ -9,7 +9,7 @@ export default function CinemBotWidget() {
     {
       id: 1,
       sender: 'bot',
-      text: 'Xin chào! Tôi là CinemBot AI trợ lý điện ảnh. Bạn muốn tìm phim theo thể loại, tra cứu suất chiếu hay giá vé phòng IMAX?',
+      text: 'Xin chào! Tôi có thể hỗ trợ bạn tìm phim hot, tra cứu giá vé IMAX hoặc suất chiếu hôm nay.',
       time: 'Vừa xong',
     },
   ]);
@@ -17,9 +17,9 @@ export default function CinemBotWidget() {
   const messagesEndRef = useRef(null);
 
   const quickPrompts = [
-    'Phim nào hot nhất cuối tuần này?',
-    'Giá vé phòng IMAX Laser bao nhiêu?',
-    'Chính sách đổi vé rạp CINEM?',
+    'Phim nào đang hot nhất?',
+    'Giá vé phòng IMAX Laser?',
+    'Quy định đổi trả vé?',
   ];
 
   useEffect(() => {
@@ -32,7 +32,6 @@ export default function CinemBotWidget() {
     const text = textToSend || inputMessage;
     if (!text.trim()) return;
 
-    // Thêm tin nhắn của User
     const userMsg = {
       id: Date.now(),
       sender: 'user',
@@ -44,14 +43,13 @@ export default function CinemBotWidget() {
     if (!textToSend) setInputMessage('');
     setIsTyping(true);
 
-    // Mô phỏng AI Gemini RAG sinh câu trả lời (Chuẩn bị nối API ở Sprint 3)
     setTimeout(() => {
-      let botResponse = 'Hiện tại bộ phim bom tấn "Dune: Hành Tinh Cát - Phần 2" đang có điểm đánh giá cao nhất (8.9/10) với suất chiếu IMAX 2D lúc 18:45 tại rạp Landmark 81. Bạn có muốn đặt vé suất này không?';
+      let botResponse = 'Hiện tại phim "Dune: Hành Tinh Cát - Phần 2" đang có nhiều suất chiếu IMAX Laser nhất tại rạp Landmark 81. Bạn có thể chọn vé nhanh ở trang chủ.';
 
       if (text.includes('giá') || text.includes('vé') || text.includes('IMAX')) {
-        botResponse = 'Giá vé phòng IMAX Laser tại CINEM dao động từ 120.000đ (ghế thường) đến 150.000đ (ghế VIP). Ghế đôi Sweetbox có giá 280.000đ/cặp bao gồm bắp nước.';
-      } else if (text.includes('đổi') || text.includes('chính sách')) {
-        botResponse = 'Theo quy định của rạp CINEM, vé đã thanh toán có thể đổi suất chiếu trước giờ phim bắt đầu ít nhất 60 phút qua tổng đài 1900 6868 hoặc trực tiếp tại quầy CSKH.';
+        botResponse = 'Giá vé phòng IMAX Laser tại rạp dao động từ 130.000đ (ghế thường) đến 160.000đ (ghế VIP). Ghế đôi Sweetbox có giá 290.000đ/cặp.';
+      } else if (text.includes('đổi') || text.includes('trả') || text.includes('quy định')) {
+        botResponse = 'Vé đã thanh toán thành công có thể đổi suất chiếu trước giờ phim bắt đầu ít nhất 60 phút qua quầy Chăm Sóc Khách Hàng tại rạp.';
       }
 
       const botMsg = {
@@ -63,117 +61,103 @@ export default function CinemBotWidget() {
 
       setMessages((prev) => [...prev, botMsg]);
       setIsTyping(false);
-    }, 800);
+    }, 600);
   };
 
   return (
-    <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50">
-      {/* ================= CHAT WINDOW POPUP ================= */}
+    <div className="fixed bottom-6 right-6 z-50">
+      {/* Chat Window */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.88, y: 20 }}
+            initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.88, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-            className="w-[330px] sm:w-[380px] h-[480px] mb-3 glass-panel rounded-3xl border border-purple-500/30 bg-slate-900/95 shadow-2xl flex flex-col overflow-hidden backdrop-blur-2xl"
+            exit={{ opacity: 0, scale: 0.95, y: 15 }}
+            transition={{ duration: 0.2 }}
+            className="w-[320px] sm:w-[360px] h-[450px] mb-3 bg-[#13151c] rounded-xl border border-white/10 shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-purple-950/60 to-rose-950/40 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-white/[0.08] bg-[#181a24] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 to-rose-500 flex items-center justify-center text-white shadow-md shadow-purple-600/30">
-                  <Bot className="w-4 h-4" />
+                <div className="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center font-bold text-xs">
+                  C
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                    CinemBot AI
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                    Trợ Lý CINEM
                   </h4>
-                  <p className="text-[10px] text-purple-300 font-medium">Google Gemini RAG • Không ảo giác</p>
+                  <p className="text-[10px] text-zinc-400">Hỗ trợ thông tin rạp chiếu 24/7</p>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                className="p-1 rounded text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Messages Body */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs scrollbar-thin scrollbar-thumb-slate-700">
+            {/* Messages */}
+            <div className="flex-1 p-3.5 overflow-y-auto space-y-2.5 text-xs">
               {messages.map((m) => (
                 <div
                   key={m.id}
                   className={`flex gap-2 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-                  {m.sender === 'bot' && (
-                    <div className="w-6 h-6 rounded-lg bg-purple-600/30 border border-purple-500/40 text-purple-300 flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <Bot className="w-3.5 h-3.5" />
-                    </div>
-                  )}
-
                   <div
-                    className={`max-w-[78%] p-3 rounded-2xl leading-relaxed ${
+                    className={`max-w-[80%] p-2.5 rounded-lg leading-relaxed ${
                       m.sender === 'user'
-                        ? 'bg-rose-600 text-white rounded-br-xs shadow-md shadow-rose-600/20'
-                        : 'bg-slate-800/90 text-slate-200 border border-white/10 rounded-bl-xs'
+                        ? 'bg-red-600 text-white'
+                        : 'bg-[#1b1e2a] text-zinc-200 border border-white/[0.06]'
                     }`}
                   >
                     <p>{m.text}</p>
-                    <span className="block text-[9px] text-right mt-1 opacity-60 font-mono">
+                    <span className="block text-[9px] text-right mt-1 opacity-50 font-mono">
                       {m.time}
                     </span>
                   </div>
-
-                  {m.sender === 'user' && (
-                    <div className="w-6 h-6 rounded-lg bg-rose-600/30 border border-rose-500/40 text-rose-300 flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <User className="w-3.5 h-3.5" />
-                    </div>
-                  )}
                 </div>
               ))}
 
               {isTyping && (
-                <div className="flex items-center gap-2 text-slate-400 text-xs italic pl-8">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-ping" />
-                  CinemBot đang tra cứu dữ liệu rạp...
+                <div className="text-zinc-500 text-xs italic pl-2">
+                  Đang kiểm tra dữ liệu rạp...
                 </div>
               )}
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Quick Prompt Pills */}
-            <div className="px-3 py-2 border-t border-white/5 bg-slate-950/50 flex gap-1.5 overflow-x-auto scrollbar-none">
+            {/* Quick Prompts */}
+            <div className="px-3 py-2 border-t border-white/[0.06] bg-[#101218] flex gap-1.5 overflow-x-auto scrollbar-none">
               {quickPrompts.map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => handleSendMessage(q)}
-                  className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-medium bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 transition-colors"
+                  className="whitespace-nowrap px-2.5 py-1 rounded-md text-[10px] font-medium bg-[#1e2230] text-zinc-300 hover:text-white border border-white/5 transition-colors cursor-pointer"
                 >
                   {q}
                 </button>
               ))}
             </div>
 
-            {/* Input bar */}
-            <div className="p-3 border-t border-white/10 bg-slate-950/80 flex items-center gap-2">
+            {/* Input Bar */}
+            <div className="p-2.5 border-t border-white/[0.08] bg-[#14161f] flex items-center gap-2">
               <input
                 type="text"
-                placeholder="Hỏi về phim, giá vé, suất chiếu..."
+                placeholder="Nhập câu hỏi..."
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                className="flex-1 bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-purple-500 transition-colors"
+                className="flex-1 bg-[#1c1f2b] border border-zinc-700/60 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-red-600 transition-colors"
               />
               <button
                 type="button"
                 onClick={() => handleSendMessage()}
                 disabled={!inputMessage.trim()}
-                className="p-2 rounded-xl bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="p-2 rounded-lg bg-red-600 text-white hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>
@@ -182,29 +166,22 @@ export default function CinemBotWidget() {
         )}
       </AnimatePresence>
 
-      {/* ================= FLOATING ACTION BUTTON (AURORA GLOW) ================= */}
-      <motion.button
+      {/* Floating Button */}
+      <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        whileHover={{ scale: 1.08 }}
-        whileTap={{ scale: 0.92 }}
-        className="relative group p-3.5 rounded-2xl bg-gradient-to-tr from-purple-600 via-rose-600 to-amber-500 text-white shadow-xl shadow-purple-600/40 flex items-center justify-center cursor-pointer"
-        title="Trợ lý ảo CinemBot AI"
+        className="p-3 rounded-xl bg-[#14161f] text-white border border-white/10 hover:border-red-600/60 shadow-xl flex items-center gap-2 cursor-pointer transition-colors"
+        title="Trợ lý CINEM"
       >
-        {/* Glowing Pulse Ring */}
-        <span className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-purple-600 to-rose-600 opacity-70 blur-md group-hover:opacity-100 transition-opacity animate-pulse" />
-
-        <div className="relative flex items-center gap-2">
-          {isOpen ? (
-            <X className="w-5 h-5 text-white" />
-          ) : (
-            <>
-              <Sparkles className="w-5 h-5 text-white animate-spin" style={{ animationDuration: '4s' }} />
-              <span className="hidden sm:inline text-xs font-bold tracking-wide">CinemBot AI</span>
-            </>
-          )}
-        </div>
-      </motion.button>
+        {isOpen ? (
+          <X className="w-4 h-4 text-zinc-300" />
+        ) : (
+          <>
+            <MessageSquare className="w-4 h-4 text-red-500" />
+            <span className="hidden sm:inline text-xs font-semibold text-zinc-200">Hỗ Trợ</span>
+          </>
+        )}
+      </button>
     </div>
   );
 }

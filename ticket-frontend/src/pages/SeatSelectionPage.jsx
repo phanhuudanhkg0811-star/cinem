@@ -169,32 +169,32 @@ export default function SeatSelectionPage() {
             </p>
           </div>
 
-          {/* Redis TTL Timer */}
+          {/* Timer */}
           <div
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border font-mono text-xs font-bold transition-all ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-xs font-semibold transition-colors ${
               isUrgent
-                ? 'bg-red-500/20 text-red-400 border-red-500/50 animate-bounce'
-                : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                ? 'bg-red-950/80 text-red-400 border-red-600/60'
+                : 'bg-[#181a24] text-zinc-300 border-white/10'
             }`}
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Giữ ghế: {formatTime}</span>
+            <Clock className="w-3.5 h-3.5 text-red-500" />
+            <span>Thời gian giữ ghế: {formatTime}</span>
           </div>
         </div>
       </div>
 
-      {/* Redis Expiry Warning Alert */}
+      {/* Expiry Warning Alert */}
       {isExpired && (
         <div className="max-w-xl mx-auto mt-6 px-4">
-          <div className="p-4 rounded-2xl bg-red-950/80 border border-red-500/40 text-red-200 text-xs flex items-center gap-3">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-400" />
-            <div className="flex-1">
-              <strong>Hết thời gian giữ chỗ!</strong> Hệ thống Redis đã tự động nhả ghế để đảm bảo công bằng cho khách hàng khác.
+          <div className="p-3.5 rounded-xl bg-red-950/80 border border-red-600/40 text-red-200 text-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
+              <span>Đã hết thời gian giữ chỗ. Vui lòng chọn lại ghế để tiếp tục.</span>
             </div>
             <button
               type="button"
               onClick={resetTimer}
-              className="px-3 py-1 rounded-lg bg-red-600 text-white font-bold hover:bg-red-500 cursor-pointer"
+              className="px-3 py-1 rounded-md bg-red-600 text-white font-bold hover:bg-red-500 cursor-pointer text-xs flex-shrink-0"
             >
               Chọn lại
             </button>

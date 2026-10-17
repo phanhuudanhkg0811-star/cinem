@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Film, Sparkles, Search, Calendar, ChevronRight, Play, Ticket, Zap } from 'lucide-react';
+import { Film, Search, Play, Ticket, Star, Sparkles, Tv, Heart, QrCode } from 'lucide-react';
 import movieService from '../services/movieService';
 import MovieCard from '../components/MovieCard';
 import TrailerModal from '../components/TrailerModal';
@@ -22,10 +22,10 @@ export default function HomePage() {
     fetchMovies();
   }, []);
 
-  // Featured hero movie (e.g. Dune 2)
+  // Featured hero movie
   const heroMovie = movies.find((m) => m.isFeatured) || movies[0] || null;
 
-  // All distinct genres
+  // Distinct genres
   const allGenres = ['all', 'Hành Động', 'Khoa Học Viễn Tưởng', 'Tâm Lý', 'Kinh Dị', 'Hoạt Hình'];
 
   // Filter movies
@@ -39,79 +39,76 @@ export default function HomePage() {
   });
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#0b0c0e]">
       {/* ================= HERO SECTION ================= */}
       {heroMovie && (
-        <section className="relative w-full h-[580px] lg:h-[640px] overflow-hidden bg-slate-950">
-          {/* Backdrop Background with deep overlay */}
+        <section className="relative w-full h-[520px] lg:h-[600px] overflow-hidden bg-black">
+          {/* Backdrop Image */}
           <div className="absolute inset-0">
             <img
               src={heroMovie.backdropUrl}
               alt={heroMovie.title}
-              className="w-full h-full object-cover object-top opacity-40 scale-105 animate-pulse duration-1000"
+              className="w-full h-full object-cover object-top opacity-50"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/30" />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/80 to-transparent w-full lg:w-2/3" />
+            {/* Cinematic Gradient Vignette */}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c0e] via-[#0b0c0e]/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0b0c0e] via-[#0b0c0e]/80 to-transparent w-full lg:w-3/5" />
           </div>
 
           {/* Hero Content */}
-          <div className="relative max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-20 lg:pb-24">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="max-w-2xl space-y-4"
-            >
-              {/* Tag */}
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-rose-600/30 border border-rose-500/40 text-rose-300 backdrop-blur-md">
-                <Zap className="w-3.5 h-3.5 fill-rose-400 text-rose-400" />
-                <span>PHIM BOM TẤN ĐANG CHIẾU TOÀN QUỐC</span>
+          <div className="relative max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 lg:pb-20">
+            <div className="max-w-2xl space-y-3.5">
+              {/* Badge */}
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-red-600/20 text-red-400 border border-red-500/30 text-[11px] font-bold uppercase tracking-wider">
+                <span>Phim Tiêu Điểm</span>
               </div>
 
               {/* Title */}
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-tight">
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-none">
                 {heroMovie.title}
               </h1>
 
-              {/* Sub-meta */}
-              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-300 font-medium">
-                <span className="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
-                  ⭐ {heroMovie.rating} / 10
+              {/* Meta */}
+              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-zinc-300 font-medium">
+                <span className="flex items-center gap-1 text-amber-400 font-bold">
+                  <Star className="w-3.5 h-3.5 fill-current" />
+                  <span>{heroMovie.rating} / 10</span>
                 </span>
+                <span>•</span>
                 <span>{heroMovie.duration} Phút</span>
                 <span>•</span>
-                <span className="text-rose-400 font-semibold">{heroMovie.genres.join(', ')}</span>
+                <span className="text-zinc-300">{heroMovie.genres.join(', ')}</span>
                 <span>•</span>
-                <span className="px-2 py-0.5 rounded bg-white/10 text-white font-mono text-xs">
+                <span className="px-2 py-0.5 rounded bg-white/10 text-white font-mono text-[11px] font-bold">
                   {heroMovie.formats.join(' | ')}
                 </span>
               </div>
 
               {/* Synopsis */}
-              <p className="text-sm sm:text-base text-slate-300 line-clamp-3 leading-relaxed">
+              <p className="text-xs sm:text-sm text-zinc-300 line-clamp-3 leading-relaxed max-w-xl">
                 {heroMovie.synopsis}
               </p>
 
-              {/* Action Buttons */}
-              <div className="pt-2 flex flex-wrap items-center gap-3 sm:gap-4">
+              {/* Actions */}
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Link
                   to={`/movies/${heroMovie.id}`}
-                  className="flex items-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm bg-rose-600 text-white hover:bg-rose-500 active:scale-95 transition-all shadow-lg shadow-rose-600/40"
+                  className="flex items-center gap-2 px-6 py-3 rounded-lg font-bold text-xs sm:text-sm bg-red-600 hover:bg-red-500 active:bg-red-700 text-white transition-colors shadow-md shadow-red-950 cursor-pointer"
                 >
                   <Ticket className="w-4 h-4" />
-                  <span>Đặt Vé Suất Chiếu Này</span>
+                  <span>Đặt Vé Ngay</span>
                 </Link>
 
                 <button
                   type="button"
                   onClick={() => setTrailerMovie(heroMovie)}
-                  className="flex items-center gap-2 px-5 py-3.5 rounded-xl font-semibold text-sm bg-white/10 text-white hover:bg-white/20 active:scale-95 transition-all border border-white/15 backdrop-blur-md cursor-pointer"
+                  className="flex items-center gap-2 px-5 py-3 rounded-lg font-semibold text-xs sm:text-sm bg-[#1a1d26]/80 hover:bg-[#252a36] text-white border border-white/15 transition-colors cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-white" />
                   <span>Xem Trailer</span>
                 </button>
               </div>
-            </motion.div>
+            </div>
           </div>
         </section>
       )}
@@ -120,61 +117,58 @@ export default function HomePage() {
       <QuickBookingBar movies={movies} />
 
       {/* ================= FILTER & SEARCH BAR ================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 relative z-10">
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          {/* Tabs: Now Showing vs Coming Soon */}
-          <div className="flex bg-slate-900/80 p-1 rounded-xl border border-white/5">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 relative z-10">
+        <div className="bg-[#12141a] rounded-xl p-3 sm:p-4 border border-white/[0.08] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          {/* Segment Control: Now Showing vs Coming Soon */}
+          <div className="flex bg-[#1a1d26] p-1 rounded-lg border border-white/[0.06]">
             <button
               type="button"
               onClick={() => setActiveTab('now_showing')}
-              className={`px-5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                 activeTab === 'now_showing'
-                  ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-red-600 text-white shadow'
+                  : 'text-zinc-400 hover:text-white'
               }`}
             >
-              🎬 Đang Chiếu Rạp
+              Phim Đang Chiếu
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('coming_soon')}
-              className={`px-5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                 activeTab === 'coming_soon'
-                  ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-red-600 text-white shadow'
+                  : 'text-zinc-400 hover:text-white'
               }`}
             >
-              ⏳ Sắp Chiếu
+              Phim Sắp Chiếu
             </button>
           </div>
 
-          {/* Genre chips & Search */}
-          <div className="flex flex-wrap items-center gap-2 flex-1 md:justify-end">
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Tìm tên phim..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-900/90 border border-white/10 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-rose-500 transition-colors"
-              />
-            </div>
+          {/* Search Box */}
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Tìm theo tên phim..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-[#1a1d26] border border-zinc-700/60 rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-red-600 transition-colors"
+            />
           </div>
         </div>
 
-        {/* Genre filter tags */}
-        <div className="flex items-center gap-2 overflow-x-auto py-4 scrollbar-none">
-          <span className="text-xs text-slate-400 whitespace-nowrap font-medium pr-1">Thể loại:</span>
+        {/* Genre Tags */}
+        <div className="flex items-center gap-1.5 overflow-x-auto py-3 scrollbar-none">
           {allGenres.map((g) => (
             <button
               key={g}
               type="button"
               onClick={() => setSelectedGenre(g)}
-              className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer ${
+              className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer ${
                 selectedGenre === g
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                  : 'bg-slate-900/60 text-slate-400 border-white/5 hover:text-white hover:border-white/20'
+                  ? 'bg-white text-black border-white font-bold'
+                  : 'bg-[#151720] text-zinc-400 border-white/[0.06] hover:text-white hover:border-zinc-600'
               }`}
             >
               {g === 'all' ? 'Tất Cả Thể Loại' : g}
@@ -183,92 +177,83 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ================= MOVIE LIST GRID WITH STAGGERED MOTION ================= */}
-      <section id="movies" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
-              {activeTab === 'now_showing' ? 'Phim Đang Chiếu Tại Rạp' : 'Phim Sắp Khởi Chiếu'}
+      {/* ================= MOVIE LIST GRID ================= */}
+      <section id="movies" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <span className="w-1.5 h-4 bg-red-600 rounded-full" />
+            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+              {activeTab === 'now_showing' ? 'Phim Đang Chiếu' : 'Phim Sắp Khởi Chiếu'}
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Chọn phim để xem chi tiết lịch chiếu và đặt chỗ ngồi trực tuyến
-            </p>
           </div>
 
-          <span className="text-xs text-slate-400 font-mono bg-slate-900 px-3 py-1.5 rounded-lg border border-white/5">
+          <span className="text-xs text-zinc-500 font-medium">
             {filteredMovies.length} bộ phim
           </span>
         </div>
 
         {filteredMovies.length === 0 ? (
-          <div className="text-center py-16 glass-card rounded-2xl border border-white/5">
-            <Film className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-300">Không tìm thấy phim phù hợp</h3>
-            <p className="text-xs text-slate-400 mt-1">Vui lòng thử tìm kiếm với từ khóa hoặc thể loại khác.</p>
+          <div className="text-center py-16 bg-[#12141a] rounded-xl border border-white/[0.06]">
+            <Film className="w-10 h-10 text-zinc-600 mx-auto mb-2" />
+            <h3 className="text-sm font-bold text-zinc-300">Không tìm thấy phim phù hợp</h3>
+            <p className="text-xs text-zinc-500 mt-1">Vui lòng thử tìm kiếm với từ khóa hoặc thể loại khác.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {filteredMovies.map((movie, index) => (
-              <motion.div
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4 sm:gap-6">
+            {filteredMovies.map((movie) => (
+              <MovieCard
                 key={movie.id}
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: index * 0.06 }}
-              >
-                <MovieCard
-                  movie={movie}
-                  onOpenTrailer={(m) => setTrailerMovie(m)}
-                />
-              </motion.div>
+                movie={movie}
+                onOpenTrailer={(m) => setTrailerMovie(m)}
+              />
             ))}
           </div>
         )}
       </section>
 
-      {/* ================= HIGHLIGHT INNOVATIONS ================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="glass-panel rounded-3xl p-8 sm:p-10 border border-rose-500/20 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-rose-950/20 shadow-2xl">
-          <div className="text-center max-w-2xl mx-auto mb-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 mb-3">
-              <Sparkles className="w-3.5 h-3.5 text-rose-400" />
-              <span>CÔNG NGHỆ ĐỘT PHÁ CỦA CINEM</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-              Trải Nghiệm Điện Ảnh Thế Hệ Mới
+      {/* ================= CINEMA EXPERIENCES HIGHLIGHT ================= */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div className="bg-[#12141a] rounded-2xl p-6 sm:p-8 border border-white/[0.08]">
+          <div className="text-center max-w-xl mx-auto mb-8">
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Trải Nghiệm Điện Ảnh Tại CINEM
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-2">
-              Tích hợp cơ chế khoá ghế Redis và trí tuệ nhân tạo Gemini AI giúp bạn đặt vé nhanh chóng, an toàn và chính xác.
+            <p className="text-xs text-zinc-400 mt-1">
+              Tiêu chuẩn rạp chiếu quốc tế, công nghệ hình ảnh sắc nét và dịch vụ đặt vé tối ưu
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl bg-slate-950/60 border border-white/5">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold mb-4 text-xl">
-                ⚡
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Feature 1 */}
+            <div className="p-5 rounded-xl bg-[#171922] border border-white/[0.05]">
+              <div className="w-10 h-10 rounded-lg bg-red-950/80 text-red-500 flex items-center justify-center font-bold mb-3 border border-red-900/30">
+                <Tv className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-white text-base mb-1">Khóa Ghế Realtime (Redis)</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Độ trễ &lt; 1 giây. Tự động giữ chỗ trong 5 phút TTL, loại bỏ 100% tình trạng hai người cùng đặt trùng một vị trí ghế.
+              <h3 className="font-bold text-white text-sm mb-1">Màn Chiếu IMAX Laser</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Độ tương phản và độ sáng vượt trội, cùng hệ thống âm thanh vòm 12 kênh tái hiện trọn vẹn từng khoảnh khắc phim.
               </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-slate-950/60 border border-white/5">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold mb-4 text-xl">
-                🤖
+            {/* Feature 2 */}
+            <div className="p-5 rounded-xl bg-[#171922] border border-white/[0.05]">
+              <div className="w-10 h-10 rounded-lg bg-amber-950/80 text-amber-500 flex items-center justify-center font-bold mb-3 border border-amber-900/30">
+                <Heart className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-white text-base mb-1">CinemBot AI (RAG Pipeline)</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Trợ lý ảo AI thông minh, hỗ trợ tư vấn chọn phim, giải đáp lịch chiếu, độ tuổi và chính sách rạp chính xác, không hallucination.
+              <h3 className="font-bold text-white text-sm mb-1">Ghế Đôi Sweetbox</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Vách ngăn riêng tư và nệm êm ái, mang lại trải nghiệm ấm cúng và thoải mái cho các cặp đôi yêu thích điện ảnh.
               </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-slate-950/60 border border-white/5">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold mb-4 text-xl">
-                🎟️
+            {/* Feature 3 */}
+            <div className="p-5 rounded-xl bg-[#171922] border border-white/[0.05]">
+              <div className="w-10 h-10 rounded-lg bg-emerald-950/80 text-emerald-500 flex items-center justify-center font-bold mb-3 border border-emerald-900/30">
+                <QrCode className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-white text-base mb-1">Vé Điện Tử QR Siêu Tốc</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Nhận vé tức thì sau thanh toán. Quét mã QR tại cổng soát vé trong vòng 1 giây, không cần xếp hàng đổi vé giấy tại quầy.
+              <h3 className="font-bold text-white text-sm mb-1">Vé Điện Tử & Vào Cửa Tức Thì</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Xuất trình mã QR trực tiếp từ điện thoại tại cổng soát vé, không cần chờ đợi in vé giấy tại quầy.
               </p>
             </div>
           </div>
