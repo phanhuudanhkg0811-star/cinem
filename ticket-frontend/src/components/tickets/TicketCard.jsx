@@ -25,11 +25,11 @@ export default function TicketCard({ ticket, onOpenQR }) {
       <div className="flex flex-col lg:flex-row items-stretch filter drop-shadow-sm transition-all duration-300 hover:drop-shadow-md">
         {/* ================= PHẦN THÂN VÉ (TICKET MAIN BODY) ================= */}
         <div
-          className={`flex-1 p-5 sm:p-6 rounded-2xl lg:rounded-r-none border border-gray-200/90 transition-all ${
+          className={`flex-1 min-w-0 p-5 sm:p-6 rounded-2xl lg:rounded-r-none border border-gray-200/90 transition-all ${
             isTorn ? 'bg-amber-50/20' : 'bg-white'
           }`}
         >
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0">
             {/* Poster Phim */}
             <div className="w-20 h-28 sm:w-28 sm:h-40 rounded-xl overflow-hidden shrink-0 bg-gray-100 relative shadow-sm border border-gray-200">
               <img
@@ -43,11 +43,11 @@ export default function TicketCard({ ticket, onOpenQR }) {
             </div>
 
             {/* Thông tin Suất Chiếu & Rạp */}
-            <div className="flex-1 space-y-2.5">
+            <div className="flex-1 min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
                       isTorn
                         ? 'bg-red-100 text-red-700 border border-red-200'
                         : isUpcoming
@@ -58,52 +58,52 @@ export default function TicketCard({ ticket, onOpenQR }) {
                     {isTorn ? 'Đã Soát Vé' : isUpcoming ? 'Vé Sắp Chiếu' : 'Lịch Sử'}
                   </span>
 
-                  <span className="text-[11px] font-mono font-bold text-gray-500">
+                  <span className="text-[11px] font-mono font-bold text-gray-500 truncate">
                     Mã Vé: <strong className="text-gray-900">{ticket.bookingCode}</strong>
                   </span>
                 </div>
 
-                <span className="text-[10px] font-mono font-bold text-gray-400">
+                <span className="text-[10px] font-mono font-bold text-gray-400 shrink-0">
                   SERIAL: #CINEM-{ticket.bookingCode?.slice(-4) || '9201'}
                 </span>
               </div>
 
               {/* Tên phim */}
-              <h3 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight uppercase leading-snug">
+              <h3 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight uppercase leading-snug truncate">
                 {ticket.movie?.title}
               </h3>
 
               {/* Thông tin Rạp, Suất, Phòng, Ghế */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 pt-0.5">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <MapPin className="w-3.5 h-3.5 text-[#f26b38] shrink-0" />
                   <span className="font-bold text-gray-800 truncate">{ticket.showtime?.cinemaName}</span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <Clock className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-                  <span>
+                  <span className="truncate">
                     Suất: <strong className="text-[#034ea2]">{ticket.showtime?.time}</strong> ({ticket.showtime?.date})
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <Armchair className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-                  <span>
+                  <span className="truncate">
                     Phòng chiếu: <strong>{ticket.showtime?.roomName}</strong>
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 font-black text-[#f26b38]">
-                  <span>Vị trí ghế: {ticket.seats?.map((s) => s.label).join(', ')}</span>
+                <div className="flex items-center gap-1.5 font-black text-[#f26b38] min-w-0">
+                  <span className="truncate">Vị trí ghế: {ticket.seats?.map((s) => s.label).join(', ')}</span>
                 </div>
               </div>
 
-              {/* Combo Bắp Nước */}
+              {/* Combo Bắp Nước (Có min-w-0 và truncate an toàn, không làm phình card) */}
               {ticket.combos && ticket.combos.length > 0 && (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-orange-50 border border-orange-200/80 text-xs text-orange-950 font-medium">
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-orange-50 border border-orange-200/80 text-xs text-orange-950 font-medium min-w-0">
                   <Popcorn className="w-3.5 h-3.5 text-[#f26b38] shrink-0" />
-                  <span className="truncate">
+                  <span className="truncate flex-1 min-w-0" title={ticket.combos.map((c) => `${c.name} (x${c.quantity})`).join(' + ')}>
                     {ticket.combos.map((c) => `${c.name} (x${c.quantity})`).join(' + ')}
                   </span>
                 </div>
@@ -119,7 +119,7 @@ export default function TicketCard({ ticket, onOpenQR }) {
                 </div>
 
                 {/* Barcode SVG Cinema Metaphor */}
-                <div className="flex items-center gap-1 opacity-70">
+                <div className="flex items-center gap-1 opacity-70 shrink-0">
                   <div className="h-5 w-1 bg-gray-800" />
                   <div className="h-5 w-0.5 bg-gray-800" />
                   <div className="h-5 w-1.5 bg-gray-800" />
@@ -139,12 +139,13 @@ export default function TicketCard({ ticket, onOpenQR }) {
         </div>
 
         {/* ================= ĐƯỜNG RĂNG CƯA ĐỤC LỖ XÉ VÉ (PERFORATIONS) ================= */}
+        {/* Lỗ khuyết dạng bán nguyệt khoét lõm vào trong thân vé, KHÔNG lồi ra ngoài gây đè nhau */}
         <div className="relative hidden lg:flex flex-col items-center justify-between w-6 bg-white border-y border-gray-200/90 py-0 z-10 shrink-0">
-          {/* Lỗ khuyết trên (Nằm gọn tại đỉnh) */}
-          <div className="w-5 h-5 rounded-full bg-[#fdfdfd] -translate-y-1/2 border border-gray-300 shadow-inner shrink-0" />
+          {/* Lỗ khuyết trên: uốn cong lõm xuống (nằm gọn gàng bên trong viền vé) */}
+          <div className="w-5 h-2.5 rounded-b-full bg-[#fdfdfd] border-b border-x border-gray-300 shadow-inner shrink-0" />
 
           {/* Dải răng cưa đục lỗ (Perforation Holes) */}
-          <div className="flex flex-col items-center justify-evenly h-full w-full py-1">
+          <div className="flex flex-col items-center justify-evenly h-full w-full py-2">
             {[...Array(9)].map((_, i) => (
               <div
                 key={i}
@@ -153,8 +154,8 @@ export default function TicketCard({ ticket, onOpenQR }) {
             ))}
           </div>
 
-          {/* Lỗ khuyết dưới (Nằm gọn tại đáy) */}
-          <div className="w-5 h-5 rounded-full bg-[#fdfdfd] translate-y-1/2 border border-gray-300 shadow-inner shrink-0" />
+          {/* Lỗ khuyết dưới: uốn cong lõm lên (nằm gọn gàng bên trong viền vé) */}
+          <div className="w-5 h-2.5 rounded-t-full bg-[#fdfdfd] border-t border-x border-gray-300 shadow-inner shrink-0" />
         </div>
 
         {/* ================= PHẦN CUỐNG VÉ KIỂM SOÁT (TICKET STUB) ================= */}
@@ -165,7 +166,7 @@ export default function TicketCard({ ticket, onOpenQR }) {
               : { x: 0, rotate: 0, opacity: 1 }
           }
           transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-          className={`lg:w-56 p-5 flex flex-col items-center justify-between gap-3 border-t lg:border-t lg:border-r lg:border-b border-gray-200/90 rounded-2xl lg:rounded-l-none text-center relative overflow-hidden ${
+          className={`w-full lg:w-60 shrink-0 p-5 flex flex-col items-center justify-between gap-3 border-t lg:border-t lg:border-r lg:border-b border-gray-200/90 rounded-2xl lg:rounded-l-none text-center relative overflow-hidden ${
             isTorn ? 'bg-amber-50/50' : 'bg-gray-50/90'
           }`}
         >
