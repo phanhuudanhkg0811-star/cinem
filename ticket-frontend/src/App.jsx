@@ -10,6 +10,7 @@ import LobbyAmbientPage from './pages/LobbyAmbientPage';
 import LoginPage from './pages/LoginPage';
 import StaffCheckInPage from './pages/staff/StaffCheckInPage';
 import StaffPosPage from './pages/staff/StaffPosPage';
+import CustomerDisplayPage from './pages/staff/CustomerDisplayPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import CinemBotWidget from './components/ai/CinemBotWidget';
 import RoleSwitcher from './components/auth/RoleSwitcher';
@@ -27,15 +28,17 @@ function ScrollToTop() {
   return null;
 }
 
-// Layout wrapper để ẩn Navbar/Footer khi ở route /lobby
+// Layout wrapper để ẩn Navbar/Footer khi ở route /lobby hoặc /customer-display
 function AppLayout() {
   const { pathname } = useLocation();
   const isLobby = pathname === '/lobby';
+  const isCustomerDisplay = pathname === '/customer-display';
 
-  if (isLobby) {
+  if (isLobby || isCustomerDisplay) {
     return (
       <Routes>
         <Route path="/lobby" element={<LobbyAmbientPage />} />
+        <Route path="/customer-display" element={<CustomerDisplayPage />} />
       </Routes>
     );
   }
