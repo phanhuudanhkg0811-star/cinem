@@ -34,7 +34,7 @@ export default function MyTicketsPage() {
   const nextTicket = upcomingTickets[0];
 
   return (
-    <div className="min-h-screen pb-24 pt-6 bg-[#fdfdfd] text-[#333333]">
+    <div className="min-h-screen pb-36 pt-6 bg-[#fdfdfd] text-[#333333]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-200 shadow-xs">
@@ -147,13 +147,14 @@ export default function MyTicketsPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-8 pb-16">
             {displayedTickets.map((ticket) => (
-              <TicketCard
-                key={ticket.id}
-                ticket={ticket}
-                onOpenQR={(t) => setSelectedTicketForQR(t)}
-              />
+              <div key={ticket.id} className="transition-transform duration-200">
+                <TicketCard
+                  ticket={ticket}
+                  onOpenQR={(t) => setSelectedTicketForQR(t)}
+                />
+              </div>
             ))}
           </div>
         )}

@@ -1,10 +1,11 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Film, Clock, Users, ChevronRight, Sparkles } from 'lucide-react';
+import { Film, Clock, Users, ChevronRight, Sparkles, Filter } from 'lucide-react';
 import showtimesData from '../../mock/showtimes.json';
 
 export default function FilmStripTimeline({ movies }) {
   const [selectedDate, setSelectedDate] = useState('2026-10-17');
+  const [selectedRoomFilter, setSelectedRoomFilter] = useState('all');
 
   const dates = [
     { label: 'Hôm nay', date: '2026-10-17', dayOfWeek: 'Thứ 7' },
@@ -12,13 +13,18 @@ export default function FilmStripTimeline({ movies }) {
     { label: '19/10', date: '2026-10-19', dayOfWeek: 'Thứ 2' },
   ];
 
-  // Các mốc giờ từ 09:00 đến 23:00 (mỗi mốc 2 tiếng)
-  const timeMarkers = ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00', '23:00'];
+  // Trục thời gian từ 09:00 đến 24:00 (15 tiếng = 900 phút)
+  const TIMELINE_START_HOUR = 9;
+  const TIMELINE_TOTAL_HOURS = 15;
+  const TIMELINE_TOTAL_MINUTES = TIMELINE_TOTAL_HOURS * 60;
+
+  // Các mốc giờ trên thước đo
+  const timeMarkers = [9, 11, 13, 15, 17, 19, 21, 23, 24];
 
   // Map movieId sang thông tin phim
   const movieMap = useMemo(() => {
     const map = {};
-    movies.forEach((m) => {
+    (movies || []).forEach((m) => {
       map[m.id] = m;
     });
     return map;
@@ -43,150 +49,243 @@ export default function FilmStripTimeline({ movies }) {
     return rooms;
   }, [selectedDate]);
 
-  // Tính vị trí phần trăm trên trục timeline từ 09:00 (0%) đến 24:00 (100%)
+  // Tính vị trí và chiều rộng chuẩn xác 100% theo trục 09:00 - 24:00
   const calculatePosition = (timeStr, durationMinutes = 120) => {
     const [hours, minutes] = timeStr.split(':').map(Number);
     const startTotalMinutes = hours * 60 + minutes;
-    const timelineStartMinutes = 9 * 60; // 09:00
-    const timelineTotalMinutes = 15 * 60; // 15 tiếng (09:00 -> 24:00)
+    const timelineStartMinutes = TIMELINE_START_HOUR * 60;
 
-    const leftPercent = Math.max(0, ((startTotalMinutes - timelineStartMinutes) / timelineTotalMinutes) * 100);
-    const widthPercent = Math.min(100 - leftPercent, (durationMinutes / timelineTotalMinutes) * 100);
+    const leftPercent = Math.max(0, ((startTotalMinutes - timelineStartMinutes) / TIMELINE_TOTAL_MINUTES) * 100);
+    const widthPercent = Math.min(100 - leftPercent, (durationMinutes / TIMELINE_TOTAL_MINUTES) * 100);
+
+    // Tính giờ kết thúc
+    const endMinutesTotal = startTotalMinutes + durationMinutes;
+    const endHours = Math.floor(endMinutesTotal / 60) % 24;
+    const endMins = endMinutesTotal % 60;
+    const endTimeStr = `${String(endHours).padStart(2, '0')}:${String(endMins).padStart(2, '0')}`;
 
     return {
       left: `${leftPercent}%`,
-      width: `${Math.max(widthPercent, 12)}%`,
+      width: `${Math.max(widthPercent, 14)}%`,
+      endTimeStr,
     };
   };
+
+  const filteredRoomEntries = Object.entries(timelineRooms).filter(([roomName]) => {
+    if (selectedRoomFilter === 'all') return true;
+    if (selectedRoomFilter === 'imax') return roomName.includes('IMAX');
+    if (selectedRoomFilter === 'dolby') return roomName.includes('Dolby');
+    return true;
+  });
 
   return (
     <section id="showtimes" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 sm:mt-20">
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-gray-200 gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-gray-200 gap-4">
         <div className="flex items-center gap-3">
           <span className="w-1.5 h-7 bg-[#034ea2] rounded-xs" />
           <div>
             <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-gray-900 flex items-center gap-2">
               <span>Lịch Chiếu Film Strip</span>
               <span className="px-2 py-0.5 rounded text-[10px] font-black bg-orange-100 text-[#f26b38] uppercase">
-                Interactive Timeline
+                Cinema-Native Reel
               </span>
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Xem lịch chiếu dưới dạng dải phim ngang cinema-native độc quyền
+              Khung dải phim trực quan — Tọa độ vạch giờ chuẩn xác theo thời lượng thực tế
             </p>
           </div>
         </div>
 
-        {/* Date Selector Pills */}
-        <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-xl border border-gray-200">
-          {dates.map((d) => (
+        {/* Date Selector Pills & Room Filters */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Lọc ngày */}
+          <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
+            {dates.map((d) => (
+              <button
+                key={d.date}
+                type="button"
+                onClick={() => setSelectedDate(d.date)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                  selectedDate === d.date
+                    ? 'bg-[#034ea2] text-white shadow-xs'
+                    : 'text-gray-600 hover:text-black hover:bg-gray-200/60'
+                }`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Lọc phòng */}
+          <div className="hidden sm:flex items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200 text-xs font-bold text-gray-600">
             <button
-              key={d.date}
               type="button"
-              onClick={() => setSelectedDate(d.date)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                selectedDate === d.date
-                  ? 'bg-[#034ea2] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-black hover:bg-gray-200/60'
+              onClick={() => setSelectedRoomFilter('all')}
+              className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                selectedRoomFilter === 'all' ? 'bg-white text-gray-900 shadow-xs' : 'hover:text-black'
               }`}
             >
-              {d.label}
+              Tất Cả Phòng
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setSelectedRoomFilter('imax')}
+              className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                selectedRoomFilter === 'imax' ? 'bg-[#f26b38] text-white shadow-xs' : 'hover:text-black'
+              }`}
+            >
+              IMAX Laser
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedRoomFilter('dolby')}
+              className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                selectedRoomFilter === 'dolby' ? 'bg-[#034ea2] text-white shadow-xs' : 'hover:text-black'
+              }`}
+            >
+              Dolby Atmos
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Film Strip Timeline Container */}
-      <div className="mt-6 bg-[#181a24] rounded-2xl border border-gray-800 p-4 sm:p-6 shadow-xl overflow-hidden">
-        {/* Top Time Ruler */}
-        <div className="relative border-b border-gray-700/80 pb-3 mb-4 pl-36 sm:pl-48">
-          <div className="flex justify-between text-[11px] font-mono font-bold text-gray-400 select-none">
-            {timeMarkers.map((time) => (
-              <div key={time} className="flex flex-col items-center">
-                <span>{time}</span>
-                <span className="h-1.5 w-0.5 bg-gray-600 mt-1" />
+      <div className="mt-6 bg-[#11131a] rounded-2xl border border-gray-800 p-4 sm:p-6 shadow-2xl overflow-hidden">
+        {/* Horizontal scroll container for perfect mobile responsiveness */}
+        <div className="overflow-x-auto pb-3 select-none min-w-[700px]">
+          {/* Top Time Ruler (Căn chỉnh tuyệt đối 100% khớp với timeline track) */}
+          <div className="relative border-b border-gray-700/80 pb-3 mb-4 pl-40 sm:pl-48 pr-4">
+            <div className="relative h-6 w-full">
+              {timeMarkers.map((hour) => {
+                const percent = ((hour - TIMELINE_START_HOUR) / TIMELINE_TOTAL_HOURS) * 100;
+                const label = `${String(hour === 24 ? 24 : hour).padStart(2, '0')}:00`;
+
+                return (
+                  <div
+                    key={hour}
+                    style={{ left: `${percent}%` }}
+                    className="absolute -translate-x-1/2 flex flex-col items-center pointer-events-none"
+                  >
+                    <span className="text-[11px] font-mono font-bold text-gray-400">
+                      {label}
+                    </span>
+                    <span className="h-2 w-0.5 bg-gray-600 mt-1" />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Rooms and Film Strips */}
+          <div className="space-y-4">
+            {filteredRoomEntries.map(([roomName, showtimes]) => (
+              <div key={roomName} className="flex items-stretch gap-3">
+                {/* Room Name Badge */}
+                <div className="w-36 sm:w-44 shrink-0 bg-[#1c1f2b] p-3 rounded-xl border border-gray-700/70 flex flex-col justify-between">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-[#f26b38] uppercase tracking-wider block">
+                      CINEM HALL
+                    </span>
+                    <h4 className="text-xs font-black text-white leading-snug mt-0.5">
+                      {roomName}
+                    </h4>
+                  </div>
+                  <span className="text-[10px] text-gray-400 font-medium">
+                    {showtimes.length} Suất Chiếu
+                  </span>
+                </div>
+
+                {/* Film Strip Track with 35mm Sprocket Holes & Guidelines */}
+                <div className="flex-1 relative h-24 bg-[#0a0c12] rounded-xl border border-gray-800 overflow-hidden shadow-inner">
+                  {/* Vertical Guidelines for each time marker */}
+                  <div className="absolute inset-0 pointer-events-none">
+                    {timeMarkers.map((hour) => {
+                      const percent = ((hour - TIMELINE_START_HOUR) / TIMELINE_TOTAL_HOURS) * 100;
+                      return (
+                        <div
+                          key={hour}
+                          style={{ left: `${percent}%` }}
+                          className="absolute top-0 bottom-0 w-px bg-white/[0.04]"
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* 35mm Sprocket Holes Top */}
+                  <div className="absolute top-1 left-0 right-0 flex justify-between px-2 pointer-events-none opacity-30">
+                    {[...Array(34)].map((_, i) => (
+                      <div key={i} className="w-1.5 h-1 rounded-xs bg-gray-400" />
+                    ))}
+                  </div>
+
+                  {/* 35mm Sprocket Holes Bottom */}
+                  <div className="absolute bottom-1 left-0 right-0 flex justify-between px-2 pointer-events-none opacity-30">
+                    {[...Array(34)].map((_, i) => (
+                      <div key={i} className="w-1.5 h-1 rounded-xs bg-gray-400" />
+                    ))}
+                  </div>
+
+                  {/* Showtimes on Track */}
+                  <div className="absolute inset-0 top-3 bottom-3 mx-1">
+                    {showtimes.map((st) => {
+                      const movie = movieMap[st.movieId] || {
+                        title: 'Phim Chiếu Rạp',
+                        duration: 120,
+                        posterUrl: '',
+                      };
+                      const { left, width, endTimeStr } = calculatePosition(
+                        st.startTime || st.time,
+                        movie.duration
+                      );
+
+                      return (
+                        <Link
+                          key={st.id}
+                          to={`/booking/${st.id}`}
+                          style={{ left, width }}
+                          className="group absolute top-0 bottom-0 rounded-lg bg-gradient-to-r from-[#034ea2] to-[#022e61] hover:from-[#f26b38] hover:to-[#d9531e] border border-blue-400/50 hover:border-orange-300 p-2 text-white flex items-center justify-between transition-all hover:scale-[1.02] hover:z-20 shadow-md cursor-pointer overflow-hidden"
+                          title={`${movie.title} • ${st.startTime || st.time} - ${endTimeStr} (${movie.duration} phút)`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0 pr-1">
+                            {movie.posterUrl && (
+                              <img
+                                src={movie.posterUrl}
+                                alt={movie.title}
+                                className="w-7 h-10 rounded object-cover shrink-0 hidden sm:block border border-white/20 shadow-xs"
+                              />
+                            )}
+                            <div className="min-w-0 truncate">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-black text-amber-300 group-hover:text-white font-mono shrink-0">
+                                  {st.startTime || st.time}
+                                </span>
+                                <span className="text-[10px] text-blue-200 group-hover:text-white/80 font-mono hidden md:inline">
+                                  - {endTimeStr}
+                                </span>
+                              </div>
+                              <h5 className="text-[11px] font-bold text-white truncate leading-tight">
+                                {movie.title}
+                              </h5>
+                              <span className="text-[9px] font-medium text-blue-200 group-hover:text-white/90 truncate block">
+                                {st.format} • {movie.duration}p
+                              </span>
+                            </div>
+                          </div>
+
+                          <ChevronRight className="w-4 h-4 text-white/70 group-hover:text-white shrink-0" />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Rooms and Film Strips */}
-        <div className="space-y-4">
-          {Object.entries(timelineRooms).map(([roomName, showtimes]) => (
-            <div key={roomName} className="flex items-center gap-3">
-              {/* Room Name Badge */}
-              <div className="w-32 sm:w-44 shrink-0 bg-[#222533] p-2.5 rounded-xl border border-gray-700/60">
-                <span className="text-[10px] font-mono font-bold text-[#f26b38] uppercase tracking-wider block">
-                  RẠP CINEM
-                </span>
-                <h4 className="text-xs font-black text-white truncate">
-                  {roomName}
-                </h4>
-              </div>
-
-              {/* Film Strip Track */}
-              <div className="flex-1 relative h-20 bg-[#12141c] rounded-xl border border-gray-800 overflow-hidden">
-                {/* Sprocket Holes (Lỗ răng cưa dải phim trên và dưới) */}
-                <div className="absolute top-1 left-0 right-0 flex justify-between px-2 pointer-events-none opacity-40">
-                  {[...Array(30)].map((_, i) => (
-                    <div key={i} className="w-1.5 h-1 rounded-xs bg-gray-400" />
-                  ))}
-                </div>
-                <div className="absolute bottom-1 left-0 right-0 flex justify-between px-2 pointer-events-none opacity-40">
-                  {[...Array(30)].map((_, i) => (
-                    <div key={i} className="w-1.5 h-1 rounded-xs bg-gray-400" />
-                  ))}
-                </div>
-
-                {/* Showtimes on Track */}
-                <div className="absolute inset-0 top-3 bottom-3 mx-1">
-                  {showtimes.map((st) => {
-                    const movie = movieMap[st.movieId] || {
-                      title: 'Phim Chiếu Rạp',
-                      duration: 120,
-                      posterUrl: '',
-                    };
-                    const { left, width } = calculatePosition(st.startTime || st.time, movie.duration);
-
-                    return (
-                      <Link
-                        key={st.id}
-                        to={`/booking/${st.id}`}
-                        style={{ left, width }}
-                        className="group absolute top-0 bottom-0 rounded-lg bg-gradient-to-r from-[#034ea2]/90 to-[#022f64] hover:from-[#f26b38] hover:to-[#d9531e] border border-blue-400/40 hover:border-orange-300 p-2 text-white flex items-center justify-between transition-all hover:scale-[1.02] hover:z-20 shadow-md cursor-pointer overflow-hidden"
-                        title={`${movie.title} • ${st.startTime || st.time} (${movie.duration} phút)`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          {movie.posterUrl && (
-                            <img
-                              src={movie.posterUrl}
-                              alt={movie.title}
-                              className="w-6 h-8 rounded object-cover shrink-0 hidden sm:block border border-white/20"
-                            />
-                          )}
-                          <div className="truncate">
-                            <span className="text-[11px] font-black block truncate tracking-tight">
-                              {st.startTime || st.time} • {movie.title}
-                            </span>
-                            <span className="text-[9px] font-semibold text-blue-200 group-hover:text-white/90 block">
-                              {st.format} • {movie.duration}p
-                            </span>
-                          </div>
-                        </div>
-
-                        <ChevronRight className="w-4 h-4 text-white/70 group-hover:text-white shrink-0" />
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
         {/* Legend Indicator */}
-        <div className="mt-4 pt-3 border-t border-gray-800/80 flex flex-wrap items-center justify-between text-xs text-gray-400 gap-2">
+        <div className="mt-4 pt-3 border-t border-gray-800 flex flex-wrap items-center justify-between text-xs text-gray-400 gap-2">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded bg-[#034ea2] border border-blue-400" />
@@ -197,8 +296,8 @@ export default function FilmStripTimeline({ movies }) {
               <span>Đang Chọn / Tương Tác</span>
             </span>
           </div>
-          <span className="text-[11px] text-gray-500 font-mono">
-            * Nhấp vào một khung dải phim để đến thẳng phòng chọn ghế
+          <span className="text-[11px] text-gray-400 font-mono">
+            * Kéo cuộn ngang để xem toàn bộ lịch chiếu từ 09:00 đến 24:00 • Nhấp để đặt vé
           </span>
         </div>
       </div>

@@ -1,92 +1,64 @@
-import { Film, Phone, Mail, MapPin, Award, CheckCircle2, ShieldCheck, Clock } from 'lucide-react';
+import { Film, GraduationCap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function Footer() {
   return (
     <footer className="bg-white text-gray-600 text-sm border-t border-gray-200 mt-20">
-      {/* Top Features Bar: Nền sáng xám nhẹ nhàng, đồng bộ giao diện */}
-      <div className="bg-[#f8f9fa] border-b border-gray-200 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center md:text-left">
-          <div className="flex items-center justify-center md:justify-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-orange-100 flex items-center justify-center text-[#f26b38] shrink-0">
-              <Film className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-extrabold text-gray-900 text-xs sm:text-sm">Trải Nghiệm Điện Ảnh</h4>
-              <p className="text-[11px] text-gray-500">Chuẩn âm thanh vòm Dolby 7.1 & IMAX</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center md:justify-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-blue-100 flex items-center justify-center text-[#034ea2] shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-extrabold text-gray-900 text-xs sm:text-sm">Đặt Vé Realtime</h4>
-              <p className="text-[11px] text-gray-500">Giữ chỗ tức thì 5 phút, không lo trùng ghế</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center md:justify-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-extrabold text-gray-900 text-xs sm:text-sm">Vé Điện Tử QR Code</h4>
-              <p className="text-[11px] text-gray-500">Vào thẳng phòng chiếu, không cần in vé</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center md:justify-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-purple-100 flex items-center justify-center text-purple-600 shrink-0">
-              <Phone className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-extrabold text-gray-900 text-xs sm:text-sm">Tổng Đài CSKH 24/7</h4>
-              <p className="text-[11px] text-gray-500">Hotline 1900 6868 luôn sẵn sàng hỗ trợ</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main 4-Column Footer */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
-        {/* Col 1: Thương hiệu CINEM */}
-        <div className="space-y-3.5">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#034ea2] to-[#f26b38] flex items-center justify-center text-white font-bold shadow-xs">
+      {/* ================= MAIN 4-COLUMN FOOTER ================= */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-4 gap-10">
+        {/* Col 1: Thương hiệu CINEM & Ghi chú Đồ án Sinh viên */}
+        <div className="space-y-4">
+          <Link to="/" className="inline-flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#034ea2] to-[#f26b38] flex items-center justify-center text-white font-bold shadow-xs">
               <Film className="w-4 h-4" />
             </div>
             <div className="flex items-baseline tracking-tight font-black text-2xl leading-none">
               <span className="text-[#034ea2]">CIN</span>
               <span className="text-[#f26b38]">EM</span>
-              <span className="text-xs text-gray-400 font-extrabold tracking-widest ml-1.5 uppercase">
+              <span className="text-[10px] text-gray-400 font-extrabold tracking-widest ml-1.5 uppercase">
                 CINEMAS
               </span>
             </div>
           </Link>
 
           <p className="text-xs text-gray-500 leading-relaxed">
-            Hệ thống rạp chiếu phim hiện đại CINEM mang đến trải nghiệm điện ảnh đỉnh cao với công nghệ phòng chiếu laser sắc nét và dịch vụ đặt vé trực tuyến thông minh.
+            Nền tảng đặt vé xem phim trực tuyến hiện đại với trải nghiệm chọn ghế tương tác, vé xé điện tử rạp phim và dải lịch chiếu thời gian thực.
           </p>
 
-          <div className="pt-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-bold border border-gray-200">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Đã Đăng Ký Bộ Công Thương</span>
+          {/* Ghi chú đồ án sinh viên chỉn chu */}
+          <div className="p-3 rounded-xl bg-gray-50 border border-gray-200/80 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-700">
+              <GraduationCap className="w-4 h-4 text-[#034ea2]" />
+              <span>Dự Án Đồ Án Môn Học</span>
+            </div>
+            <p className="text-[11px] text-gray-500 leading-normal">
+              Được xây dựng phục vụ mục đích học tập & nghiên cứu phát triển ứng dụng web (Non-commercial Project).
+            </p>
+          </div>
+
+          {/* Công nghệ chuẩn điện ảnh */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-100 text-gray-700 border border-gray-200">
+              IMAX Laser
+            </span>
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-100 text-gray-700 border border-gray-200">
+              Dolby Atmos
+            </span>
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-100 text-gray-700 border border-gray-200">
+              RealD 3D
             </span>
           </div>
         </div>
 
-        {/* Col 2: Phim & Góc Điện Ảnh */}
-        <div>
-          <h4 className="font-black text-gray-900 text-xs uppercase tracking-wider mb-4 border-l-3 border-[#034ea2] pl-2.5">
-            Phim & Góc Điện Ảnh
+        {/* Col 2: Phim & Suất Chiếu */}
+        <div className="space-y-3">
+          <h4 className="font-black text-gray-900 text-xs uppercase tracking-wider border-l-2 border-[#034ea2] pl-2.5">
+            Phim & Lịch Chiếu
           </h4>
-          <ul className="space-y-2.5 text-xs font-semibold text-gray-600">
+          <ul className="space-y-2 text-xs text-gray-500 font-medium">
             <li>
               <a href="#movies" className="hover:text-[#f26b38] transition-colors">
-                Phim đang chiếu rạp
+                Phim đang chiếu tại rạp
               </a>
             </li>
             <li>
@@ -95,106 +67,100 @@ export default function Footer() {
               </a>
             </li>
             <li>
-              <a href="#blog" className="hover:text-[#f26b38] transition-colors">
-                Bình luận & Đánh giá phim
+              <a href="#showtimes" className="hover:text-[#f26b38] transition-colors">
+                Lịch chiếu Film Strip theo ngày
               </a>
             </li>
             <li>
-              <a href="#blog" className="hover:text-[#f26b38] transition-colors">
-                Blog điện ảnh CINEM Star
+              <Link to="/my-tickets" className="hover:text-[#f26b38] transition-colors">
+                Vé của tôi & Mã QR soát vé
+              </Link>
+            </li>
+            <li>
+              <Link to="/lobby" className="hover:text-[#f26b38] transition-colors">
+                Chế độ sảnh rạp Digital Signage TV
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        {/* Col 3: Quy Định & Hướng Dẫn */}
+        <div className="space-y-3">
+          <h4 className="font-black text-gray-900 text-xs uppercase tracking-wider border-l-2 border-[#034ea2] pl-2.5">
+            Quy Định & Trải Nghiệm
+          </h4>
+          <ul className="space-y-2 text-xs text-gray-500 font-medium">
+            <li>
+              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
+                Quy định phân loại độ tuổi (P, C13, C16, C18)
               </a>
             </li>
             <li>
-              <a href="#cinemas" className="hover:text-[#f26b38] transition-colors">
-                Phòng chiếu IMAX Laser cao cấp
+              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
+                Hướng dẫn đặt vé và giữ chỗ tức thì
+              </a>
+            </li>
+            <li>
+              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
+                Quy trình soát vé điện tử tại cửa phòng chiếu
+              </a>
+            </li>
+            <li>
+              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
+                Chính sách bảo mật thông tin người dùng
+              </a>
+            </li>
+            <li>
+              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
+                Quy định bắp nước và vệ sinh rạp
               </a>
             </li>
           </ul>
         </div>
 
-        {/* Col 3: Hỗ Trợ & Quy Định */}
-        <div>
-          <h4 className="font-black text-gray-900 text-xs uppercase tracking-wider mb-4 border-l-3 border-[#034ea2] pl-2.5">
-            Hỗ Trợ & Quy Định
+        {/* Col 4: Thông Tin Dự Án & Trợ Lý Rạp */}
+        <div className="space-y-3">
+          <h4 className="font-black text-gray-900 text-xs uppercase tracking-wider border-l-2 border-[#f26b38] pl-2.5">
+            Trợ Lý & Đồ Án
           </h4>
-          <ul className="space-y-2.5 text-xs font-semibold text-gray-600">
-            <li>
-              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
-                Điều khoản và quy định sử dụng
-              </a>
-            </li>
-            <li>
-              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
-                Chính sách bảo mật thông tin
-              </a>
-            </li>
-            <li>
-              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
-                Quy định đổi trả và hoàn vé
-              </a>
-            </li>
-            <li>
-              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
-                Chính sách bắp nước & combo tại rạp
-              </a>
-            </li>
-            <li>
-              <a href="#faq" className="hover:text-[#f26b38] transition-colors">
-                Câu hỏi thường gặp (FAQ)
-              </a>
-            </li>
-          </ul>
-        </div>
+          <p className="text-xs text-gray-500 leading-relaxed">
+            Hệ thống tích hợp trợ lý điện ảnh <strong>CinemBot</strong> hỗ trợ gợi ý phim, giải đáp suất chiếu và tư vấn combo bắp nước trực tiếp.
+          </p>
 
-        {/* Col 4: Chăm Sóc Khách Hàng */}
-        <div>
-          <h4 className="font-black text-gray-900 text-xs uppercase tracking-wider mb-4 border-l-3 border-[#f26b38] pl-2.5">
-            Chăm Sóc Khách Hàng
-          </h4>
-          <div className="space-y-3 text-xs text-gray-600 font-medium">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-orange-100 text-[#f26b38] flex items-center justify-center shrink-0">
-                <Phone className="w-3.5 h-3.5" />
-              </div>
-              <div>
-                <span className="text-gray-400 block text-[10px] font-bold">HOTLINE CSKH</span>
-                <span className="font-black text-[#f26b38] text-sm">1900 6868</span> (8:00 - 22:00)
-              </div>
+          <div className="pt-1 space-y-2 text-xs text-gray-500">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="font-mono text-[11px]">Trạng thái: <strong>Sẵn sàng trải nghiệm</strong></span>
             </div>
-
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-blue-100 text-[#034ea2] flex items-center justify-center shrink-0">
-                <Mail className="w-3.5 h-3.5" />
-              </div>
-              <div>
-                <span className="text-gray-400 block text-[10px] font-bold">EMAIL LIÊN HỆ</span>
-                <span className="font-bold text-gray-800">support@cinem.vn</span>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5 pt-1">
-              <div className="w-7 h-7 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center shrink-0 mt-0.5">
-                <MapPin className="w-3.5 h-3.5" />
-              </div>
-              <div>
-                <span className="text-gray-400 block text-[10px] font-bold">TRỤ SỞ CHÍNH</span>
-                <span className="text-gray-700">Tầng 5, Trung Tâm Thương Mại, TP. Hồ Chí Minh</span>
-              </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono text-gray-400">Phiên bản giao diện:</span>
+              <span className="text-[11px] font-mono font-bold text-gray-700">CINEM v2.2</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Chân Trang Bản Quyền */}
-      <div className="bg-[#f8f9fa] border-t border-gray-200 py-5 text-center text-xs text-gray-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 font-medium">
-          <p>© 2026 CINEM VIETNAM. Bản quyền thuộc về Hệ thống rạp chiếu phim CINEM.</p>
-          <div className="flex items-center gap-4 text-gray-500 text-[11px]">
-            <a href="#privacy" className="hover:text-[#f26b38]">Bảo mật</a>
+      {/* ================= BOTTOM BAR BẢN QUYỀN & ĐỐI TÁC ================= */}
+      <div className="bg-[#f8f9fa] border-t border-gray-200 py-6 text-xs text-gray-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="text-center md:text-left">
+            <p className="font-semibold text-gray-700">
+              © 2026 CINEM VIETNAM • Đồ án sinh viên phát triển hệ thống bán vé rạp chiếu phim
+            </p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Toàn bộ dữ liệu phim và hình ảnh phục vụ mục đích minh họa và học tập nghiên cứu.
+            </p>
+          </div>
+
+          {/* Logo đối tác công nghệ và định dạng rạp (Monochrome / Grayscale sạch sẽ) */}
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] font-mono font-extrabold text-gray-400 select-none">
+            <span className="hover:text-gray-700 transition-colors">DOLBY ATMOS</span>
             <span>•</span>
-            <a href="#terms" className="hover:text-[#f26b38]">Điều khoản</a>
+            <span className="hover:text-gray-700 transition-colors">IMAX</span>
             <span>•</span>
-            <a href="#sitemap" className="hover:text-[#f26b38]">Sơ đồ website</a>
+            <span className="hover:text-gray-700 transition-colors">BARCO LASER</span>
+            <span>•</span>
+            <span className="hover:text-gray-700 transition-colors">MOCK PAYMENTS</span>
           </div>
         </div>
       </div>

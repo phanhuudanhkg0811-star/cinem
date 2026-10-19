@@ -139,29 +139,29 @@ export default function TicketCard({ ticket, onOpenQR }) {
         </div>
 
         {/* ================= ĐƯỜNG RĂNG CƯA ĐỤC LỖ XÉ VÉ (PERFORATIONS) ================= */}
-        <div className="relative hidden lg:flex flex-col items-center justify-between w-6 bg-white border-y border-gray-200/90 py-1 z-10">
-          {/* Lỗ khuyết trên */}
-          <div className="w-6 h-6 rounded-full bg-[#fdfdfd] -mt-4 border border-gray-300 shadow-inner" />
+        <div className="relative hidden lg:flex flex-col items-center justify-between w-6 bg-white border-y border-gray-200/90 py-0 z-10 shrink-0">
+          {/* Lỗ khuyết trên (Nằm gọn tại đỉnh) */}
+          <div className="w-5 h-5 rounded-full bg-[#fdfdfd] -translate-y-1/2 border border-gray-300 shadow-inner shrink-0" />
 
           {/* Dải răng cưa đục lỗ (Perforation Holes) */}
-          <div className="flex flex-col items-center justify-around h-full space-y-2 py-2">
-            {[...Array(10)].map((_, i) => (
+          <div className="flex flex-col items-center justify-evenly h-full w-full py-1">
+            {[...Array(9)].map((_, i) => (
               <div
                 key={i}
-                className="w-1.5 h-1.5 rounded-full bg-gray-300"
+                className="w-1.5 h-1.5 rounded-full bg-gray-300/80 my-1"
               />
             ))}
           </div>
 
-          {/* Lỗ khuyết dưới */}
-          <div className="w-6 h-6 rounded-full bg-[#fdfdfd] -mb-4 border border-gray-300 shadow-inner" />
+          {/* Lỗ khuyết dưới (Nằm gọn tại đáy) */}
+          <div className="w-5 h-5 rounded-full bg-[#fdfdfd] translate-y-1/2 border border-gray-300 shadow-inner shrink-0" />
         </div>
 
         {/* ================= PHẦN CUỐNG VÉ KIỂM SOÁT (TICKET STUB) ================= */}
         <motion.div
           animate={
             isTorn
-              ? { x: 10, rotate: 1.5, opacity: 0.95 }
+              ? { x: 8, rotate: 1.2, opacity: 0.95 }
               : { x: 0, rotate: 0, opacity: 1 }
           }
           transition={{ type: 'spring', stiffness: 260, damping: 20 }}

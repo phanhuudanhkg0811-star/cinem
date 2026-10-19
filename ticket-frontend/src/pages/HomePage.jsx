@@ -12,14 +12,22 @@ export default function HomePage() {
   const [movies, setMovies] = useState([]);
   const [activeTab, setActiveTab] = useState('now_showing');
   const [selectedGenre, setSelectedGenre] = useState('all');
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [trailerMovie, setTrailerMovie] = useState(null);
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [timerKey, setTimerKey] = useState(0);
 
   useEffect(() => {
     async function fetchMovies() {
-      const data = await movieService.getMovies();
-      setMovies(data);
+      setLoading(true);
+      try {
+        const data = await movieService.getMovies();
+        setMovies(data);
+      } finally {
+        setLoading(false);
+      }
     }
     fetchMovies();
   }, []);
@@ -27,27 +35,67 @@ export default function HomePage() {
   // Featured movies for banner carousel
   const bannerMovies = movies.filter((m) => m.backdropUrl) || [];
 
-  // Auto rotate banner every 5 seconds
+  // Auto rotate banner every 8 seconds, resets when user interacts
   useEffect(() => {
     if (bannerMovies.length <= 1) return;
     const interval = setInterval(() => {
+      setDirection(1);
       setCurrentBannerIndex((prev) => (prev + 1) % bannerMovies.length);
-    }, 5000);
+    }, 8000);
     return () => clearInterval(interval);
-  }, [bannerMovies.length]);
+  }, [bannerMovies.length, timerKey]);
 
   const activeBannerMovie = bannerMovies[currentBannerIndex] || movies[0] || null;
 
   const nextBanner = () => {
     if (bannerMovies.length > 0) {
+      setDirection(1);
       setCurrentBannerIndex((prev) => (prev + 1) % bannerMovies.length);
+      setTimerKey((k) => k + 1); // Reset timer và đếm lại 8s
     }
   };
 
   const prevBanner = () => {
     if (bannerMovies.length > 0) {
+      setDirection(-1);
       setCurrentBannerIndex((prev) => (prev - 1 + bannerMovies.length) % bannerMovies.length);
+      setTimerKey((k) => k + 1); // Reset timer và đếm lại 8s
     }
+  };
+
+  const selectBanner = (idx) => {
+    if (idx === currentBannerIndex) return;
+    setDirection(idx > currentBannerIndex ? 1 : -1);
+    setCurrentBannerIndex(idx);
+    setTimerKey((k) => k + 1); // Reset timer và đếm lại 8s
+  };
+
+  // Directional slide variants for page-drag transition
+  const bannerSlideVariants = {
+    enter: (dir) => ({
+      x: dir > 0 ? '100%' : '-100%',
+      opacity: 0.6,
+      scale: 0.98,
+    }),
+    center: {
+      x: 0,
+      opacity: 1,
+      scale: 1,
+      transition: {
+        x: { type: 'spring', stiffness: 260, damping: 28 },
+        opacity: { duration: 0.4 },
+        scale: { duration: 0.45 },
+      },
+    },
+    exit: (dir) => ({
+      x: dir > 0 ? '-100%' : '100%',
+      opacity: 0.4,
+      scale: 0.98,
+      transition: {
+        x: { type: 'spring', stiffness: 260, damping: 28 },
+        opacity: { duration: 0.35 },
+      },
+    }),
   };
 
   // Distinct genres
@@ -115,92 +163,95 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#fdfdfd] text-[#333333]">
-      {/* ================= HERO BANNER CAROUSEL (GALAXY STYLE) ================= */}
+      {/* ================= HERO BANNER CAROUSEL (PAGE SLIDE & DRAG TRANSITION) ================= */}
       {activeBannerMovie && (
         <section className="relative w-full bg-black overflow-hidden select-none">
           <div className="relative w-full h-[400px] sm:h-[480px] lg:h-[540px]">
-            {/* Banner Background Image with Smooth Crossfade */}
-            <AnimatePresence mode="wait">
+            {/* Banner Background Image with Directional Slide & Drag */}
+            <AnimatePresence initial={false} custom={direction} mode="popLayout">
               <motion.div
                 key={activeBannerMovie.id}
-                initial={{ opacity: 0, scale: 1.05 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-0"
+                custom={direction}
+                variants={bannerSlideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.2}
+                onDragEnd={(e, { offset, velocity }) => {
+                  const swipe = Math.abs(offset.x) * velocity.x;
+                  if (swipe < -100 || offset.x < -60) {
+                    nextBanner();
+                  } else if (swipe > 100 || offset.x > 60) {
+                    prevBanner();
+                  }
+                }}
+                className="absolute inset-0 cursor-grab active:cursor-grabbing"
               >
                 <img
                   src={activeBannerMovie.backdropUrl}
                   alt={activeBannerMovie.title}
-                  className="w-full h-full object-cover object-center"
+                  className="w-full h-full object-cover object-center pointer-events-none"
                 />
+
+                {/* Gradient Overlays (Clean Cinema Contrast) */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/30 pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-transparent w-full md:w-3/5 pointer-events-none" />
+
+                {/* Hero Text Information with Parallax Motion */}
+                <div className="absolute inset-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 sm:pb-20 pointer-events-none">
+                  <div className="max-w-xl space-y-3 pointer-events-auto">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f26b38] text-white text-xs font-black uppercase tracking-wider marquee-glow-badge border border-orange-300">
+                      <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-spin" style={{ animationDuration: '4s' }} />
+                      <span>Phim Nổi Bật CINEM</span>
+                    </div>
+
+                    <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white uppercase tracking-tight drop-shadow-md">
+                      {activeBannerMovie.title}
+                    </h1>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-gray-200 font-medium">
+                      <span className="flex items-center gap-1 text-[#f26b38] font-bold">
+                        <Star className="w-4 h-4 fill-[#f26b38]" />
+                        <span className="text-white">{activeBannerMovie.rating} / 10</span>
+                      </span>
+                      <span>•</span>
+                      <span>{activeBannerMovie.duration} Phút</span>
+                      <span>•</span>
+                      <span>{activeBannerMovie.genres.join(', ')}</span>
+                      <span>•</span>
+                      <span className="px-2 py-0.5 rounded bg-white/20 text-white font-mono text-xs font-bold">
+                        {activeBannerMovie.formats.join(' | ')}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-gray-300 line-clamp-2 leading-relaxed max-w-lg">
+                      {activeBannerMovie.synopsis}
+                    </p>
+
+                    <div className="pt-2 flex flex-wrap items-center gap-3">
+                      <Link
+                        to={`/movies/${activeBannerMovie.id}`}
+                        className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-[#f26b38] hover:bg-[#d9531e] text-white transition-all shadow-md shadow-orange-500/30 cursor-pointer uppercase tracking-wider"
+                      >
+                        <Ticket className="w-4 h-4" />
+                        <span>Mua Vé Ngay</span>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => setTrailerMovie(activeBannerMovie)}
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-white/10 hover:bg-white/20 text-white border border-white/30 backdrop-blur-xs transition-colors cursor-pointer"
+                      >
+                        <Play className="w-4 h-4 fill-white" />
+                        <span>Xem Trailer</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </motion.div>
             </AnimatePresence>
-
-            {/* Gradient Overlays (Clean Cinema Contrast) */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/30 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent w-full md:w-3/5 pointer-events-none" />
-
-            {/* Hero Text Information with Slide & Fade Animation */}
-            <div className="absolute inset-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-16 sm:pb-20">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeBannerMovie.id}
-                  initial={{ opacity: 0, y: 22 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -16 }}
-                  transition={{ duration: 0.45, ease: 'easeOut', delay: 0.1 }}
-                  className="max-w-xl space-y-3"
-                >
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f26b38] text-white text-xs font-black uppercase tracking-wider marquee-glow-badge border border-orange-300">
-                    <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-spin" style={{ animationDuration: '4s' }} />
-                    <span>Phim Nổi Bật CINEM</span>
-                  </div>
-
-                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white uppercase tracking-tight drop-shadow-md">
-                    {activeBannerMovie.title}
-                  </h1>
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-gray-200 font-medium">
-                    <span className="flex items-center gap-1 text-[#f26b38] font-bold">
-                      <Star className="w-4 h-4 fill-[#f26b38]" />
-                      <span className="text-white">{activeBannerMovie.rating} / 10</span>
-                    </span>
-                    <span>•</span>
-                    <span>{activeBannerMovie.duration} Phút</span>
-                    <span>•</span>
-                    <span>{activeBannerMovie.genres.join(', ')}</span>
-                    <span>•</span>
-                    <span className="px-2 py-0.5 rounded bg-white/20 text-white font-mono text-xs font-bold">
-                      {activeBannerMovie.formats.join(' | ')}
-                    </span>
-                  </div>
-
-                  <p className="text-xs sm:text-sm text-gray-300 line-clamp-2 leading-relaxed max-w-lg">
-                    {activeBannerMovie.synopsis}
-                  </p>
-
-                  <div className="pt-2 flex flex-wrap items-center gap-3">
-                    <Link
-                      to={`/movies/${activeBannerMovie.id}`}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-[#f26b38] hover:bg-[#d9531e] text-white transition-all shadow-md shadow-orange-500/30 cursor-pointer uppercase tracking-wider"
-                    >
-                      <Ticket className="w-4 h-4" />
-                      <span>Mua Vé Ngay</span>
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => setTrailerMovie(activeBannerMovie)}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-white/10 hover:bg-white/20 text-white border border-white/30 backdrop-blur-xs transition-colors cursor-pointer"
-                    >
-                      <Play className="w-4 h-4 fill-white" />
-                      <span>Xem Trailer</span>
-                    </button>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
 
             {/* Slider Navigation Buttons */}
             {bannerMovies.length > 1 && (
@@ -208,35 +259,45 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={prevBanner}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-xs"
-                  title="Banner trước"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-xs z-20 shadow-lg"
+                  title="Banner trước (Kéo trái/phải)"
                 >
                   <ChevronLeft className="w-6 h-6" />
                 </button>
                 <button
                   type="button"
                   onClick={nextBanner}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-xs"
-                  title="Banner kế tiếp"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-xs z-20 shadow-lg"
+                  title="Banner kế tiếp (Kéo trái/phải)"
                 >
                   <ChevronRight className="w-6 h-6" />
                 </button>
 
                 {/* Dots indicator */}
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
+                <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
                   {bannerMovies.map((_, idx) => (
                     <button
                       key={idx}
                       type="button"
-                      onClick={() => setCurrentBannerIndex(idx)}
+                      onClick={() => selectBanner(idx)}
                       className={`h-2 rounded-full transition-all cursor-pointer ${
                         currentBannerIndex === idx
-                          ? 'w-7 bg-[#f26b38]'
+                          ? 'w-8 bg-[#f26b38]'
                           : 'w-2 bg-white/50 hover:bg-white'
                       }`}
+                      title={`Xem banner ${idx + 1}`}
                     />
                   ))}
                 </div>
+
+                {/* Thanh tiến trình tự động chuyển slide (Reset khi người dùng tương tác) */}
+                <motion.div
+                  key={`progress-${currentBannerIndex}-${timerKey}`}
+                  initial={{ width: '0%' }}
+                  animate={{ width: '100%' }}
+                  transition={{ duration: 8, ease: 'linear' }}
+                  className="h-1 bg-gradient-to-r from-[#034ea2] via-[#f26b38] to-amber-400 absolute bottom-0 left-0 z-20 pointer-events-none"
+                />
               </>
             )}
           </div>
