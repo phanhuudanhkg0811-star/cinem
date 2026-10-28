@@ -1,0 +1,89 @@
+# =============================================================================
+# Cinem - CI Pipeline for Dev Branch
+# =============================================================================
+# Triggers on:
+#   - Direct push to `dev` branch
+#   - Pull Request targeting `dev` branch
+#
+# Purpose: Validate code quality, linting, and compilation before merging.
+# =============================================================================
+
+name: "CI - Dev Branch"
+
+on:
+  push:
+    branches: ["dev"]
+  pull_request:
+    branches: ["dev"]
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ===========================================================================
+  # JOB 1: Frontend Verification (React + Vite)
+  # ===========================================================================
+  frontend:
+    name: "Frontend - Lint & Build"
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./ticket-frontend
+
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up Node.js 22"
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+          cache-dependency-path: ticket-frontend/package-lock.json
+
+      - name: "Install dependencies"
+        run: npm ci
+
+      - name: "Run linter"
+        run: npm run lint
+
+      - name: "Build frontend"
+        run: npm run build
+
+  # ===========================================================================
+  # JOB 2: Backend Verification (Spring Boot + Java 21)
+  # ===========================================================================
+  backend:
+    name: "Backend - Compile & Test"
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./cinem-backend
+
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up JDK 21"
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "maven"
+
+      - name: "Grant execute permissions for mvnw"
+        run: chmod +x mvnw
+
+      - name: "Compile source code"
+        run: ./mvnw compile -B
+
+      - name: "Compile test classes"
+        run: ./mvnw test-compile -B
+
+      # Note: Uncomment the step below once unit tests (mocked, without external DB dependency)
+      # or test database containers are configured.
+      # - name: "Run tests"
+      #   run: ./mvnw test -B
