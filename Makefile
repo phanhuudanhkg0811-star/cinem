@@ -34,7 +34,7 @@ logs-backend: ## Xem logs backend
 logs-frontend: ## Xem logs frontend
 	docker compose logs -f frontend
 
-# ---- Database ----
+# ---- Database & Supabase ----
 
 db-shell: ## Kết nối vào PostgreSQL shell
 	docker compose exec postgres psql -U cinem_user -d cinem_db
@@ -42,6 +42,15 @@ db-shell: ## Kết nối vào PostgreSQL shell
 db-reset: ## Reset database (xóa volume và khởi tạo lại)
 	docker compose down -v
 	docker compose up -d postgres
+
+supabase-start: ## Khởi động Supabase local
+	npx supabase start
+
+supabase-stop: ## Dừng Supabase local
+	npx supabase stop
+
+supabase-reset: ## Reset Supabase DB và nạp seeds
+	npx supabase db reset
 
 # ---- Cleanup ----
 

@@ -14,7 +14,7 @@ This document provides the full technical context, architecture specifications, 
 cinem/
 ├── cinem-backend/       # Spring Boot REST API
 ├── ticket-frontend/     # React SPA (Vite)
-├── database/            # Database initialization scripts (PostgreSQL)
+├── supabase/            # Supabase PostgreSQL migrations, seeds & tests
 ├── docs/                # SRS, API specifications, and design documents
 ├── .github/workflows/   # CI/CD Workflows (GitHub Actions)
 ├── docker-compose.yml   # Multi-container Docker orchestration
@@ -109,3 +109,4 @@ Every PR and push to `dev` runs automated checks:
 | **Run Frontend standalone** | `cd ticket-frontend && npm run dev` (or `make dev-frontend`) |
 | **Check Frontend Lint & Build** | `cd ticket-frontend && npm run lint && npm run build` |
 | **Check Backend Compile** | `cd cinem-backend && ./mvnw compile test-compile` |
+

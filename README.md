@@ -23,7 +23,7 @@ An enterprise online movie ticket booking and theater management platform powere
 cinem/
 ├── cinem-backend/       # Spring Boot REST API (Java 21)
 ├── ticket-frontend/     # React SPA (Vite + Tailwind CSS)
-├── database/            # Database initialization scripts (PostgreSQL + pgvector)
+├── supabase/            # Supabase PostgreSQL migrations, seeds & tests
 ├── docs/                # Comprehensive engineering documentation
 │   ├── development-phases.md  # 10-Week Roadmap & Sprint Backlogs
 │   ├── requirements/          # SRS & 18 Use Case Specifications
@@ -115,3 +115,4 @@ make dev-frontend
 
 ## 6. License & Academic Attribution
 Developed for the **Software Architecture & Engineering** curriculum at **FIT - Ho Chi Minh City University of Science (HCMUS)**, 2026.
+
