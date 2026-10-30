@@ -1,113 +1,176 @@
-# 🔌 API Specification
+# 🔌 REST API Specification
 
-## Base URL
+This document defines the RESTful application programming interface for the **Cinem** platform.
 
-| Môi trường | URL |
-|-----------|-----|
-| Development | `http://localhost:8080/api` |
-| Production | `https://your-domain.com/api` |
+---
 
-## Authentication
+## 1. General Configuration
 
-> Mô tả cơ chế xác thực (JWT, session...).
+### 1.1 Base URLs
 
-### Headers chung
+| Environment | Base URL | Notes |
+|---|---|---|
+| **Development** | `http://localhost:8080/api/v1` | Local development profile |
+| **Docker Compose** | `http://backend:8080/api/v1` | Internal container network |
+| **Production** | `https://cinem.example.com/api/v1` | Cloud production deployment |
 
-```
-Authorization: Bearer <token>
+### 1.2 Common Headers
+
+All authenticated requests must supply the standard `Authorization` Bearer token:
+
+```http
+Authorization: Bearer <jwt_access_token>
 Content-Type: application/json
+Accept: application/json
 ```
 
----
+### 1.3 Standard Error Response
 
-## Danh sách API
-
-### 🔐 Auth
-
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|------|
-| POST | `/auth/register` | Đăng ký tài khoản | ❌ |
-| POST | `/auth/login` | Đăng nhập | ❌ |
-
-### 📝 [Module Name]
-
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|------|
-| GET | `/example` | Lấy danh sách | ✅ |
-| GET | `/example/:id` | Lấy chi tiết | ✅ |
-| POST | `/example` | Tạo mới | ✅ |
-| PUT | `/example/:id` | Cập nhật | ✅ |
-| DELETE | `/example/:id` | Xóa | ✅ |
-
----
-
-## Chi tiết API
-
-### POST `/auth/register`
-
-**Request Body:**
 ```json
 {
-  "email": "user@example.com",
-  "password": "password123",
-  "fullName": "Nguyen Van A"
-}
-```
-
-**Response 201:**
-```json
-{
-  "id": 1,
-  "email": "user@example.com",
-  "fullName": "Nguyen Van A",
-  "role": "USER",
-  "createdAt": "2026-09-25T22:00:00"
-}
-```
-
-**Response 400:**
-```json
-{
+  "timestamp": "2026-10-30T10:15:30Z",
   "status": 400,
-  "message": "Email already exists",
-  "timestamp": "2026-09-25T22:00:00"
+  "error": "Bad Request",
+  "message": "Field 'email' must be a well-formed email address",
+  "path": "/api/v1/auth/register"
 }
 ```
 
 ---
 
-## Error Response Format
+## 2. API Endpoint Directory
 
+### 2.1 🔐 Authentication & Accounts (`/auth`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/auth/register` | Register new customer account | Public |
+| `POST` | `/auth/login` | Authenticate credentials and issue JWT | Public |
+| `POST` | `/auth/refresh` | Refresh expired access token | Authenticated |
+| `GET` | `/auth/me` | Fetch authenticated user profile | Authenticated |
+
+### 2.2 🎬 Movie Catalog (`/movies`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/movies` | Browse active movies (filter by status, genre) | Public |
+| `GET` | `/movies/{id}` | Get detailed movie metadata & trailer | Public |
+| `POST` | `/movies` | Create new movie entry | `CINEMA_MANAGER`, `ADMIN` |
+| `PUT` | `/movies/{id}` | Update movie information | `CINEMA_MANAGER`, `ADMIN` |
+| `DELETE` | `/movies/{id}` | Soft-archive movie | `CINEMA_MANAGER`, `ADMIN` |
+| `GET` | `/movies/genres` | List all movie genres | Public |
+
+### 2.3 🎟️ Showtimes & Rooms (`/showtimes`, `/rooms`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/showtimes` | Get showtimes filtered by movie & date | Public |
+| `GET` | `/showtimes/{id}/seats` | Get seat map and live seat statuses | Public |
+| `POST` | `/showtimes` | Schedule new showtime with conflict detection | `CINEMA_MANAGER`, `ADMIN` |
+| `GET` | `/rooms` | List cinema auditoriums | `STAFF`, `CINEMA_MANAGER` |
+| `POST` | `/rooms` | Create room with seat layout grid | `CINEMA_MANAGER`, `ADMIN` |
+
+### 2.4 💺 Real-time Seat Locking & Booking (`/bookings`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/bookings/seats/lock` | Acquire atomic Redis seat lock (5m TTL) | Public / Customer |
+| `DELETE` | `/bookings/seats/lock` | Release acquired temporary seat lock | Public / Customer |
+| `POST` | `/bookings/seats/batch-lock`| Acquire atomic cluster of seats (Group Booking) | Public / Customer |
+| `POST` | `/bookings/checkout` | Create order invoice and initialize payment | Public / Customer |
+| `GET` | `/bookings/{orderCode}` | Retrieve booking status & QR ticket details | Authenticated / Owner |
+| `GET` | `/bookings/me` | List customer booking history | `CUSTOMER` |
+
+### 2.5 💳 Payment & Webhooks (`/payments`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/payments/create-url` | Generate signed payment gateway URL | Authenticated |
+| `POST` | `/payments/ipn` | Instant Payment Notification (Gateway webhook) | Gateway / Public |
+| `POST` | `/payments/mock-confirm` | Trigger mock payment confirmation (evaluation) | Public / Dev |
+
+### 2.6 🎫 Check-in & Gate Access (`/tickets`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/tickets/checkin` | Validate and consume QR ticket via camera scan | `STAFF`, `ADMIN` |
+| `POST` | `/tickets/manual-checkin` | Verify alphanumeric ticket code manually | `STAFF`, `ADMIN` |
+
+### 2.7 🍿 Concessions & POS (`/fnb`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/fnb/items` | List available F&B combos and items | Public |
+| `POST` | `/fnb/pos/order` | Place counter sale order with stock deduction | `STAFF`, `ADMIN` |
+| `POST` | `/fnb/pos/handover` | Mark pre-ordered online combo as dispensed | `STAFF`, `ADMIN` |
+
+### 2.8 🤖 AI Services (`/ai`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/ai/chat` | Natural language queries to CinemBot (RAG) | Public |
+| `GET` | `/ai/reviews/{movieId}/summary` | Retrieve pre-calculated AI review summary | Public |
+| `POST` | `/ai/showtimes/optimize` | Generate optimized schedule recommendations | `CINEMA_MANAGER` |
+
+### 2.9 📊 Executive Dashboard & RBAC (`/admin`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/admin/dashboard/overview` | Fetch revenue KPIs, occupancy, top movies | `CINEMA_MANAGER`, `ADMIN` |
+| `GET` | `/admin/users` | List system users and roles | `ADMIN` |
+| `PUT` | `/admin/users/{id}/role` | Modify user role with immediate session purge | `ADMIN` |
+
+---
+
+## 3. Sample Payloads
+
+### POST `/auth/login`
 ```json
 {
-  "status": 400,
-  "message": "Mô tả lỗi",
-  "errors": [
-    {
-      "field": "email",
-      "message": "Email không hợp lệ"
-    }
-  ],
-  "timestamp": "2026-09-25T22:00:00"
+  "email": "customer@example.com",
+  "password": "SecurePassword123!"
+}
+```
+*Response (200 OK):*
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "tokenType": "Bearer",
+  "expiresIn": 86400,
+  "user": {
+    "id": 101,
+    "email": "customer@example.com",
+    "fullName": "John Doe",
+    "role": "CUSTOMER"
+  }
 }
 ```
 
-## HTTP Status Codes
-
-| Code | Ý nghĩa |
-|------|---------|
-| 200 | Thành công |
-| 201 | Tạo thành công |
-| 400 | Bad Request — dữ liệu không hợp lệ |
-| 401 | Unauthorized — chưa đăng nhập |
-| 403 | Forbidden — không có quyền |
-| 404 | Not Found |
-| 500 | Internal Server Error |
+### POST `/bookings/seats/lock`
+```json
+{
+  "showtimeId": 501,
+  "seatId": 42,
+  "sessionId": "sess_9f82d1c7"
+}
+```
+*Response (200 OK):*
+```json
+{
+  "success": true,
+  "seatId": 42,
+  "seatCode": "E-06",
+  "tier": "VIP",
+  "price": 120000,
+  "ttlSeconds": 300
+}
+```
 
 ---
 
-## Lịch sử thay đổi
+## 4. Revision History
 
-| Phiên bản | Ngày | Người thực hiện | Mô tả |
-|-----------|------|-----------------|-------|
-| 1.0 | | | Bản đầu tiên |
+| Version | Date | Author | Description |
+|---|---|---|---|
+| 1.0 | 24/10/2026 | Group 01 | Initial API skeleton. |
+| 2.0 | 30/10/2026 | Group 01 | Translated to English and expanded with complete 18-feature endpoints. |

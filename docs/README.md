@@ -1,36 +1,38 @@
-# 📚 Tài liệu dự án Cinem
+# 📚 Cinem Project Documentation
 
-Thư mục chứa toàn bộ tài liệu quy trình phát triển phần mềm.
+This directory contains the software engineering lifecycle documentation and development guidelines for the **Cinem** project.
 
-## Cấu trúc
+## Directory Structure
 
 ```
 docs/
-├── requirements/          # Đặc tả yêu cầu
+├── development-phases.md  # Project Development Phases & Roadmap (SDP v2.0 & UCS v1.0)
+├── requirements/          # Requirements Specifications
 │   ├── SRS.md             # Software Requirements Specification
-│   └── use-cases.md       # Use Case Specification & Diagram
+│   └── use-cases.md       # Use Case Specifications & Diagrams (18 Use Cases)
 │
-├── design/                # Thiết kế hệ thống
-│   └── architecture.md    # Kiến trúc, ERD, Class/Sequence Diagram
+├── design/                # System Architecture & Design
+│   └── architecture.md    # Architecture, ERD, Class & Sequence Diagrams
 │
-├── api/                   # API Documentation
+├── api/                   # REST API Documentation
 │   └── api-specification.md
 │
-├── ui/                    # Thiết kế giao diện
-│   └── ui-design.md       # Wireframe, Mockup, Design System
+├── ui/                    # UI/UX Specifications
+│   └── ui-design.md       # Wireframes, Mockups, Design System
 │
-├── testing/               # Kiểm thử
-│   └── test-plan.md       # Test Plan, Test Cases, Bug Report
+├── testing/               # Quality Assurance & Testing
+│   └── test-plan.md       # Test Plan, Test Cases, Bug Tracking Template
 │
-├── reports/               # Báo cáo
-│   └── progress-report.md # Báo cáo tiến độ theo Sprint
+├── reports/               # Project Progress Reports
+│   └── progress-report.md # Sprint Progress & Milestones Tracking
 │
-└── README.md              # File này
+└── README.md              # Documentation Index (this file)
 ```
 
-## Quy ước
+## Documentation Guidelines
 
-- Tài liệu viết bằng **Markdown** để dễ quản lý trong Git
-- Hình ảnh đặt trong thư mục con tương ứng (vd: `ui/wireframes/`, `ui/mockups/`)
-- Diagram ưu tiên dùng **Mermaid** (render trực tiếp trên GitHub)
-- Mỗi lần cập nhật ghi vào bảng **Lịch sử thay đổi** ở cuối tài liệu
+- All documentation must be written in **English** (academic & project constraint).
+- Documents are formatted in standard **Markdown** for version control via Git.
+- Images and assets should be placed in designated subdirectories (e.g., `ui/wireframes/`, `ui/mockups/`).
+- Diagrams should prioritize **Mermaid.js** syntax for native GitHub and IDE rendering.
+- Record all updates and modifications in the **Revision History** table at the end of each document.
