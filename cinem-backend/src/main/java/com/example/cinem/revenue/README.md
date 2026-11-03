@@ -1,0 +1,30 @@
+# 📈 Revenue Optimization & Analytics Bounded Context (`com.example.cinem.revenue`)
+
+Covers **UC13: Manage Flexible Pricing**, **UC17: AI Showtime Optimization**, and **UC18 (Dashboard): Executive Analytics Dashboard**.
+
+---
+
+## 📂 Subpackages & Core Classes:
+
+* **`controller/`**:
+  * `PricingRuleController.java`: Mapped under `/api/v1/pricing`:
+    * `GET /rules`: Active pricing matrix rules (peak hours, weekends, holidays, formats).
+    * `POST /rules`: Creates or updates tariff rules.
+    * `POST /estimate`: Real-time ticket tariff preview calculator.
+  * `ShowtimeOptimizationController.java`: Mapped under `/api/v1/admin/ai/schedule-optimization`:
+    * `POST /propose`: Triggers AI constraint optimization proposal for a target date ($\le 15\text{s}$).
+    * `POST /apply`: Applies AI suggested schedule to active showtimes.
+  * `AnalyticsDashboardController.java`: Mapped under `/api/v1/admin/analytics`:
+    * `GET /overview`: Executive KPIs (gross revenue, tickets sold, occupancy rate).
+    * `GET /export`: Exports financial breakdown report (Excel / PDF).
+* **`service/`** & **`service/impl/`**:
+  * `PricingCalculationService.java`: Computes final seat price:  
+    $$\text{Price} = (\text{Base} + \text{Surcharge}_{\text{Room}} + \text{Surcharge}_{\text{Seat}}) \times \text{Multiplier}_{\text{Peak}} - \text{Discount}$$
+  * `AIShowtimeOptimizerService.java`: Machine learning demand forecasting based on historical sales and genre trends.
+  * `RevenueAnalyticsService.java`: Aggregates box office and concession sales into daily reports.
+* **`repository/`**:
+  * `PricingRuleRepository.java`, `RevenueReportRepository.java`.
+* **`entity/`**:
+  * `PricingRule.java`, `RevenueReport.java`.
+* **`dto/`** (Java 21 Records):
+  * `PricingRuleRequest.java`, `CalculatedPriceDTO.java`, `OptimizationPlanDTO.java`, `RevenueOverviewDTO.java`.
