@@ -1,44 +1,44 @@
 # 📄 Route Pages (`src/pages/`)
 
-Chứa các màn hình giao diện chính (Page-level Components) gắn với từng URL của ứng dụng.
+Contains route-level container components bound to application URLs.
 
 ---
 
-## 📂 Cấu trúc thư mục con & Phân chia màn hình:
+## 📂 Subdirectory Architecture:
 
 ```
 src/pages/
-├── customer/            # Màn hình khách hàng (Đức & Bảo phụ trách)
-├── admin/               # Màn hình quản trị rạp (Cường & Thắng phụ trách)
-├── pos/                 # Quầy thu ngân & Soát vé tại cửa (Cường & Đức phụ trách)
-└── auth/                # Màn hình xác thực (Danh phụ trách)
+├── customer/            # Customer web portal screens
+├── admin/               # Theater administration and backoffice screens
+├── pos/                 # Counter point-of-sale & Gate check-in screens
+└── auth/                # Identity and credentials screens
 ```
 
 ---
 
-### 1. `customer/` (Khách hàng)
-* `HomePage.jsx` (Đức): Trang chủ với Hero Banner, Film Strip lịch chiếu, danh sách phim Đang Chiếu / Sắp Chiếu.
-* `MovieDetailPage.jsx` (Đức): Thông tin chi tiết phim, diễn viên, trailer YouTube, và Component Tóm tắt đánh giá AI của Bảo.
-* `BookingSeatPage.jsx` (Đức): Màn hình chọn ghế 2D, chọn nhóm ghế, xem bảng giá.
-* `CheckoutPage.jsx` (Đức): Chọn bắp nước, áp dụng mã voucher, chọn cổng thanh toán (VNPAY, MoMo, VietQR, Mock).
-* `PaymentCallbackPage.jsx` (Đức): Nhận kết quả thanh toán trả về từ Sandbox.
-* `ETicketPage.jsx` (Đức): Xem vé điện tử, mã QR soát vé, nút tải file PDF.
-* `BookingHistoryPage.jsx` (Đức): Xem lại lịch sử các giao dịch đặt vé của cá nhân.
-* `LoyaltyMemberPage.jsx` (Bảo): Trang thông tin điểm thưởng, huy hiệu thành viên (Silver/Gold/Platinum), đổi voucher.
+### 1. `customer/` (Customer Experience)
+* `HomePage.jsx`: Hero Banner Carousel, Film Strip date selector, Now Showing / Coming Soon movie catalogs.
+* `MovieDetailPage.jsx`: Full movie synopsis, age rating badge, trailer modal, and AI Review Summary card.
+* `BookingSeatPage.jsx`: 2D interactive curved seat matrix with real-time selection and countdown timer.
+* `CheckoutPage.jsx`: Concession F&B add-ons, member discount vouchers, payment gateway selector (VNPAY, MoMo, VietQR, Mock).
+* `PaymentCallbackPage.jsx`: Return URL handling gateway redirect responses and verifying transaction state.
+* `ETicketPage.jsx`: Confirmed booking pass displaying encrypted HMAC-SHA256 signed QR code and PDF download button.
+* `BookingHistoryPage.jsx`: Customer booking ledger ordered from newest to oldest.
+* `LoyaltyMemberPage.jsx`: Membership tier badge (Silver, Gold, Platinum), accrued points, and concession voucher redemption.
 
-### 2. `admin/` (Quản trị viên & Quản lý rạp)
-* `DashboardPage.jsx` (Thắng): Biểu đồ doanh thu ngày, doanh thu vé/F&B, tỷ lệ lấp đầy rạp, đề xuất AI Insights.
-* `MovieManagePage.jsx` (Cường): Bảng danh sách phim, thêm/sửa phim, chọn thể loại, đổi trạng thái.
-* `RoomManagePage.jsx` (Cường): Quản lý các phòng chiếu (2D/3D/IMAX), mở trình chỉnh sửa ma trận ghế.
-* `ShowtimeSchedulePage.jsx` (Cường): Quản lý lịch chiếu phim, xếp lịch theo phòng, kiểm tra xung đột trùng giờ.
-* `PricingRulePage.jsx` (Thắng): Cấu hình phụ thu ghế VIP/Sweetbox, giờ vàng, cuối tuần, ngày lễ.
-* `UserManagePage.jsx` (Danh): Bảng quản lý tài khoản người dùng, đổi role, khóa tài khoản vi phạm.
+### 2. `admin/` (Theater Operations & Executive)
+* `DashboardPage.jsx`: KPI metric cards (gross revenue, tickets sold, average occupancy) and AI operational insights.
+* `MovieManagePage.jsx`: Movie catalog table, creation/editing modals, genre tags, and screening status lifecycle.
+* `RoomManagePage.jsx`: Auditorium manager (2D, 3D, IMAX) with interactive seat layout designer.
+* `ShowtimeSchedulePage.jsx`: Room-by-room calendar scheduler with automated collision detection (< 300ms) and 15m turnaround buffer.
+* `PricingRulePage.jsx`: Flexible price matrix editor (base tariffs, peak hours, weekends, holidays, member discounts).
+* `UserManagePage.jsx`: User account administration, role assignment (RBAC), and session eviction.
 
-### 3. `pos/` (Nhân viên tại rạp)
-* `CounterPosPage.jsx` (Cường): Giao diện cảm ứng quầy thu ngân bán bắp nước trực tiếp và trả combo online qua `orderCode`.
-* `GateCheckinPage.jsx` (Đức): Giao diện camera quét mã QR soát vé tại cửa phòng chiếu.
+### 3. `pos/` (On-Site Staff Portals)
+* `CounterPosPage.jsx`: Fast touch-screen POS interface for walk-in counter F&B sales and online pre-order pickups.
+* `GateCheckinPage.jsx`: Camera-based QR ticket scanner verifying cryptographic signatures in under 1 second.
 
-### 4. `auth/` (Đăng nhập / Đăng ký)
-* `LoginPage.jsx` (Danh): Đăng nhập cho khách hàng và nhân viên.
-* `RegisterPage.jsx` (Danh): Đăng ký tài khoản khách hàng mới.
-* `ForgotPasswordPage.jsx` (Danh): Quên mật khẩu qua OTP email.
+### 4. `auth/` (Authentication)
+* `LoginPage.jsx`: Sign-in portal supporting Customer, Staff, and Administrator credentials.
+* `RegisterPage.jsx`: Customer account onboarding with client-side validation.
+* `ForgotPasswordPage.jsx`: Password recovery workflow using email OTP verification.

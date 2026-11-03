@@ -1,53 +1,53 @@
 # 🧩 Components Directory (`src/components/`)
 
-Thư mục chứa các thành phần giao diện tái sử dụng (Reusable Components), được phân chia theo module nghiệp vụ tương ứng với 5 thành viên nhóm.
+This directory houses reusable user interface components, categorized by domain and responsibility.
 
 ---
 
-## 📂 Cấu trúc thư mục con & Phân chia trách nhiệm:
+## 📂 Subdirectory Architecture:
 
 ```
 src/components/
-├── common/              # UI dùng chung cho toàn dự án
-├── layout/              # Khung giao diện (Layout wrappers)
-├── auth/                # Giao diện xác thực & Phân quyền (Danh phụ trách)
-├── booking/             # Bản đồ ghế, đếm ngược, vé QR (Đức phụ trách)
-├── bot/                 # Widget Chatbot CinemBot RAG (Bảo phụ trách)
-├── pos/                 # Quầy thu ngân F&B & Quét mã QR (Cường phụ trách)
-└── admin/               # Bảng dữ liệu, Form quản trị (Cường & Thắng phụ trách)
+├── common/              # Generic shared UI primitives
+├── layout/              # Structural wrappers (Navbar, Sidebar, Footers)
+├── auth/                # Authentication forms and access guards
+├── booking/             # Seat matrix, countdown timer, e-ticket card
+├── bot/                 # Floating CinemBot RAG chat widget
+├── pos/                 # Counter F&B point-of-sale & QR scanner
+└── admin/               # Data tables, room layout designers, analytics charts
 ```
 
 ---
 
-### 1. `common/` (Dùng chung cho cả nhóm)
+### 1. `common/` (Generic Primitives)
 * `Button.jsx`, `Modal.jsx`, `Input.jsx`, `Badge.jsx`, `Spinner.jsx`, `Toast.jsx`, `EmptyState.jsx`.
-* **Quy chuẩn:** Viết component thuần chức năng, nhận `props`, linh hoạt với Tailwind CSS, không gắn cứng logic gọi API.
+* **Standard:** Pure functional components receiving props, styled with Tailwind CSS, strictly decoupled from API logic.
 
-### 2. `layout/`
-* `CustomerNavbar.jsx`, `CustomerFooter.jsx`, `CustomerLayout.jsx` (Dành cho khách hàng).
-* `AdminSidebar.jsx`, `AdminHeader.jsx`, `AdminLayout.jsx` (Dành cho Quản trị viên & Nhân viên).
+### 2. `layout/` (Application Shells)
+* `CustomerNavbar.jsx`, `CustomerFooter.jsx`, `CustomerLayout.jsx` (Customer-facing shell).
+* `AdminSidebar.jsx`, `AdminHeader.jsx`, `AdminLayout.jsx` (Backoffice management shell).
 
-### 3. `auth/` (👑 Phan Hữu Danh)
-* `LoginForm.jsx`: Form đăng nhập email/mật khẩu.
-* `RegisterForm.jsx`: Form đăng ký thành viên.
-* `ProtectedRoute.jsx`: Component bọc bảo vệ route, kiểm tra đăng nhập.
-* `RoleGuard.jsx`: Kiểm tra vai trò người dùng (`CUSTOMER`, `STAFF`, `ADMIN`) trước khi cho render trang.
+### 3. `auth/` (Authentication & Security)
+* `LoginForm.jsx`: Email & password credentials input.
+* `RegisterForm.jsx`: Customer registration with validation.
+* `ProtectedRoute.jsx`: Route guard verifying active authentication.
+* `RoleGuard.jsx`: Role-based route guard checking user role claims (`ROLE_CUSTOMER`, `ROLE_STAFF`, `ROLE_ADMIN`).
 
-### 4. `booking/` (🚀 Phi Hoàng Đức)
-* `SeatMap2D.jsx`: Bản đồ ghế cong hiển thị trạng thái `AVAILABLE`, `HELD`, `BOOKED`.
-* `SeatItem.jsx`: Từng ô ghế (Standard, VIP, Sweetbox) tương tác click chọn.
-* `LockCountdownTimer.jsx`: Đồng hồ đếm ngược 5:00 giữ ghế.
-* `TicketPassCard.jsx`: Thẻ vé điện tử hiển thị mã QR động ký số HMAC-SHA256.
-* `GroupSeatSelector.jsx`: Nút chọn nhanh nhóm 3–6 ghế liền kề.
+### 4. `booking/` (Ticketing & Reservation)
+* `SeatMap2D.jsx`: Interactive curved 2D grid rendering real-time seat statuses (`AVAILABLE`, `HELD`, `BOOKED`).
+* `SeatItem.jsx`: Individual seat tile supporting seat tiers (Standard, VIP, Sweetbox).
+* `LockCountdownTimer.jsx`: Visual 5:00 countdown timer for Redis temporary seat holds.
+* `TicketPassCard.jsx`: E-ticket boarding pass rendering dynamic HMAC-SHA256 signed QR codes.
+* `GroupSeatSelector.jsx`: Quick auto-selection button for contiguous party seating (3–6 seats).
 
-### 5. `bot/` (🤖 Đinh Sỹ Bảo)
-* `CinemBotWidget.jsx`: Nút bóng chat nổi góc dưới màn hình.
-* `ChatBubble.jsx`: Bong bóng tin nhắn người dùng và bot (hỗ trợ markdown/typing animation).
-* `ChatInput.jsx`: Ô nhập tin nhắn hỗ trợ câu hỏi gợi ý nhanh (Quick Prompts).
+### 5. `bot/` (CinemBot AI Assistant)
+* `CinemBotWidget.jsx`: Floating chat bubble widget stationed at the bottom-right viewport.
+* `ChatBubble.jsx`: Message container rendering markdown and typing streams for user and bot turns.
+* `ChatInput.jsx`: Text field with quick-prompt action pills (theater policies, showtimes, concessions).
 
-### 6. `admin/` & `pos/` (💼 Nguyễn Văn Cường & 📈 Đỗ Đức Duy Thắng)
-* `RoomSeatGridEditor.jsx`: Trình thiết kế ma trận ghế phòng chiếu kéo thả/click chọn loại ghế.
-* `ShowtimeCalendarGrid.jsx`: Lịch biểu các suất chiếu trong tuần.
-* `PosConcessionCard.jsx`: Thẻ bắp nước chọn nhanh cho màn hình cảm ứng POS.
-* `CameraQrScannerModal.jsx`: Modal mở camera quét mã vé check-in tại cửa.
-* `RevenueChart.jsx`: Biểu đồ Recharts thống kê doanh thu vé và F&B (Thắng).
+### 6. `admin/` & `pos/` (Operations & Analytics)
+* `RoomSeatGridEditor.jsx`: Visual matrix editor for auditorium configurations (click-to-toggle seat types).
+* `ShowtimeCalendarGrid.jsx`: Calendar scheduling grid with visual conflict warnings.
+* `PosConcessionCard.jsx`: Touch-friendly F&B card for counter sales.
+* `CameraQrScannerModal.jsx`: Camera scanner modal for ticket gate validation (< 1s latency).
+* `RevenueChart.jsx`: Recharts multi-metric graph displaying box office and concession trends.

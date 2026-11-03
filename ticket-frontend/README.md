@@ -1,80 +1,80 @@
 # 🎟️ Cinem - Customer Web & Admin Portal Frontend
 
-Dự án Frontend Single-Page Application (SPA) cho nền tảng đặt vé và quản trị rạp chiếu phim **Cinem**, xây dựng trên **React 19**, **Vite 8** và **Tailwind CSS**.
+Frontend Single-Page Application (SPA) for the **Cinem** ticket booking and theater management platform, built with **React 19**, **Vite 8**, and **Tailwind CSS**.
 
 ---
 
-## 🏗️ 1. Cấu trúc thư mục mã nguồn (`src/`)
+## 🏗️ 1. Source Directory Structure (`src/`)
 
 ```
 src/
-├── api/                   # HTTP client tập trung (Axios instance, JWT interceptors)
-├── assets/                # Hình ảnh, icons, logo rạp
-├── components/            # Reusable UI components chia theo module
-│   ├── common/            # Nút, Modal, Input, Badge, Spinner dùng chung
-│   ├── layout/            # Navbar, Sidebar, Footer, Layout Wrappers
-│   ├── auth/              # Form đăng nhập, đăng ký, ProtectedRoute (Danh)
-│   ├── booking/           # Bản đồ ghế 2D, đếm ngược 5m, vé QR (Đức)
-│   ├── bot/               # Widget Chatbot CinemBot RAG (Bảo)
-│   └── admin/             # Bảng dữ liệu, Trình thiết kế ghế, POS (Cường & Thắng)
-├── context/               # Global state (AuthContext, BookingContext)
-├── hooks/                 # Custom React hooks (useAuth, useSeatLock, useCinemBot)
-├── pages/                 # Màn hình theo URL routes
-│   ├── customer/          # Trang chủ, Chi tiết phim, Chọn ghế, Thanh toán, Vé (Đức)
-│   ├── admin/             # Dashboard, Quản lý phim, Phòng, Lịch chiếu, Bảng giá (Cường & Thắng)
-│   ├── pos/               # Quầy bán bắp nước & Quét QR soát vé tại cửa (Cường & Đức)
-│   └── auth/              # Đăng nhập, Đăng ký, Quên mật khẩu (Danh)
-├── routes/                # Cây định tuyến AppRoutes & phân quyền RoleGuard
-├── services/              # Các hàm gọi API tương ứng 6 Bounded Contexts backend
-└── utils/                 # Format tiền VNĐ, ngày giờ suất chiếu, xuất file PDF
+├── api/                   # Centralized HTTP client (Axios instance, JWT interceptors)
+├── assets/                # Static assets (images, cinema logo, mock posters)
+├── components/            # Reusable UI components grouped by feature domain
+│   ├── common/            # Generic components (Button, Modal, Input, Badge, Spinner)
+│   ├── layout/            # Navbar, Sidebar, Footer, Layout wrappers
+│   ├── auth/              # Login/Register forms, ProtectedRoute, RoleGuard
+│   ├── booking/           # 2D Seat Map, 5-minute countdown timer, QR ticket card
+│   ├── bot/               # Floating CinemBot RAG chat widget, message bubbles
+│   └── admin/             # Seat layout designer, showtime calendar grid, POS items
+├── context/               # Global state contexts (AuthContext, BookingContext)
+├── hooks/                 # Custom reusable React hooks (useAuth, useSeatLock, useCinemBot)
+├── pages/                 # Route-level page components
+│   ├── customer/          # Home, Movie Details, Seat Selection, Checkout, Pass, Loyalty
+│   ├── admin/             # Dashboard, Movies, Rooms, Showtimes, Pricing Rules
+│   ├── pos/               # Counter F&B POS touch interface & Camera QR check-in
+│   └── auth/              # Login, Registration, Forgot Password
+├── routes/                # Central AppRoutes tree with role-based route guards
+├── services/              # Domain-specific API services matching backend bounded contexts
+└── utils/                 # Currency formatting (VND), date helpers, PDF export
 ```
 
 ---
 
-## 📦 2. Kế hoạch Thư viện NPM cần cài đặt (NPM Packages Plan)
+## 📦 2. Essential NPM Packages Plan
 
-Dưới đây là danh sách các gói thư viện đã được tuyển chọn kỹ lưỡng, tương thích hoàn toàn với React 19 và Vite:
+A curated list of modern, battle-tested dependencies fully compatible with **React 19** and **Vite 8**:
 
-### A. Routing & Điều hướng
-* **`react-router-dom` (^7.x / ^6.x):** Quản lý định tuyến trang SPA, route parameters (`/movies/:id`, `/booking/:showtimeId`), và chuyển trang mượt mà không tải lại web.
+### A. Routing & Navigation
+* **`react-router-dom` (^7.x / ^6.x):** Client-side routing, URL parameters (`/movies/:id`, `/booking/:showtimeId`), and nested layout guards without page reloads.
 
-### B. Styling, UI & Icons
-* **`tailwindcss` & `@tailwindcss/vite` (hoặc PostCSS):** Framework CSS tiện ích tiêu chuẩn cho giao diện Responsive, Dark/Light mode.
-* **`lucide-react`:** Bộ icon hiện đại, nhẹ, đầy đủ biểu tượng rạp chiếu phim (vé, ghế, lịch, camera, user, popcorn...).
-* **`clsx` & `tailwind-merge`:** Tiện ích ghép class động sạch đẹp cho các component dùng chung.
+### B. Styling, Design System & Icons
+* **`tailwindcss` & `@tailwindcss/vite` (or PostCSS):** Utility-first CSS framework for responsive cinema theme (Dark/Light mode).
+* **`lucide-react`:** Clean, lightweight SVG icon set covering cinema domain concepts (tickets, seats, popcorn, calendar, QR scanner, user).
+* **`clsx` & `tailwind-merge`:** Utility to conditionally join and merge Tailwind CSS classes safely.
 
-### C. Mạng & Gọi API
-* **`axios`:** Thư viện HTTP client mạnh mẽ hỗ trợ Interceptor tự động đính kèm Bearer JWT và cơ chế Refresh Token ngầm khi token hết hạn.
+### C. Networking & API Client
+* **`axios`:** Robust HTTP client supporting global request/response interceptors to automatically attach Bearer JWTs and perform silent refresh on `401 Unauthorized`.
 
-### D. Xử lý Form & Validation
-* **`react-hook-form`:** Quản lý state form đăng ký, đăng nhập, thêm phim với hiệu năng cao, không re-render thừa.
-* **`zod`:** Kiểm tra dữ liệu đầu vào (Schema validation) chặt chẽ từ phía client.
+### D. Form Handling & Schema Validation
+* **`react-hook-form`:** High-performance, re-render isolated form state management for authentication and catalog editing.
+* **`zod`:** TypeScript-first schema declaration and client-side validation library.
 
-### E. Thông báo & Trải nghiệm tương tác
-* **`sonner`** (hoặc `react-hot-toast`): Hiển thị thông báo Toast góc màn hình (khóa ghế thành công, báo lỗi thẻ thanh toán, vé đã quét).
-* **`framer-motion`:** Hiệu ứng chuyển động mượt mà cho Drawer chọn bắp nước, Modal popup, và ghế ngồi khi click.
+### E. Feedback & Motion
+* **`sonner`** (or `react-hot-toast`): Elegant toast notification queue for instant feedback (seat locked, checkout success, invalid voucher).
+* **`framer-motion`:** Production-ready animations for concession drawers, modal dialogues, and seat selection transitions.
 
-### F. Thư viện Nghiệp vụ Rạp phim đặc thù:
-* **`qrcode.react`:** Render mã QR code động cho vé điện tử E-ticket từ chuỗi chữ ký HMAC-SHA256 của backend.
-* **`@yudiel/react-qr-scanner`** (hoặc `html5-qrcode`): Bật camera điện thoại/laptop cho nhân viên soát vé quét mã QR tại cổng kiểm soát (< 1s).
-* **`jspdf` & `html2canvas`:** Xuất vé xem phim thành file PDF trực tiếp trên trình duyệt để khách tải về máy.
-* **`recharts`:** Thư viện vẽ biểu đồ SVG đẹp mắt phục vụ màn hình Executive Dashboard (doanh thu ngày, tỷ lệ lấp đầy phòng).
-* **`date-fns`:** Định dạng ngày giờ suất chiếu (`vi` locale), tính khoảng cách thời gian đếm ngược.
+### F. Cinema-Specific Utilities
+* **`qrcode.react`:** Dynamic client-side QR code renderer for e-tickets verified with HMAC-SHA256 signatures.
+* **`@yudiel/react-qr-scanner`** (or `html5-qrcode`): Fast camera QR code stream decoder for admission gate check-in (< 1s roundtrip).
+* **`jspdf` & `html2canvas`:** Browser-side PDF generation allowing customers to download printable tickets.
+* **`recharts`:** Composable SVG chart library for executive analytics (daily revenue, ticket/F&B breakdown, occupancy rates).
+* **`date-fns`:** Functional date formatting and relative countdown calculations.
 
 ---
 
-## 🚀 3. Hướng dẫn phát triển
+## 🚀 3. Quick Start
 
 ```bash
-# Cài đặt toàn bộ dependencies
+# Install all project dependencies
 npm install
 
-# Khởi chạy dev server
+# Start local development server (Port 5173)
 npm run dev
 
-# Kiểm tra linter
+# Run linter verification
 npm run lint
 
-# Build production
+# Compile production bundle
 npm run build
 ```

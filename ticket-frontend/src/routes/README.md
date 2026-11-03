@@ -1,18 +1,31 @@
 # 🚦 Routing Configuration (`src/routes/`)
 
-Quản lý toàn bộ cây định tuyến (URL routing) của React Router DOM.
+Manages client-side URL route declarations and access authorization trees using React Router DOM.
 
 ---
 
-## 📌 Người phụ trách chính:
-* **👑 Phan Hữu Danh (PM & Lead):** Thiết lập cấu trúc routes, cơ chế phân quyền bảo vệ (`RoleGuard`) cho từng nhóm người dùng.
+## 📂 Key Implementations:
 
----
-
-## 📂 Các file chính:
-1. `AppRoutes.jsx`: Cây định tuyến tổng thể:
-   * **Public Routes:** `/`, `/movies/:id`, `/login`, `/register`.
-   * **Customer Protected Routes:** `/booking/:showtimeId`, `/checkout`, `/my-tickets/:orderCode`, `/history`, `/loyalty` (Yêu cầu đăng nhập tài khoản Khách hàng).
-   * **Staff Protected Routes:** `/pos/counter`, `/pos/checkin` (Yêu cầu quyền `ROLE_STAFF` hoặc `ROLE_ADMIN`).
-   * **Admin Protected Routes:** `/admin/dashboard`, `/admin/movies`, `/admin/rooms`, `/admin/showtimes`, `/admin/pricing`, `/admin/users` (Yêu cầu quyền `ROLE_ADMIN` hoặc `ROLE_CINEMA_MANAGER`).
-   * **404 Page:** `NotFoundPage.jsx` khi truy cập sai đường dẫn.
+### `AppRoutes.jsx`
+* **Public Routes:**
+  * `/` (Home page)
+  * `/movies/:id` (Movie details)
+  * `/login`, `/register`, `/forgot-password`
+* **Customer Protected Routes (Requires authenticated session):**
+  * `/booking/:showtimeId` (Seat selection)
+  * `/checkout` (Payment checkout)
+  * `/my-tickets/:orderCode` (E-ticket view)
+  * `/history` (Booking history)
+  * `/loyalty` (Membership rewards)
+* **Staff Protected Routes (Requires `ROLE_STAFF` or `ROLE_ADMIN`):**
+  * `/pos/counter` (F&B Point-of-Sale)
+  * `/pos/checkin` (Camera QR gate check-in)
+* **Admin Protected Routes (Requires `ROLE_ADMIN` or `ROLE_CINEMA_MANAGER`):**
+  * `/admin/dashboard` (Analytics dashboard)
+  * `/admin/movies` (Movie catalog CRUD)
+  * `/admin/rooms` (Auditorium layout editor)
+  * `/admin/showtimes` (Showtime scheduler)
+  * `/admin/pricing` (Pricing rule configuration)
+  * `/admin/users` (RBAC user administration)
+* **Fallback Route:**
+  * `*` renders `NotFoundPage.jsx`.

@@ -1,23 +1,23 @@
 # 🪝 Custom React Hooks (`src/hooks/`)
 
-Nơi đóng gói các logic xử lý trạng thái và vòng đời tái sử dụng được (Custom Hooks).
+Reusable stateful logic and lifecycle hooks encapsulating common domain behaviors.
 
 ---
 
-## 📂 Các Custom Hooks cần viết:
+## 📂 Core Custom Hooks:
 
-1. `useAuth.js` (👑 Phan Hữu Danh):
-   * Shortcut tiện ích để lấy dữ liệu từ `AuthContext`:
+1. `useAuth.js`:
+   * Convenience hook accessing `AuthContext`:
      ```javascript
      const { currentUser, isAuthenticated, logout } = useAuth();
      ```
-2. `useSeatLock.js` (🚀 Phi Hoàng Đức):
-   * Hook quản lý trạng thái khóa ghế và đồng hồ đếm ngược 5:00:
-   * Tự động cảnh báo khi còn dưới 60 giây và tự động nhả ghế khi hết giờ.
-3. `useCinemBot.js` (🤖 Đinh Sỹ Bảo):
-   * Hook kết nối Server-Sent Events (SSE) hoặc gọi streaming API với Google Gemini RAG.
-   * Quản lý trạng thái `messages`, `isGenerating`, `error`, và hàm `sendMessage(prompt)`.
-4. `useDebounce.js` (💼 Nguyễn Văn Cường):
-   * Trì hoãn việc gửi request khi người dùng đang gõ tìm kiếm phim trong thanh Search Bar để giảm tải API.
+2. `useSeatLock.js`:
+   * Manages 5-minute seat reservation countdowns:
+   * Emits warnings when lock TTL drops below 60 seconds and auto-releases selection upon expiration.
+3. `useCinemBot.js`:
+   * Handles Server-Sent Events (SSE) / streaming fetch connections with Google Gemini RAG backend.
+   * Tracks `messages`, `isGenerating`, `error`, and exposes `sendMessage(prompt)`.
+4. `useDebounce.js`:
+   * Debounces real-time search queries to prevent flooding backend movie search endpoints.
 5. `useCountdown.js`:
-   * Hook đếm ngược thời gian dùng cho vé, phiên thanh toán và đếm ngược giữ ghế.
+   * General-purpose countdown timer for payment windows, seat locks, and showtime alarms.

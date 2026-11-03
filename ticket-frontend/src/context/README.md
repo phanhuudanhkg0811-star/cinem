@@ -1,30 +1,30 @@
-# 📦 State Management & React Contexts (`src/context/`)
+# 📦 Global State Contexts (`src/context/`)
 
-Quản lý trạng thái toàn cục (Global State) của ứng dụng bằng React Context API.
+Manages client-side shared state across the component tree using React Context API.
 
 ---
 
-## 📂 Các Context chính:
+## 📂 Core Contexts:
 
-### 1. `AuthContext.jsx` (👑 Phan Hữu Danh)
-* **Quản lý state:** `currentUser` (id, email, fullName, role), `isAuthenticated`, `isLoading`, `accessToken`.
-* **Actions cung cấp:**
-  * `login(email, password)`: Gọi API, lưu token, cập nhật state user.
-  * `register(data)`: Đăng ký thành viên mới.
-  * `logout()`: Thu hồi token trên server, xóa localStorage, reset state.
-  * `checkAuthStatus()`: Khôi phục phiên đăng nhập khi F5 trang.
+### 1. `AuthContext.jsx`
+* **Managed State:** `currentUser` (id, email, fullName, role), `isAuthenticated`, `isLoading`, `accessToken`.
+* **Exposed Actions:**
+  * `login(email, password)`: Authenticates against `/api/v1/auth/login`, stores tokens, and updates user state.
+  * `register(data)`: Signs up a new customer account.
+  * `logout()`: Revokes token on backend, purges client storage, and resets state.
+  * `checkAuthStatus()`: Re-authenticates session on initial page load / refresh.
 
-### 2. `BookingContext.jsx` (🚀 Phi Hoàng Đức)
-* **Quản lý state:**
+### 2. `BookingContext.jsx`
+* **Managed State:**
   * `selectedMovie`, `selectedShowtime`.
-  * `selectedSeats`: Danh sách các ghế đang chọn (tối đa 8 ghế).
-  * `selectedFnbItems`: Danh sách bắp nước chọn thêm.
-  * `lockSessionId`: Mã phiên giữ ghế trên Redis.
-  * `lockExpiresAt`: Thời điểm hết hạn 5 phút giữ ghế.
-* **Actions cung cấp:**
-  * `toggleSeat(seat)`: Gọi API lock/unlock ghế.
-  * `clearSeats()`: Nhả toàn bộ ghế khi thoát trang.
-  * `calculateTotal()`: Tính tổng tiền ghế + bắp nước - voucher giảm giá.
+  * `selectedSeats`: Array of currently chosen seats (enforcing maximum 8 seats limit).
+  * `selectedFnbItems`: Array of ordered concession combos.
+  * `lockSessionId`: Redis distributed hold session identifier.
+  * `lockExpiresAt`: Epoch timestamp marking expiration of the 5-minute hold.
+* **Exposed Actions:**
+  * `toggleSeat(seat)`: Dispatches seat hold/release API calls.
+  * `clearSeats()`: Releases all acquired holds when navigating away.
+  * `calculateTotal()`: Computes subtotal for tickets, F&B, and discounts.
 
-### 3. `ToastContext.jsx` hoặc tích hợp thư viện Sonner
-* Cung cấp hàm hiển thị thông báo `toast.success()`, `toast.error()`, `toast.warning()`.
+### 3. `ToastContext.jsx` (or Sonner Integration)
+* Global dispatcher for toast notifications: `toast.success()`, `toast.error()`, `toast.warning()`.
