@@ -21,3 +21,4 @@ Covers **UC16: Manage F&B POS** (Concession counter operations and inventory man
   * `FnbItem.java`, `FnbOrder.java`, `FnbOrderLine.java`.
 * **`dto/`** (Java 21 Records):
   * `FnbItemDTO.java`, `PosOrderRequest.java`, `PosOrderResponseDTO.java`, `FulfillmentResultDTO.java`.
+

@@ -31,3 +31,4 @@ Covers **UC03: Book Ticket & Select Seats**, **UC04: Process Payment & F&B**, **
   * `BookingOrder.java`, `Ticket.java`, `PaymentTransaction.java`.
 * **`dto/`** (Java 21 Records):
   * `SeatLockRequest.java`, `SeatMatrixResponse.java`, `CheckoutRequest.java`, `BookingOrderDTO.java`, `QRCheckinRequest.java`, `CheckinResultDTO.java`.
+

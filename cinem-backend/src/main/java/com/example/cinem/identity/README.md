@@ -30,3 +30,4 @@ Covers **UC01: User Authentication & Registration** and **UC18 (RBAC): User Mana
 * **`dto/`** (Java 21 Records):
   * `RegisterRequest.java`, `LoginRequest.java`, `RefreshTokenRequest.java`.
   * `AuthResponseDTO.java`, `JwtTokenPairDTO.java`, `UserProfileDTO.java`.
+

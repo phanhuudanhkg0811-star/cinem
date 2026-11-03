@@ -34,3 +34,4 @@ Covers **UC06: Chat with CinemBot (RAG Chatbot)**, **UC07: Read AI Review Summar
   * `LoyaltyAccount.java`, `LoyaltyTransaction.java`.
 * **`dto/`** (Java 21 Records):
   * `ChatPromptRequest.java`, `BotAnswerDTO.java`, `ReviewRequest.java`, `AiSummaryDTO.java`, `LoyaltyAccountDTO.java`, `RedeemRequest.java`.
+

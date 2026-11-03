@@ -31,3 +31,4 @@ Covers **UC02: Search & View Movies**, **UC11: Manage Movie Catalog**, **UC12: M
 * **`dto/`** (Java 21 Records):
   * `CreateMovieRequest.java`, `MovieSummaryDTO.java`, `MovieDetailDTO.java`.
   * `RoomLayoutRequest.java`, `RoomMatrixDTO.java`, `CreateShowtimeRequest.java`, `ShowtimeDTO.java`.
+

@@ -91,3 +91,4 @@ src/main/java/com/example/cinem/
 # Package executable JAR for deployment
 ./mvnw clean package -DskipTests
 ```
+

@@ -28,3 +28,4 @@ Covers **UC13: Manage Flexible Pricing**, **UC17: AI Showtime Optimization**, an
   * `PricingRule.java`, `RevenueReport.java`.
 * **`dto/`** (Java 21 Records):
   * `PricingRuleRequest.java`, `CalculatedPriceDTO.java`, `OptimizationPlanDTO.java`, `RevenueOverviewDTO.java`.
+
