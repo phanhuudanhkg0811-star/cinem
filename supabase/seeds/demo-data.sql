@@ -1,27 +1,23 @@
 -- ====================================================================
--- CINEM CINEMA SYSTEM - DEMO & SEED DATA
+-- CINEM CINEMA SYSTEM - DEMO & SEED DATA (V2 - SAD Bounded Contexts)
 -- Seed Script: demo-data.sql
 -- ====================================================================
 
--- 1. ROLES
-INSERT INTO roles (name, description) VALUES
-    ('ROLE_CUSTOMER', 'Standard customer account with ticket booking and review privileges'),
-    ('ROLE_STAFF', 'Cinema gatekeeper and counter POS operator'),
-    ('ROLE_CINEMA_MANAGER', 'Auditorium, showtime, and movie catalog manager'),
-    ('ROLE_ADMIN', 'Superuser administrator with full system and user management access')
-ON CONFLICT (name) DO NOTHING;
-
--- 2. USERS
--- All sample users have the password: password123
--- BCrypt hash: $2a$10$w2G4lU8q9zH7sQdO6z5ZNuY9N3.f3fWpC6i1bU8M9P1F1f0O5K3Q2 (sample valid BCrypt)
-INSERT INTO users (email, password_hash, full_name, phone, role_id, loyalty_points, status) VALUES
-    ('admin@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'System Administrator', '0901234567', (SELECT id FROM roles WHERE name = 'ROLE_ADMIN'), 1000, 'ACTIVE'),
-    ('manager@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Cinema Operations Manager', '0902345678', (SELECT id FROM roles WHERE name = 'ROLE_CINEMA_MANAGER'), 500, 'ACTIVE'),
-    ('staff@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Ticket Check-in Staff', '0903456789', (SELECT id FROM roles WHERE name = 'ROLE_STAFF'), 0, 'ACTIVE'),
-    ('customer@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Phan Huu Danh (Customer)', '0909876543', (SELECT id FROM roles WHERE name = 'ROLE_CUSTOMER'), 150, 'ACTIVE')
+-- 1. USERS (IdentityAccess)
+-- Default password: password123 (BCrypt hash)
+INSERT INTO users (email, password_hash, full_name, phone_number, role, status) VALUES
+    ('admin@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'System Administrator', '0901234567', 'ROLE_ADMIN', 'ACTIVE'),
+    ('manager@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Cinema Operations Manager', '0902345678', 'ROLE_STAFF', 'ACTIVE'),
+    ('staff@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Ticket Check-in Staff', '0903456789', 'ROLE_STAFF', 'ACTIVE'),
+    ('customer@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Phan Huu Danh (Customer)', '0909876543', 'ROLE_CUSTOMER', 'ACTIVE')
 ON CONFLICT (email) DO NOTHING;
 
--- 3. GENRES
+-- 2. LOYALTY ACCOUNTS (CustomerEngagement)
+INSERT INTO loyalty_accounts (user_id, current_points, membership_tier)
+SELECT id, 150, 'GOLD' FROM users WHERE email = 'customer@cinem.vn'
+ON CONFLICT (user_id) DO NOTHING;
+
+-- 3. GENRES & MOVIES (TheaterCatalog)
 INSERT INTO genres (name, slug) VALUES
     ('Hành Động', 'hanh-dong'),
     ('Khoa Học Viễn Tưởng', 'khoa-hoc-vien-tuong'),
@@ -31,7 +27,6 @@ INSERT INTO genres (name, slug) VALUES
     ('Hài Hước', 'hai-huoc')
 ON CONFLICT (slug) DO NOTHING;
 
--- 4. MOVIES
 INSERT INTO movies (title, synopsis, duration_minutes, release_date, age_rating, poster_url, trailer_url, status) VALUES
     (
         'Dune: Hành Tinh Cát - Phần Hai',
@@ -65,104 +60,93 @@ INSERT INTO movies (title, synopsis, duration_minutes, release_date, age_rating,
     )
 ON CONFLICT DO NOTHING;
 
--- Associate Movie Genres
 INSERT INTO movie_genres (movie_id, genre_id)
 SELECT m.id, g.id FROM movies m, genres g 
 WHERE m.title LIKE 'Dune%' AND g.slug IN ('hanh-dong', 'khoa-hoc-vien-tuong')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO movie_genres (movie_id, genre_id)
-SELECT m.id, g.id FROM movies m, genres g 
-WHERE m.title LIKE 'Thám Tử Conan%' AND g.slug IN ('hoat-hinh', 'hai-huoc')
-ON CONFLICT DO NOTHING;
-
--- 5. AUDITORIUMS
-INSERT INTO auditoriums (name, format, total_seats, status) VALUES
-    ('Phòng Chiếu 01 (IMAX)', 'IMAX_LASER', 40, 'ACTIVE'),
-    ('Phòng Chiếu 02 (Standard 2D)', '2D', 30, 'ACTIVE')
+-- 4. SCREENING ROOMS & PHYSICAL SEATS (TheaterCatalog)
+INSERT INTO screening_rooms (name, room_type, total_seats, status) VALUES
+    ('Phòng Chiếu 01 (IMAX)', 'ROOM_IMAX', 40, 'ACTIVE'),
+    ('Phòng Chiếu 02 (Standard 2D)', 'ROOM_2D', 30, 'ACTIVE')
 ON CONFLICT (name) DO NOTHING;
 
--- 6. GENERATE SEATS FOR AUDITORIUMS
--- Hall 1: Rows A-D (Cols 1-10): A-B Standard, C VIP, D Couple
 DO $$
 DECLARE
-    hall1_id BIGINT;
+    room1_id BIGINT;
     r TEXT;
     c INT;
     stype TEXT;
+    scode TEXT;
 BEGIN
-    SELECT id INTO hall1_id FROM auditoriums WHERE name = 'Phòng Chiếu 01 (IMAX)' LIMIT 1;
-    IF hall1_id IS NOT NULL THEN
+    SELECT id INTO room1_id FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)' LIMIT 1;
+    IF room1_id IS NOT NULL THEN
         FOREACH r IN ARRAY ARRAY['A', 'B', 'C', 'D'] LOOP
             FOR c IN 1..10 LOOP
+                scode := r || LPAD(c::text, 2, '0'); -- e.g. "A01", "C08"
                 IF r IN ('A', 'B') THEN
                     stype := 'STANDARD';
                 ELSIF r = 'C' THEN
                     stype := 'VIP';
                 ELSE
-                    stype := 'COUPLE';
+                    stype := 'SWEETBOX';
                 END IF;
                 
-                INSERT INTO seats (auditorium_id, seat_row, seat_col, seat_type, is_active)
-                VALUES (hall1_id, r, c, stype, TRUE)
-                ON CONFLICT (auditorium_id, seat_row, seat_col) DO NOTHING;
+                INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+                VALUES (room1_id, r, c, scode, stype, TRUE)
+                ON CONFLICT (room_id, seat_row, seat_column) DO NOTHING;
             END LOOP;
         END LOOP;
     END IF;
 END $$;
 
--- 7. CONCESSIONS & F&B
-INSERT INTO fnb_items (name, category, price, stock_quantity, image_url, is_active) VALUES
-    ('Bắp Rang Bơ (Ngọt)', 'POPCORN', 55000.00, 200, 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?q=80&w=600', TRUE),
-    ('Bắp Rang Bơ (Phô Mai)', 'POPCORN', 65000.00, 150, 'https://images.unsplash.com/photo-1505686994434-e3cc5abf1330?q=80&w=600', TRUE),
-    ('Coca-Cola Lạnh (Size L)', 'DRINK', 35000.00, 300, 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?q=80&w=600', TRUE),
-    ('Combo Solo (1 Bắp Ngọt + 1 Nước)', 'COMBO', 80000.00, 100, 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?q=80&w=600', TRUE),
-    ('Combo Couple (1 Bắp Lớn + 2 Nước)', 'COMBO', 115000.00, 80, 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?q=80&w=600', TRUE)
+-- 5. CONCESSIONS & F&B (PointOfSale)
+INSERT INTO fnb_items (item_name, item_type, unit_price, stock_quantity, image_url, is_available) VALUES
+    ('Bắp Rang Bơ (Ngọt)', 'POPCORN', 55000, 200, 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?q=80&w=600', TRUE),
+    ('Bắp Rang Bơ (Phô Mai)', 'POPCORN', 65000, 150, 'https://images.unsplash.com/photo-1505686994434-e3cc5abf1330?q=80&w=600', TRUE),
+    ('Coca-Cola Lạnh (Size L)', 'DRINK', 35000, 300, 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?q=80&w=600', TRUE),
+    ('Combo Solo (1 Bắp Ngọt + 1 Nước)', 'COMBO', 80000, 100, 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?q=80&w=600', TRUE),
+    ('Combo Couple (1 Bắp Lớn + 2 Nước)', 'COMBO', 115000, 80, 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?q=80&w=600', TRUE)
 ON CONFLICT DO NOTHING;
 
--- 8. SHOWTIMES (Sample showtimes for today)
-INSERT INTO showtimes (movie_id, auditorium_id, start_time, end_time, base_price, status)
+-- 6. SHOWTIMES (TheaterCatalog)
+INSERT INTO showtimes (movie_id, room_id, start_time, end_time, base_price, status)
 SELECT 
     (SELECT id FROM movies WHERE title LIKE 'Dune%' LIMIT 1),
-    (SELECT id FROM auditoriums WHERE name = 'Phòng Chiếu 01 (IMAX)' LIMIT 1),
+    (SELECT id FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)' LIMIT 1),
     CURRENT_DATE + TIME '18:30:00',
     CURRENT_DATE + TIME '21:16:00',
-    120000.00,
-    'OPEN'
+    120000,
+    'OPEN_BOOKING'
 WHERE EXISTS (SELECT 1 FROM movies WHERE title LIKE 'Dune%')
-  AND EXISTS (SELECT 1 FROM auditoriums WHERE name = 'Phòng Chiếu 01 (IMAX)')
+  AND EXISTS (SELECT 1 FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO showtimes (movie_id, auditorium_id, start_time, end_time, base_price, status)
-SELECT 
-    (SELECT id FROM movies WHERE title LIKE 'Thám Tử Conan%' LIMIT 1),
-    (SELECT id FROM auditoriums WHERE name = 'Phòng Chiếu 02 (Standard 2D)' LIMIT 1),
-    CURRENT_DATE + TIME '19:00:00',
-    CURRENT_DATE + TIME '20:50:00',
-    85000.00,
-    'OPEN'
-WHERE EXISTS (SELECT 1 FROM movies WHERE title LIKE 'Thám Tử Conan%')
-  AND EXISTS (SELECT 1 FROM auditoriums WHERE name = 'Phòng Chiếu 02 (Standard 2D)')
+-- 7. PRICING RULES (RevenueOptimization)
+INSERT INTO pricing_rules (rule_name, room_type, seat_type, surcharge_amount, discount_percentage, applies_on_weekend, peak_start_hour, peak_end_hour, is_active) VALUES
+    ('Phụ thu VIP Giờ Vàng', 'ROOM_2D', 'VIP', 20000, 0.0, TRUE, 18, 22, TRUE),
+    ('Phụ thu SWEETBOX', 'ROOM_2D', 'SWEETBOX', 35000, 0.0, TRUE, 18, 22, TRUE),
+    ('Phụ thu Phòng IMAX Laser', 'ROOM_IMAX', 'STANDARD', 30000, 0.0, TRUE, 18, 22, TRUE)
 ON CONFLICT DO NOTHING;
 
--- 9. KNOWLEDGE BASE FOR CINEMBOT (RAG)
+-- 8. KNOWLEDGE DOCUMENTS FOR CINEMBOT (CustomerEngagement)
 INSERT INTO knowledge_documents (title, category, content, metadata) VALUES
     (
         'Quy định đổi trả và hoàn tiền vé',
         'POLICY',
         'Vé xem phim đã thanh toán thành công qua hệ thống trực tuyến CINEM không thể hoàn tiền mặt theo chính sách rạp. Khách hàng có thể dời suất chiếu tối thiểu trước 60 phút trước giờ phim bắt đầu bằng cách liên hệ hotline 1900-CINEM.',
-        '{"updated": "2026-10-30", "author": "CINEM Support"}'::jsonb
+        '{"updated": "2026-11-03", "author": "CINEM Support"}'::jsonb
     ),
     (
         'Quy định phân loại độ tuổi xem phim',
         'POLICY',
         'Theo quy định của Cục Điện ảnh: P: Phim phổ biến cho mọi khán giả; K: Khán giả dưới 13 tuổi xem cùng cha mẹ/người giám hộ; T13: Khán giả từ đủ 13 tuổi trở lên; T16: Khán giả từ đủ 16 tuổi trở lên; T18: Khán giả từ đủ 18 tuổi trở lên. Nhân viên có quyền kiểm tra CCCD khi soát vé.',
-        '{"updated": "2026-10-30", "source": "Vietnam Cinema Bureau"}'::jsonb
+        '{"updated": "2026-11-03", "source": "Vietnam Cinema Bureau"}'::jsonb
     ),
     (
         'Chương trình thành viên và tích lũy điểm',
         'THEATER_INFO',
         'Khách hàng thành viên CINEM được tích lũy 5% tổng giá trị giao dịch thành điểm thưởng (1 điểm = 1.000 VNĐ). Điểm thưởng có thể đổi lấy bắp rang bơ, nước ngọt hoặc voucher giảm giá vé.',
-        '{"updated": "2026-10-30"}'::jsonb
+        '{"updated": "2026-11-03"}'::jsonb
     )
 ON CONFLICT DO NOTHING;

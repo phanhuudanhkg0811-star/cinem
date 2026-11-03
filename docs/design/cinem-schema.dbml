@@ -1,33 +1,26 @@
 // ====================================================================
 // CINEM - Cinema Ticket Booking & Theater Management System
 // Database Markup Language (DBML) for dbdiagram.io
+// Architecture: 6 Bounded Contexts (SAD v2.0 - Group 01)
 // ====================================================================
 
 Project Cinem {
   database_type: 'PostgreSQL'
-  Note: 'Cinem Monorepo Database Schema (18 Core Features, Hybrid RUP-Scrum)'
+  Note: 'Cinem Monorepo Database Schema (6 DDD Bounded Contexts, 18 Core Features)'
 }
 
 // --------------------------------------------------------------------
-// 1. SECURITY & ACCESS CONTROL (RBAC) - UC01, UC18
+// 1. COMPONENT 4.1: IDENTITY ACCESS (com.cinem.identity) - UC01, UC18
 // --------------------------------------------------------------------
-
-Table roles {
-  id int [pk, increment]
-  name varchar(50) [unique, not null, note: 'ROLE_CUSTOMER, ROLE_STAFF, ROLE_CINEMA_MANAGER, ROLE_ADMIN']
-  description varchar(255)
-  created_at timestamptz [default: `now()`]
-}
 
 Table users {
   id bigint [pk, increment]
   email varchar(255) [unique, not null]
   password_hash varchar(255) [not null]
   full_name varchar(100) [not null]
-  phone varchar(20)
-  role_id int [not null]
-  loyalty_points int [default: 0]
-  status varchar(20) [default: 'ACTIVE', note: 'ACTIVE, SUSPENDED, LOCKED']
+  phone_number varchar(20)
+  role varchar(30) [default: 'ROLE_CUSTOMER', note: 'ROLE_CUSTOMER, ROLE_STAFF, ROLE_ADMIN']
+  status varchar(20) [default: 'ACTIVE', note: 'ACTIVE, LOCKED, SUSPENDED']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 }
@@ -53,7 +46,7 @@ Table audit_logs {
 }
 
 // --------------------------------------------------------------------
-// 2. MOVIE CATALOG & METADATA - UC02, UC11
+// 2. COMPONENT 4.2: THEATER CATALOG (com.cinem.catalog) - UC02, UC11, UC12, UC14
 // --------------------------------------------------------------------
 
 Table genres {
@@ -68,11 +61,10 @@ Table movies {
   synopsis text
   duration_minutes int [not null]
   release_date date [not null]
-  end_date date
-  age_rating varchar(10) [default: 'P', note: 'P, K, T13, T16, T18']
   poster_url varchar(500)
   trailer_url varchar(500)
-  status varchar(20) [default: 'COMING_SOON', note: 'COMING_SOON, NOW_SHOWING, ENDED, ARCHIVED']
+  age_rating varchar(10) [default: 'P', note: 'P, K, T13, T16, T18']
+  status varchar(20) [default: 'COMING_SOON', note: 'NOW_SHOWING, COMING_SOON, ARCHIVED']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 }
@@ -86,109 +78,77 @@ Table movie_genres {
   }
 }
 
-// --------------------------------------------------------------------
-// 3. AUDITORIUMS, SEATS & FLEXIBLE PRICING - UC12, UC13
-// --------------------------------------------------------------------
-
-Table auditoriums {
+Table screening_rooms {
   id bigint [pk, increment]
   name varchar(100) [unique, not null]
-  format varchar(20) [default: '2D', note: '2D, 3D, IMAX_LASER, 4DX']
+  room_type varchar(20) [default: 'ROOM_2D', note: 'ROOM_2D, ROOM_3D, ROOM_IMAX']
   total_seats int [default: 0]
   status varchar(20) [default: 'ACTIVE', note: 'ACTIVE, MAINTENANCE']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 }
 
-Table seats {
+Table physical_seats {
   id bigint [pk, increment]
-  auditorium_id bigint [not null]
+  room_id bigint [not null]
   seat_row varchar(5) [not null]
-  seat_col int [not null]
-  seat_type varchar(20) [default: 'STANDARD', note: 'STANDARD, VIP, COUPLE, BLOCKED']
+  seat_column int [not null]
+  seat_code varchar(10) [not null, note: 'e.g. A01, B05']
+  seat_type varchar(20) [default: 'STANDARD', note: 'STANDARD, VIP, SWEETBOX, BLOCKED']
   is_active boolean [default: true]
   created_at timestamptz [default: `now()`]
 
   indexes {
-    (auditorium_id, seat_row, seat_col) [unique]
+    (room_id, seat_row, seat_column) [unique]
   }
 }
-
-Table pricing_rules {
-  id bigint [pk, increment]
-  name varchar(100) [not null]
-  day_type varchar(20) [default: 'ALL', note: 'ALL, WEEKDAY, WEEKEND, HOLIDAY']
-  time_slot varchar(20) [default: 'ALL', note: 'ALL, MORNING, REGULAR, GOLDEN_HOUR']
-  seat_type varchar(20) [default: 'STANDARD', note: 'STANDARD, VIP, COUPLE']
-  format varchar(20) [default: '2D', note: '2D, 3D, IMAX_LASER, 4DX']
-  surcharge numeric(10,2) [default: 0.00]
-  multiplier numeric(4,2) [default: 1.00]
-  is_active boolean [default: true]
-  created_at timestamptz [default: `now()`]
-}
-
-// --------------------------------------------------------------------
-// 4. SHOWTIMES & SCHEDULING - UC14
-// --------------------------------------------------------------------
 
 Table showtimes {
   id bigint [pk, increment]
   movie_id bigint [not null]
-  auditorium_id bigint [not null]
+  room_id bigint [not null]
   start_time timestamptz [not null]
   end_time timestamptz [not null]
-  base_price numeric(10,2) [not null]
-  status varchar(20) [default: 'SCHEDULED', note: 'SCHEDULED, OPEN, CLOSED, CANCELLED']
+  base_price int [not null, note: 'VND integer']
+  status varchar(20) [default: 'SCHEDULED', note: 'SCHEDULED, OPEN_BOOKING, CANCELLED, COMPLETED']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 }
 
 // --------------------------------------------------------------------
-// 5. CONCESSIONS & F&B POINT OF SALE (POS) - UC04, UC16
+// 3. COMPONENT 4.3: TICKETING RESERVATION (com.cinem.ticketing) - UC03, UC08, UC04, UC05, UC15
 // --------------------------------------------------------------------
 
-Table fnb_items {
-  id bigint [pk, increment]
-  name varchar(100) [not null]
-  category varchar(30) [not null, note: 'POPCORN, DRINK, COMBO, SNACK']
-  price numeric(10,2) [not null]
-  stock_quantity int [default: 0]
-  image_url varchar(500)
-  is_active boolean [default: true]
-  created_at timestamptz [default: `now()`]
-  updated_at timestamptz [default: `now()`]
-}
-
-// --------------------------------------------------------------------
-// 6. BOOKINGS, TICKETS & GATE CHECK-IN - UC03, UC04, UC05, UC15
-// --------------------------------------------------------------------
-
-Table bookings {
+Table booking_orders {
   id bigint [pk, increment]
   order_code varchar(32) [unique, not null]
   user_id bigint [note: 'null for guest booking']
+  showtime_id bigint [not null]
+  seat_subtotal int [default: 0]
+  fnb_subtotal int [default: 0]
+  discount_amount int [default: 0]
+  total_amount int [not null]
+  status varchar(30) [default: 'PENDING_PAYMENT', note: 'PENDING_PAYMENT, PAID, PAYMENT_FAILED, CANCELLED, PENDING_RECONCILIATION']
   guest_email varchar(255)
   guest_phone varchar(20)
-  total_amount numeric(12,2) [not null]
-  discount_amount numeric(12,2) [default: 0.00]
-  final_amount numeric(12,2) [not null]
-  status varchar(30) [default: 'PENDING_PAYMENT', note: 'PENDING_PAYMENT, PAID, CANCELLED, EXPIRED, PENDING_RECONCILIATION']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 }
 
 Table tickets {
-  id bigint [pk, increment]
+  ticket_uuid uuid [pk, default: `uuid_generate_v4()`]
   ticket_code varchar(32) [unique, not null]
-  booking_id bigint [not null]
+  booking_order_id bigint [not null]
   showtime_id bigint [not null]
   seat_id bigint [not null]
-  price numeric(10,2) [not null]
+  seat_code varchar(10) [not null]
+  unit_price int [not null]
   qr_payload text [not null]
-  qr_signature varchar(255) [not null, note: 'Cryptographic HMAC-SHA256 signature']
-  status varchar(20) [default: 'ISSUED', note: 'ISSUED, CHECKED_IN, CANCELLED']
+  hmac_signature varchar(255) [not null, note: 'HMAC-SHA256 signature']
+  status varchar(20) [default: 'ISSUED', note: 'ISSUED, CHECKED_IN, EXPIRED, CANCELLED']
   checked_in_at timestamptz
   checked_in_by bigint
+  gate_id varchar(50)
   created_at timestamptz [default: `now()`]
 
   indexes {
@@ -196,76 +156,110 @@ Table tickets {
   }
 }
 
-Table booking_fnb {
+Table payment_transactions {
   id bigint [pk, increment]
-  booking_id bigint [not null]
+  booking_order_id bigint [not null]
+  gateway_txn_ref varchar(100) [unique, not null]
+  payment_channel varchar(30) [not null, note: 'VNPAY, MOMO, VIETQR, MOCK_FALLBACK']
+  amount int [not null]
+  status varchar(20) [default: 'PENDING', note: 'PENDING, SUCCESS, FAILED, REFUNDED']
+  gateway_response jsonb
+  created_at timestamptz [default: `now()`]
+}
+
+// --------------------------------------------------------------------
+// 4. COMPONENT 4.4: POINT OF SALE (com.cinem.pos) - UC16
+// --------------------------------------------------------------------
+
+Table fnb_items {
+  id bigint [pk, increment]
+  item_name varchar(100) [not null]
+  item_type varchar(20) [not null, note: 'POPCORN, DRINK, COMBO']
+  unit_price int [not null]
+  stock_quantity int [default: 0]
+  is_available boolean [default: true]
+  image_url varchar(500)
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+}
+
+Table fnb_orders {
+  id bigint [pk, increment]
+  pos_receipt_code varchar(32) [unique, not null]
+  booking_order_id bigint [note: 'null for direct walk-in counter sale']
+  staff_id bigint
+  total_amount int [not null]
+  payment_method varchar(30) [not null, note: 'CASH, CARD, INTEGRATED_ONLINE']
+  fulfillment_status varchar(20) [default: 'PENDING', note: 'PENDING, FULFILLED']
+  created_at timestamptz [default: `now()`]
+}
+
+Table fnb_order_lines {
+  id bigint [pk, increment]
+  fnb_order_id bigint [not null]
   fnb_item_id bigint [not null]
   quantity int [not null]
-  unit_price numeric(10,2) [not null]
-  status varchar(20) [default: 'PENDING', note: 'PENDING, PREPARED, COLLECTED, CANCELLED']
+  subtotal_price int [not null]
 }
 
 // --------------------------------------------------------------------
-// 7. PAYMENTS & GATEWAYS - UC04
+// 5. COMPONENT 4.5: CUSTOMER ENGAGEMENT (com.cinem.engagement) - UC06, UC07, UC09, UC10
 // --------------------------------------------------------------------
 
-Table payments {
+Table chat_sessions {
+  session_id varchar(64) [pk]
+  user_id bigint
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+}
+
+Table chat_messages {
   id bigint [pk, increment]
-  booking_id bigint [not null]
-  payment_method varchar(30) [not null, note: 'VNPAY, MOMO, VIETQR, MOCK_PAYMENT']
-  transaction_code varchar(100) [unique, not null]
-  amount numeric(12,2) [not null]
-  status varchar(20) [default: 'PENDING', note: 'PENDING, SUCCESS, FAILED']
-  gateway_response jsonb
-  paid_at timestamptz
+  session_id varchar(64) [not null]
+  sender_role varchar(10) [not null, note: 'USER, BOT']
+  message_content text [not null]
   created_at timestamptz [default: `now()`]
 }
 
-// --------------------------------------------------------------------
-// 8. REVIEWS & LOYALTY PROGRAM - UC09, UC10, UC07
-// --------------------------------------------------------------------
-
-Table loyalty_ledgers {
-  id bigint [pk, increment]
-  user_id bigint [not null]
-  booking_id bigint
-  points_change int [not null]
-  current_balance int [not null]
-  reason varchar(50) [not null, note: 'TICKET_PURCHASE, VOUCHER_REDEMPTION, SIGNUP_BONUS, ADMIN_ADJUSTMENT']
-  created_at timestamptz [default: `now()`]
-}
-
-Table reviews {
+Table movie_reviews {
   id bigint [pk, increment]
   movie_id bigint [not null]
   user_id bigint [not null]
-  booking_id bigint
-  rating smallint [not null, note: '1 to 5 stars']
-  comment text
+  rating_stars int [not null, note: '1 to 5 stars']
+  review_text text
   is_verified_buyer boolean [default: false]
-  status varchar(20) [default: 'APPROVED', note: 'PENDING, APPROVED, FLAGGED']
+  sentiment_score double [default: 0.0]
   created_at timestamptz [default: `now()`]
-  updated_at timestamptz [default: `now()`]
 
   indexes {
-    (user_id, movie_id, booking_id) [unique]
+    (movie_id, user_id) [unique]
   }
 }
 
-Table movie_ai_summaries {
+Table review_ai_summaries {
   id bigint [pk, increment]
   movie_id bigint [unique, not null]
-  pros text[]
-  cons text[]
-  consensus text [not null]
-  total_reviews_analyzed int [default: 0]
-  average_rating numeric(3,2)
+  summary_text text [not null]
+  pros_cons_json jsonb
+  total_analyzed_reviews int [default: 0]
+  last_updated timestamptz [default: `now()`]
+}
+
+Table loyalty_accounts {
+  user_id bigint [pk]
+  current_points int [default: 0]
+  membership_tier varchar(20) [default: 'SILVER', note: 'SILVER, GOLD, PLATINUM']
   updated_at timestamptz [default: `now()`]
 }
 
-// --------------------------------------------------------------------
-// 9. AI RAG KNOWLEDGE BASE (CINEMBOT) - UC06
-// --------------------------------------------------------------------
+Table loyalty_transactions {
+  txn_id bigint [pk, increment]
+  user_id bigint [not null]
+  booking_order_id bigint
+  point_delta int [not null]
+  reason varchar(255) [not null]
+  transaction_time timestamptz [default: `now()`]
+}
 
 Table knowledge_documents {
   id bigint [pk, increment]
@@ -287,80 +281,118 @@ Table knowledge_embeddings {
 }
 
 // --------------------------------------------------------------------
+// 6. COMPONENT 4.6: REVENUE OPTIMIZATION (com.cinem.revenue) - UC13, UC17, UC18
+// --------------------------------------------------------------------
+
+Table pricing_rules {
+  id bigint [pk, increment]
+  rule_name varchar(100) [not null]
+  room_type varchar(20) [not null, note: 'ROOM_2D, ROOM_3D, ROOM_IMAX']
+  seat_type varchar(20) [not null, note: 'STANDARD, VIP, SWEETBOX']
+  surcharge_amount int [default: 0]
+  discount_percentage double [default: 0.0]
+  applies_on_weekend boolean [default: false]
+  peak_start_hour int [default: 18]
+  peak_end_hour int [default: 22]
+  is_active boolean [default: true]
+  created_at timestamptz [default: `now()`]
+}
+
+Table revenue_reports {
+  report_id bigint [pk, increment]
+  report_date date [unique, not null]
+  total_ticket_sales bigint [default: 0]
+  total_fnb_sales bigint [default: 0]
+  average_occupancy_rate double [default: 0.0]
+  generated_at timestamptz [default: `now()`]
+}
+
+// --------------------------------------------------------------------
 // RELATIONSHIPS (FOREIGN KEYS)
 // --------------------------------------------------------------------
 
-Ref: users.role_id > roles.id
 Ref: refresh_tokens.user_id > users.id [delete: cascade]
 Ref: audit_logs.user_id > users.id
 
 Ref: movie_genres.movie_id > movies.id [delete: cascade]
 Ref: movie_genres.genre_id > genres.id [delete: cascade]
 
-Ref: seats.auditorium_id > auditoriums.id [delete: cascade]
+Ref: physical_seats.room_id > screening_rooms.id [delete: cascade]
 
 Ref: showtimes.movie_id > movies.id
-Ref: showtimes.auditorium_id > auditoriums.id
+Ref: showtimes.room_id > screening_rooms.id
 
-Ref: bookings.user_id > users.id
-Ref: tickets.booking_id > bookings.id [delete: cascade]
+Ref: booking_orders.user_id > users.id
+Ref: booking_orders.showtime_id > showtimes.id
+
+Ref: tickets.booking_order_id > booking_orders.id [delete: cascade]
 Ref: tickets.showtime_id > showtimes.id
-Ref: tickets.seat_id > seats.id
+Ref: tickets.seat_id > physical_seats.id
 Ref: tickets.checked_in_by > users.id
 
-Ref: booking_fnb.booking_id > bookings.id [delete: cascade]
-Ref: booking_fnb.fnb_item_id > fnb_items.id
+Ref: payment_transactions.booking_order_id > booking_orders.id
 
-Ref: payments.booking_id > bookings.id
-Ref: loyalty_ledgers.user_id > users.id [delete: cascade]
-Ref: loyalty_ledgers.booking_id > bookings.id
+Ref: fnb_orders.booking_order_id > booking_orders.id
+Ref: fnb_orders.staff_id > users.id
+Ref: fnb_order_lines.fnb_order_id > fnb_orders.id [delete: cascade]
+Ref: fnb_order_lines.fnb_item_id > fnb_items.id
 
-Ref: reviews.movie_id > movies.id [delete: cascade]
-Ref: reviews.user_id > users.id [delete: cascade]
-Ref: reviews.booking_id > bookings.id
+Ref: chat_sessions.user_id > users.id
+Ref: chat_messages.session_id > chat_sessions.session_id [delete: cascade]
 
-Ref: movie_ai_summaries.movie_id - movies.id [delete: cascade]
+Ref: movie_reviews.movie_id > movies.id [delete: cascade]
+Ref: movie_reviews.user_id > users.id [delete: cascade]
+Ref: review_ai_summaries.movie_id - movies.id [delete: cascade]
+
+Ref: loyalty_accounts.user_id - users.id [delete: cascade]
+Ref: loyalty_transactions.user_id > loyalty_accounts.user_id [delete: cascade]
+Ref: loyalty_transactions.booking_order_id > booking_orders.id
+
 Ref: knowledge_embeddings.document_id > knowledge_documents.id [delete: cascade]
 
 // --------------------------------------------------------------------
-// TABLE GROUPS (ORGANIZED MODULES FOR VISUAL CLARITY)
+// 6 BOUNDED CONTEXT TABLE GROUPS (SAD v2.0)
 // --------------------------------------------------------------------
 
-TableGroup Auth_Security {
-  roles
+TableGroup IdentityAccess {
   users
   refresh_tokens
   audit_logs
 }
 
-TableGroup Movies_Catalog {
+TableGroup TheaterCatalog {
   genres
   movies
   movie_genres
-  movie_ai_summaries
-}
-
-TableGroup Rooms_Showtimes {
-  auditoriums
-  seats
-  pricing_rules
+  screening_rooms
+  physical_seats
   showtimes
 }
 
-TableGroup Booking_Tickets {
-  bookings
+TableGroup TicketingReservation {
+  booking_orders
   tickets
+  payment_transactions
+}
+
+TableGroup PointOfSale {
   fnb_items
-  booking_fnb
+  fnb_orders
+  fnb_order_lines
 }
 
-TableGroup Payments_Loyalty {
-  payments
-  loyalty_ledgers
-  reviews
-}
-
-TableGroup AI_CinemBot {
+TableGroup CustomerEngagement {
+  chat_sessions
+  chat_messages
+  movie_reviews
+  review_ai_summaries
+  loyalty_accounts
+  loyalty_transactions
   knowledge_documents
   knowledge_embeddings
+}
+
+TableGroup RevenueOptimization {
+  pricing_rules
+  revenue_reports
 }
