@@ -22,3 +22,4 @@ ALTER TABLE users
 -- 3. Performance indexes for provider lookups
 CREATE INDEX IF NOT EXISTS idx_users_provider ON users(auth_provider, provider_id);
 CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone_number);
+

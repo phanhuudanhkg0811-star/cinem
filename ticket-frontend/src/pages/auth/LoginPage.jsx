@@ -61,7 +61,7 @@ export function LoginPage() {
           </Link>
 
           {/* Center Showcase */}
-          <div style={{ maxWidth: 460 }}>
+          <div className="animated-card-float" style={{ maxWidth: 460 }}>
             <span className="pill pill-star" style={{ marginBottom: 14 }}>
               <Icon name="crown" />
               <span>Cinem Privilege Club</span>
@@ -114,7 +114,7 @@ export function LoginPage() {
 
       {/* Form Container (Right) */}
       <div className="auth-form-side">
-        <div className="auth-card">
+        <div className="auth-card auth-form-card-enter">
           <div style={{ marginBottom: 24 }}>
             <Link
               to="/"

@@ -1,8 +1,16 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
+import { CustomSelect } from '../../components/common/CustomSelect'
+import { CustomDatePicker } from '../../components/common/CustomDatePicker'
 import { useAuth } from '../../hooks/useAuth'
 import { CINEMAS } from '../../services/mockData'
+
+const GENDER_OPTIONS = [
+  { value: 'MALE', label: 'Nam' },
+  { value: 'FEMALE', label: 'Nữ' },
+  { value: 'OTHER', label: 'Khác' }
+]
 
 export function RegisterPage() {
   const navigate = useNavigate()
@@ -36,6 +44,13 @@ export function RegisterPage() {
   }
 
   const passStrength = getPasswordStrength(formData.password)
+
+  // Map cinema options for custom select
+  const cinemaOptions = CINEMAS.map((c) => ({
+    value: c.id,
+    label: c.name,
+    sublabel: c.addr
+  }))
 
   const handleRegister = (e) => {
     e.preventDefault()
@@ -110,15 +125,15 @@ export function RegisterPage() {
           </Link>
 
           <div style={{ maxWidth: 460 }}>
-            {/* Hologram Card Preview */}
+            {/* Hologram Card Preview with float animation */}
             <div
-              className="mcard m-plat"
+              className="mcard m-plat animated-card-float"
               style={{
                 position: 'relative',
                 transform: 'none',
                 width: '100%',
                 marginBottom: 24,
-                boxShadow: '0 20px 40px -10px rgba(229,169,60,0.3)'
+                boxShadow: '0 20px 40px -10px rgba(229,169,60,0.35)'
               }}
             >
               <div className="row">
@@ -169,7 +184,7 @@ export function RegisterPage() {
 
       {/* Form Container (Right) */}
       <div className="auth-form-side">
-        <div className="auth-card" style={{ width: 'min(580px, 100%)' }}>
+        <div className="auth-card auth-form-card-enter" style={{ width: 'min(580px, 100%)' }}>
           <div style={{ marginBottom: 20 }}>
             <Link
               to="/"
@@ -318,56 +333,41 @@ export function RegisterPage() {
               </div>
             </div>
 
-            {/* Ngày sinh & Giới tính */}
+            {/* Custom DatePicker for Ngày sinh & CustomSelect for Giới tính */}
             <div className="grid-2">
               <div className="form-group">
                 <label htmlFor="regDob">
                   <span>Ngày sinh *</span>
                   <small style={{ color: 'var(--gold)', fontSize: 11 }}>Nhận quà sinh nhật 🎂</small>
                 </label>
-                <div className="input-with-icon">
-                  <input
-                    id="regDob"
-                    type="date"
-                    value={formData.dateOfBirth}
-                    onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                    required
-                  />
-                </div>
+                <CustomDatePicker
+                  id="regDob"
+                  value={formData.dateOfBirth}
+                  onChange={(dateStr) => setFormData({ ...formData, dateOfBirth: dateStr })}
+                  placeholder="Chọn ngày sinh..."
+                />
               </div>
 
               <div className="form-group">
                 <label htmlFor="regGender">Giới tính</label>
-                <div className="input-with-icon">
-                  <select
-                    id="regGender"
-                    value={formData.gender}
-                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                  >
-                    <option value="MALE">Nam</option>
-                    <option value="FEMALE">Nữ</option>
-                    <option value="OTHER">Khác</option>
-                  </select>
-                </div>
+                <CustomSelect
+                  id="regGender"
+                  value={formData.gender}
+                  onChange={(val) => setFormData({ ...formData, gender: val })}
+                  options={GENDER_OPTIONS}
+                />
               </div>
             </div>
 
-            {/* Rạp yêu thích */}
+            {/* CustomSelect for Rạp yêu thích */}
             <div className="form-group">
               <label htmlFor="regCinema">Rạp Cinem gần bạn nhất</label>
-              <div className="input-with-icon">
-                <select
-                  id="regCinema"
-                  value={formData.preferredCinemaId}
-                  onChange={(e) => setFormData({ ...formData, preferredCinemaId: +e.target.value })}
-                >
-                  {CINEMAS.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} &mdash; {c.addr}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <CustomSelect
+                id="regCinema"
+                value={formData.preferredCinemaId}
+                onChange={(val) => setFormData({ ...formData, preferredCinemaId: val })}
+                options={cinemaOptions}
+              />
             </div>
 
             {/* Checkbox Terms */}

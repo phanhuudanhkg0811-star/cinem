@@ -149,6 +149,33 @@ export function Icon({ name, className = "ico", ...props }) {
           <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z" />
         </svg>
       );
+    case "calendar":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      );
+    case "chevron-down":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      );
+    case "chevron-left":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      );
+    case "chevron-right":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      );
     default:
       return null;
   }

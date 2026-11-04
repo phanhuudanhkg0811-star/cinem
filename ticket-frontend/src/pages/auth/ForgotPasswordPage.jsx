@@ -60,7 +60,7 @@ export function ForgotPasswordPage() {
       </div>
 
       <div className="auth-form-side">
-        <div className="auth-card">
+        <div className="auth-card auth-form-card-enter">
           <div style={{ marginBottom: 24 }}>
             <Link
               to="/auth/login"
@@ -165,3 +165,4 @@ export function ForgotPasswordPage() {
     </div>
   )
 }
+
