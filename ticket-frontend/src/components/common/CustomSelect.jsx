@@ -7,11 +7,13 @@ export function CustomSelect({
   options = [],
   placeholder = 'Chọn một mục...',
   id,
-  disabled = false
+  disabled = false,
+  showSublabelInTrigger = true
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef(null)
 
+  const isEffectiveOpen = isOpen && !disabled
   const selectedOption = options.find((opt) => opt.value === value)
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export function CustomSelect({
       }
     }
 
-    if (isOpen) {
+    if (isEffectiveOpen) {
       document.addEventListener('mousedown', handleClickOutside)
       document.addEventListener('keydown', handleKeyDown)
     }
@@ -35,7 +37,7 @@ export function CustomSelect({
       document.removeEventListener('mousedown', handleClickOutside)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen])
+  }, [isEffectiveOpen])
 
   const handleSelect = (optValue) => {
     onChange(optValue)
@@ -45,29 +47,41 @@ export function CustomSelect({
   return (
     <div
       ref={containerRef}
-      className="custom-select-container"
+      className={`custom-select-container ${isEffectiveOpen ? 'is-open' : ''}`}
       id={id}
-      style={{ position: 'relative', width: '100%' }}
+      style={{ position: 'relative', width: '100%', zIndex: isEffectiveOpen ? 60 : 1 }}
     >
       {/* Trigger Button */}
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => !disabled && setIsOpen((prev) => !prev)}
         className="custom-select-trigger"
         aria-haspopup="listbox"
-        aria-expanded={isOpen}
+        aria-expanded={isEffectiveOpen}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1, minWidth: 0, overflow: 'hidden' }}>
           {selectedOption ? (
             <>
-              <span className="custom-select-label">{selectedOption.label}</span>
-              {selectedOption.sublabel && (
-                <span className="custom-select-sublabel">{selectedOption.sublabel}</span>
+              <span
+                className="custom-select-label"
+                style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}
+              >
+                {selectedOption.label}
+              </span>
+              {showSublabelInTrigger && selectedOption.sublabel && (
+                <span
+                  className="custom-select-sublabel"
+                  style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}
+                >
+                  {selectedOption.sublabel}
+                </span>
               )}
             </>
           ) : (
-            <span style={{ color: 'var(--muted)', fontSize: 14 }}>{placeholder}</span>
+            <span style={{ color: 'var(--muted)', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
+              {placeholder}
+            </span>
           )}
         </div>
 
@@ -75,10 +89,11 @@ export function CustomSelect({
           style={{
             color: 'var(--muted)',
             transition: 'transform 0.25s ease',
-            transform: isOpen ? 'rotate(180deg)' : 'none',
+            transform: isEffectiveOpen ? 'rotate(180deg)' : 'none',
             display: 'flex',
             alignItems: 'center',
-            marginLeft: 8
+            marginLeft: 8,
+            flexShrink: 0
           }}
         >
           <Icon name="chevron-down" />
@@ -86,7 +101,7 @@ export function CustomSelect({
       </button>
 
       {/* Floating Options Menu */}
-      {isOpen && (
+      {isEffectiveOpen && (
         <ul
           className="custom-select-menu"
           role="listbox"
@@ -125,3 +140,4 @@ export function CustomSelect({
     </div>
   )
 }
+

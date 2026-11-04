@@ -1,4 +1,5 @@
 import { Icon } from '../common/Icons'
+import { CustomSelect } from '../common/CustomSelect'
 import { CINEMAS, MOVIES, ROOMS, TODAY, fmtDate } from '../../services/mockData'
 
 export function QuickBooking({
@@ -16,6 +17,30 @@ export function QuickBooking({
     const d = new Date(TODAY)
     d.setDate(d.getDate() + i)
     return d
+  })
+
+  const cinemaOptions = CINEMAS.map((c) => ({
+    value: c.id,
+    label: c.name,
+    sublabel: c.addr
+  }))
+
+  const movieOptions = nowShowing.map((m) => ({
+    value: m.id,
+    label: m.title,
+    sublabel: `${m.duration} phút • ${m.age}`
+  }))
+
+  const dateOptions = days.map((d, i) => {
+    const isToday = i === 0
+    const isTomorrow = i === 1
+    const prefix = isToday ? 'Hôm nay' : isTomorrow ? 'Ngày mai' : fmtDate(d, { weekday: 'long' })
+    const dateFormatted = fmtDate(d, { day: '2-digit', month: '2-digit' })
+    return {
+      value: i,
+      label: `${prefix}, ${dateFormatted}`,
+      sublabel: fmtDate(d, { weekday: 'short' })
+    }
   })
 
   const getShowtimes = (cId, mId, dIdx) => {
@@ -56,18 +81,14 @@ export function QuickBooking({
                 <label htmlFor="qbCinema">
                   <b>1</b>Rạp
                 </label>
-                <select
+                <CustomSelect
                   id="qbCinema"
-                  value={cinema || ''}
-                  onChange={(e) => onChangeCinema(+e.target.value || null)}
-                >
-                  <option value="">Chọn rạp</option>
-                  {CINEMAS.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  value={cinema}
+                  onChange={(val) => onChangeCinema(val ? +val : null)}
+                  placeholder="Chọn rạp"
+                  options={cinemaOptions}
+                  showSublabelInTrigger={false}
+                />
               </div>
 
               {/* 2. Phim */}
@@ -75,19 +96,15 @@ export function QuickBooking({
                 <label htmlFor="qbMovie">
                   <b>2</b>Phim
                 </label>
-                <select
+                <CustomSelect
                   id="qbMovie"
                   disabled={!cinema}
-                  value={movie || ''}
-                  onChange={(e) => onChangeMovie(+e.target.value || null)}
-                >
-                  <option value="">Chọn phim</option>
-                  {nowShowing.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.title}
-                    </option>
-                  ))}
-                </select>
+                  value={movie}
+                  onChange={(val) => onChangeMovie(val ? +val : null)}
+                  placeholder="Chọn phim"
+                  options={movieOptions}
+                  showSublabelInTrigger={false}
+                />
               </div>
 
               {/* 3. Ngày */}
@@ -95,20 +112,15 @@ export function QuickBooking({
                 <label htmlFor="qbDate">
                   <b>3</b>Ngày
                 </label>
-                <select
+                <CustomSelect
                   id="qbDate"
                   disabled={!movie}
-                  value={date != null ? date : ''}
-                  onChange={(e) => onChangeDate(e.target.value === '' ? null : +e.target.value)}
-                >
-                  <option value="">Chọn ngày</option>
-                  {days.map((d, i) => (
-                    <option key={i} value={i}>
-                      {i === 0 ? 'Hôm nay, ' : i === 1 ? 'Ngày mai, ' : ''}
-                      {fmtDate(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}
-                    </option>
-                  ))}
-                </select>
+                  value={date}
+                  onChange={(val) => onChangeDate(val === '' || val == null ? null : +val)}
+                  placeholder="Chọn ngày"
+                  options={dateOptions}
+                  showSublabelInTrigger={false}
+                />
               </div>
 
               {/* 4. Suất chiếu label */}

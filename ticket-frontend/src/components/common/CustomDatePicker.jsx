@@ -180,9 +180,9 @@ export function CustomDatePicker({
   return (
     <div
       ref={containerRef}
-      className="custom-datepicker-container"
+      className={`custom-datepicker-container ${isOpen ? 'is-open' : ''}`}
       id={id}
-      style={{ position: 'relative', width: '100%' }}
+      style={{ position: 'relative', width: '100%', zIndex: isOpen ? 60 : 1 }}
     >
       {/* Input Trigger */}
       <button
