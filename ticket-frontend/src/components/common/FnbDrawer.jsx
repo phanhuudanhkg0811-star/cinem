@@ -236,6 +236,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                 style={{
                   padding: '8px 12px',
                   borderRadius: 4,
+                  background: 'rgba(212, 175, 55, 0.08)',
                   border: '1px solid rgba(212, 175, 55, 0.25)',
                   fontSize: 12,
                   color: 'var(--gold)',
@@ -310,38 +311,54 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
               {user ? (
                 <div
                   style={{
-                    padding: 14,
-                    borderRadius: 14,
-                    background: 'linear-gradient(135deg, rgba(243, 193, 28, 0.27), rgba(0, 0, 0, 0.39))',
-                    border: '1px solid var(--gold)',
+                    padding: '16px 18px',
+                    borderRadius: 16,
+                    background: 'linear-gradient(135deg, #161b26 0%, #0c0f17 100%)',
+                    border: '1px solid rgba(212, 175, 55, 0.45)',
+                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
                     marginBottom: 18
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold)', textTransform: 'uppercase' }}>
-                      Thành viên Cinem Privilege
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                      ★ Cinem Privilege Club
                     </span>
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 10,
                         padding: '2px 8px',
                         borderRadius: 99,
-                        background: 'var(--gold)',
+                        background: 'linear-gradient(135deg, #f59e0b, #d97706)',
                         color: '#000',
-                        fontWeight: 700
+                        fontWeight: 800,
+                        letterSpacing: '0.05em'
                       }}
                     >
                       MEMBER
                     </span>
                   </div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: '#ffffff', letterSpacing: '-0.01em' }}>
                     {user.fullName || 'Khách hàng'}
                   </div>
-                  <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
+                  <div style={{ fontSize: 13, color: 'rgba(255, 255, 255, 0.65)', marginTop: 2 }}>
                     {user.email} {user.phoneNumber && `• ${user.phoneNumber}`}
                   </div>
-                  <div style={{ fontSize: 12, color: 'rgba(240, 186, 11, 1)', marginTop: 6 }}>
-                    Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      marginTop: 10,
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      background: 'rgba(245, 158, 11, 0.12)',
+                      border: '1px solid rgba(245, 158, 11, 0.28)',
+                      color: '#fcd34d',
+                      fontSize: 12,
+                      fontWeight: 600
+                    }}
+                  >
+                    <span>✨ Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này</span>
                   </div>
                 </div>
               ) : (
