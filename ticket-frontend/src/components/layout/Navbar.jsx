@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../common/Icons'
+import { ProfileModal } from '../common/ProfileModal'
 import { useAuth } from '../../hooks/useAuth'
 
 export function Navbar({ onOpenSearch, onOpenFnb }) {
@@ -17,6 +18,9 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
     }
   })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const dropdownRef = useRef(null)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -35,6 +39,18 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
     handleScroll()
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsDropdownOpen(false)
+      }
+    }
+    if (isDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [isDropdownOpen])
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
@@ -87,21 +103,53 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
             </button>
 
             {isAuthenticated ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <div
+              <div ref={dropdownRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
                   className="btn btn-ghost btn-sm hide-m"
-                  style={{ cursor: 'default', gap: 8 }}
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
+                  aria-expanded={isDropdownOpen}
+                  aria-haspopup="true"
+                  style={{
+                    gap: 8,
+                    padding: '4px 10px 4px 6px',
+                    borderRadius: 99,
+                    border: isDropdownOpen ? '1px solid var(--gold)' : '1px solid var(--line)',
+                    background: isDropdownOpen ? 'rgba(229, 169, 60, 0.1)' : 'transparent',
+                    transition: 'all 0.2s ease',
+                    cursor: 'pointer'
+                  }}
                 >
-                  {user.avatarUrl ? (
+                  {user?.avatarUrl ? (
                     <img
                       src={user.avatarUrl}
-                      alt=""
-                      style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }}
+                      alt={user.fullName || 'User'}
+                      style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }}
+                      onError={(e) => {
+                        e.target.style.display = 'none'
+                      }}
                     />
                   ) : (
-                    <Icon name="user" />
+                    <div
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: '50%',
+                        background: 'rgba(229, 169, 60, 0.2)',
+                        color: 'var(--gold)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 12,
+                        fontWeight: 700
+                      }}
+                    >
+                      {(user?.fullName || user?.email || 'U').charAt(0).toUpperCase()}
+                    </div>
                   )}
-                  <span style={{ fontSize: 13 }}>{(user?.fullName || user?.email || 'User').split(' ').slice(-1)[0]}</span>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>
+                    {(user?.fullName || user?.email || 'User').split(' ').slice(-1)[0]}
+                  </span>
                   <span
                     style={{
                       fontSize: 10,
@@ -109,21 +157,154 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
                       color: 'var(--gold)',
                       background: 'rgba(229, 169, 60, 0.15)',
                       padding: '2px 6px',
-                      borderRadius: 4
+                      borderRadius: 99
                     }}
                   >
-                    {user.loyalty?.points || 0} PTS
+                    {user?.loyalty?.points || 0} PTS
                   </span>
-                </div>
-                <button
-                  type="button"
-                  className="icon-btn hide-m"
-                  onClick={logout}
-                  title="Đăng xuất"
-                  aria-label="Đăng xuất"
-                >
-                  <Icon name="x" />
+                  <Icon
+                    name="chevron-down"
+                    style={{
+                      width: 14,
+                      height: 14,
+                      transform: isDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 0.2s ease',
+                      opacity: 0.7
+                    }}
+                  />
                 </button>
+
+                {isDropdownOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 8px)',
+                      right: 0,
+                      width: 240,
+                      background: 'var(--card-bg, #16181f)',
+                      backdropFilter: 'blur(16px)',
+                      WebkitBackdropFilter: 'blur(16px)',
+                      border: '1px solid var(--line)',
+                      borderRadius: 14,
+                      boxShadow: '0 16px 36px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05)',
+                      padding: '8px',
+                      zIndex: 1000,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4
+                    }}
+                  >
+                    {/* User quick info */}
+                    <div
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: '1px solid rgba(255, 255, 255, 0.04)',
+                        marginBottom: 4
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 700,
+                          color: 'var(--text)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}
+                      >
+                        {user?.fullName || 'Thành viên'}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--muted)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          marginTop: 2
+                        }}
+                      >
+                        {user?.email}
+                      </div>
+                      <div
+                        style={{
+                          marginTop: 8,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          fontSize: 11
+                        }}
+                      >
+                        <span style={{ color: 'var(--gold)', fontWeight: 600 }}>Cinem Member</span>
+                        <span style={{ color: 'var(--muted)' }}>{user?.loyalty?.points || 0} điểm</span>
+                      </div>
+                    </div>
+
+                    {/* Chỉnh sửa hồ sơ item */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsDropdownOpen(false)
+                        setIsProfileModalOpen(true)
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--text)',
+                        fontSize: 13,
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        transition: 'background 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      <Icon name="edit" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
+                      <span>Chỉnh sửa hồ sơ</span>
+                    </button>
+
+                    <div style={{ height: 1, background: 'var(--line)', margin: '2px 0' }} />
+
+                    {/* Đăng xuất item */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsDropdownOpen(false)
+                        logout()
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#ef4444',
+                        fontSize: 13,
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        transition: 'background 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      <Icon name="log-out" style={{ width: 16, height: 16, color: '#ef4444' }} />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <Link to="/auth/login" className="btn btn-ghost btn-sm hide-m">
@@ -184,17 +365,49 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
         </button>
 
         {isAuthenticated ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              setMobileMenuOpen(false)
-              logout()
-            }}
-          >
-            <Icon name="user" />
-            <span>Đăng xuất ({user?.fullName || user?.email || 'Tài khoản'})</span>
-          </button>
+          <>
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid var(--line)',
+                marginBottom: 6
+              }}
+            >
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
+                {user?.fullName || 'Thành viên'}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                {user?.email} • <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{user?.loyalty?.points || 0} PTS</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setMobileMenuOpen(false)
+                setIsProfileModalOpen(true)
+              }}
+            >
+              <Icon name="edit" />
+              <span>Chỉnh sửa hồ sơ</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ color: '#ef4444' }}
+              onClick={() => {
+                setMobileMenuOpen(false)
+                logout()
+              }}
+            >
+              <Icon name="log-out" />
+              <span>Đăng xuất</span>
+            </button>
+          </>
         ) : (
           <Link
             to="/auth/login"
@@ -206,6 +419,11 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
           </Link>
         )}
       </nav>
+
+      <ProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
     </>
   )
 }

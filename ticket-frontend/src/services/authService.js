@@ -65,6 +65,15 @@ export const authService = {
   },
 
   /**
+   * Update current user profile
+   * @param {Object} profileData
+   */
+  async updateProfile(profileData) {
+    const response = await apiClient.put('/v1/auth/me', profileData)
+    return response.data?.data
+  },
+
+  /**
    * Refresh Access Token using the HttpOnly refreshToken cookie
    */
   async refreshToken() {

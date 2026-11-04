@@ -79,6 +79,15 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  const updateProfile = useCallback(async (profileData) => {
+    const updated = await authService.updateProfile(profileData)
+    if (updated) {
+      setUser((prev) => ({ ...prev, ...updated }))
+      return updated
+    }
+    return null
+  }, [])
+
   return (
     <AuthContext.Provider
       value={{
@@ -88,7 +97,8 @@ export function AuthProvider({ children }) {
         login,
         loginWithGoogle,
         register,
-        logout
+        logout,
+        updateProfile
       }}
     >
       {children}
