@@ -1,5 +1,12 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { HomePage } from '../pages/customer/HomePage'
+import { MoviesPage } from '../pages/customer/MoviesPage'
+import { MovieDetailPage } from '../pages/customer/MovieDetailPage'
+import { AdminRoute } from './AdminRoute'
+import { AdminLayout } from '../components/admin/AdminLayout'
+import { AdminLoginPage } from '../pages/admin/AdminLoginPage'
+import { AdminMoviesPage } from '../pages/admin/AdminMoviesPage'
+import { AdminGenresPage } from '../pages/admin/AdminGenresPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
@@ -8,9 +15,19 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/movies" element={<MoviesPage />} />
+      <Route path="/movies/:id" element={<MovieDetailPage />} />
       <Route path="/auth/login" element={<LoginPage />} />
       <Route path="/auth/register" element={<RegisterPage />} />
       <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
+      <Route path="/admin" element={<AdminRoute />}>
+        <Route element={<AdminLayout />}>
+          <Route index element={<Navigate to="movies" replace />} />
+          <Route path="movies" element={<AdminMoviesPage />} />
+          <Route path="genres" element={<AdminGenresPage />} />
+        </Route>
+      </Route>
       {/* Fallback route */}
       <Route path="*" element={<HomePage />} />
     </Routes>
