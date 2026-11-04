@@ -312,7 +312,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                   style={{
                     padding: 14,
                     borderRadius: 14,
-                    background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.12), rgba(0, 0, 0, 0.4))',
+                    background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.65), rgba(0, 0, 0, 0.4))',
                     border: '1px solid var(--gold)',
                     marginBottom: 18
                   }}
@@ -340,7 +340,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                   <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
                     {user.email} {user.phoneNumber && `• ${user.phoneNumber}`}
                   </div>
-                  <div style={{ fontSize: 12, color: 'rgba(244, 192, 22, 0.9)', marginTop: 6 }}>
+                  <div style={{ fontSize: 12, color: 'rgba(212, 171, 37, 0.9)', marginTop: 6 }}>
                     Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này
                   </div>
                 </div>
