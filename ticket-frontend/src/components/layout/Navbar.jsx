@@ -72,7 +72,7 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
               onClick={onOpenFnb}
             >
               <Icon name="popcorn" />
-              <span className="label">Bắp nước</span>
+              <span className="label">Đặt bắp nước</span>
             </button>
 
             <button
