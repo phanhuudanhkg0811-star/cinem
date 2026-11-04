@@ -1,0 +1,38 @@
+import { apiClient } from '../api/client'
+
+export const fnbService = {
+  /**
+   * Lấy danh sách các món bắp nước đang phục vụ
+   */
+  async getItems() {
+    const response = await apiClient.get('/v1/fnb/items')
+    return response.data.data
+  },
+
+  /**
+   * Kiểm tra và tính toán số tiền giảm giá từ mã coupon
+   */
+  async validateCoupon(code, orderAmount) {
+    const response = await apiClient.post('/v1/fnb/coupons/validate', {
+      code,
+      orderAmount
+    })
+    return response.data.data
+  },
+
+  /**
+   * Tạo đơn hàng bắp nước (Guest hoặc Member)
+   */
+  async createOrder(payload) {
+    const response = await apiClient.post('/v1/fnb/orders', payload)
+    return response.data.data
+  },
+
+  /**
+   * Lấy chi tiết đơn hàng theo mã biên nhận
+   */
+  async getOrderByReceipt(receiptCode) {
+    const response = await apiClient.get(`/v1/fnb/orders/${receiptCode}`)
+    return response.data.data
+  }
+}
