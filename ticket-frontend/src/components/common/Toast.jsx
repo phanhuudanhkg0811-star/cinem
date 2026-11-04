@@ -1,0 +1,8 @@
+export function Toast({ message }) {
+  return (
+    <div className={`toast ${message ? 'show' : ''}`} role="status">
+      {message}
+    </div>
+  )
+}
+
