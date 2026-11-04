@@ -53,12 +53,18 @@ Accept: application/json
 
 | Method | Endpoint | Description | Role / Auth |
 |---|---|---|---|
-| `GET` | `/movies` | Browse active movies (filter by status, genre) | Public |
-| `GET` | `/movies/{id}` | Get detailed movie metadata & trailer | Public |
-| `POST` | `/movies` | Create new movie entry | `CINEMA_MANAGER`, `ADMIN` |
-| `PUT` | `/movies/{id}` | Update movie information | `CINEMA_MANAGER`, `ADMIN` |
-| `DELETE` | `/movies/{id}` | Soft-archive movie | `CINEMA_MANAGER`, `ADMIN` |
-| `GET` | `/movies/genres` | List all movie genres | Public |
+| `GET` | `/movies?status&query&genreId&format&page&limit` | Search active movies. `query` ignores accents and tolerates typos. `limit` is 1 to 50 | Public |
+| `GET` | `/movies/recommended?limit` | Top now-showing movies by rating, then newest | Public |
+| `GET` | `/movies/{id}` | Movie detail. Archived movies return 404 | Public |
+| `GET` | `/movies/genres` | List genres with movie counts | Public |
+| `GET` | `/movies/manage?status&query&genreId&format&page&limit` | Search all movies, including archived | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/movies` | Create a movie. Same title and release date returns 409 | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/movies/{id}?confirmDurationChange` | Update a movie. Changing the duration of a movie with upcoming showtimes returns 409 until confirmed | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PATCH` | `/movies/status` | Change status of several movies, all or nothing. Allowed: `COMING_SOON` to `NOW_SHOWING` | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `DELETE` | `/movies/{id}` | Soft-archive a movie. Upcoming showtimes return 409 | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/movies/genres` | Create a genre | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/movies/genres/{id}` | Rename a genre | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `DELETE` | `/movies/genres/{id}` | Delete a genre. A genre in use returns 409 | `ROLE_STAFF`, `ROLE_ADMIN` |
 
 ### 2.3 🎟️ Showtimes & Rooms (`/showtimes`, `/rooms`)
 
