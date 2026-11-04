@@ -201,6 +201,31 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         return UserProfileResponse.from(user);
     }
 
+    @Override
+    @Transactional
+    public UserProfileResponse updateProfile(Long userId, UpdateProfileRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin người dùng với ID: " + userId));
+
+        user.setFullName(request.fullName().trim());
+        if (request.phoneNumber() != null) {
+            user.setPhoneNumber(request.phoneNumber().trim());
+        }
+        if (request.avatarUrl() != null && !request.avatarUrl().isBlank()) {
+            user.setAvatarUrl(request.avatarUrl().trim());
+        }
+        if (request.dateOfBirth() != null) {
+            user.setDateOfBirth(request.dateOfBirth());
+        }
+        if (request.gender() != null) {
+            user.setGender(request.gender());
+        }
+
+        User updatedUser = userRepository.save(user);
+        log.info("User profile updated successfully for userId: {}", userId);
+        return UserProfileResponse.from(updatedUser);
+    }
+
     private AuthResponse createAuthResponse(User user) {
         UserPrincipal principal = UserPrincipal.create(user);
         String accessToken = tokenProvider.generateAccessToken(principal);

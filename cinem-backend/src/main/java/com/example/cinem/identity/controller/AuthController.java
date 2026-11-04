@@ -110,6 +110,15 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok("Lấy thông tin tài khoản thành công.", profile));
     }
 
+    @PutMapping("/me")
+    @PreAuthCustomer
+    public ResponseEntity<ApiResponse<UserProfileResponse>> updateProfile(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        UserProfileResponse profile = authenticationService.updateProfile(principal.getId(), request);
+        return ResponseEntity.ok(ApiResponse.ok("Cập nhật thông tin tài khoản thành công.", profile));
+    }
+
     private ResponseCookie createRefreshTokenCookie(String refreshToken) {
         return ResponseCookie.from(REFRESH_TOKEN_COOKIE_NAME, refreshToken)
                 .httpOnly(true)

@@ -15,5 +15,7 @@ public interface AuthenticationService {
     void logout(LogoutRequest request);
 
     UserProfileResponse getCurrentUser(Long userId);
+
+    UserProfileResponse updateProfile(Long userId, UpdateProfileRequest request);
 }
 
