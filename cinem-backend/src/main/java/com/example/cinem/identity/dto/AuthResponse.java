@@ -11,3 +11,4 @@ public record AuthResponse(
         return new AuthResponse(accessToken, refreshToken, "Bearer", expiresIn, user);
     }
 }
+

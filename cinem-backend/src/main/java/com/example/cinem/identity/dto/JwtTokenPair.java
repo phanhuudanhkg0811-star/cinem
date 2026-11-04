@@ -10,3 +10,4 @@ public record JwtTokenPair(
         return new JwtTokenPair(accessToken, refreshToken, "Bearer", expiresIn);
     }
 }
+

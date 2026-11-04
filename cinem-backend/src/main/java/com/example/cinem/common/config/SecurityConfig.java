@@ -1,7 +1,6 @@
 package com.example.cinem.common.config;
 
 import com.example.cinem.common.security.JwtAuthenticationFilter;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,7 +8,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -27,7 +25,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 @Configuration
 @EnableWebSecurity
@@ -36,7 +33,6 @@ import java.util.Map;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    private final ObjectMapper objectMapper;
 
     @Value("${cinem.cors.allowed-origins:http://localhost:5173,http://localhost:3000}")
     private String allowedOrigins;
@@ -71,25 +67,15 @@ public class SecurityConfig {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.setCharacterEncoding("UTF-8");
-                            Map<String, Object> errorPayload = Map.of(
-                                    "success", false,
-                                    "message", "Yêu cầu cần xác thực (Token không hợp lệ hoặc đã hết hạn).",
-                                    "data", null,
-                                    "timestamp", Instant.now().toString()
-                            );
-                            response.getWriter().write(objectMapper.writeValueAsString(errorPayload));
+                            String json = "{\"success\":false,\"message\":\"Yêu cầu cần xác thực (Token không hợp lệ hoặc đã hết hạn).\",\"data\":null,\"timestamp\":\"" + Instant.now() + "\"}";
+                            response.getWriter().write(json);
                         })
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.setCharacterEncoding("UTF-8");
-                            Map<String, Object> errorPayload = Map.of(
-                                    "success", false,
-                                    "message", "Bạn không có quyền truy cập tài nguyên này.",
-                                    "data", null,
-                                    "timestamp", Instant.now().toString()
-                            );
-                            response.getWriter().write(objectMapper.writeValueAsString(errorPayload));
+                            String json = "{\"success\":false,\"message\":\"Bạn không có quyền truy cập tài nguyên này.\",\"data\":null,\"timestamp\":\"" + Instant.now() + "\"}";
+                            response.getWriter().write(json);
                         })
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

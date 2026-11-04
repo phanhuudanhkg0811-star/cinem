@@ -16,3 +16,4 @@ public interface AuthenticationService {
 
     UserProfileResponse getCurrentUser(Long userId);
 }
+

@@ -6,3 +6,4 @@ public enum AuthProvider {
     FACEBOOK,
     APPLE
 }
+

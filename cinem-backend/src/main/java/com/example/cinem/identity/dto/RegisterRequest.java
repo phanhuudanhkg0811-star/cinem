@@ -32,3 +32,4 @@ public record RegisterRequest(
         Long preferredCinemaId
 ) {
 }
+

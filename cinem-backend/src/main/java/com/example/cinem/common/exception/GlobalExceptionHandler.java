@@ -69,3 +69,4 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Đã xảy ra lỗi hệ thống: " + ex.getMessage()));
     }
 }
+

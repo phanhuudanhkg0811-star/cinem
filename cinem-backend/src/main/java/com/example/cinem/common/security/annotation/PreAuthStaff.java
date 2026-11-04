@@ -10,3 +10,4 @@ import java.lang.annotation.*;
 @PreAuth(roles = {Role.ROLE_ADMIN, Role.ROLE_STAFF})
 public @interface PreAuthStaff {
 }
+

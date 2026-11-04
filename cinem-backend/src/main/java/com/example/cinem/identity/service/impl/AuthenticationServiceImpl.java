@@ -8,7 +8,12 @@ import com.example.cinem.common.exception.UnauthorizedException;
 import com.example.cinem.common.security.JwtTokenProvider;
 import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.identity.dto.*;
-import com.example.cinem.identity.entity.*;
+import com.example.cinem.identity.entity.AuthProvider;
+import com.example.cinem.identity.entity.Gender;
+import com.example.cinem.identity.entity.RefreshToken;
+import com.example.cinem.identity.entity.Role;
+import com.example.cinem.identity.entity.User;
+import com.example.cinem.identity.entity.UserStatus;
 import com.example.cinem.identity.repository.RefreshTokenRepository;
 import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.identity.service.AuthenticationService;
@@ -215,13 +220,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         String tokenHash = hashToken(rawRefreshToken);
         Instant expiresAt = Instant.now().plusMillis(tokenProvider.getRefreshTokenExpirationMs());
 
-        RefreshToken refreshToken = RefreshToken.builder()
-                .user(user)
-                .tokenHash(tokenHash)
-                .expiresAt(expiresAt)
-                .revoked(false)
-                .build();
-
+        RefreshToken refreshToken = new RefreshToken(user, tokenHash, expiresAt);
         refreshTokenRepository.save(refreshToken);
     }
 

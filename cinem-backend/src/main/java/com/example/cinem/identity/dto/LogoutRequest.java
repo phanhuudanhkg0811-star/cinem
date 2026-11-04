@@ -4,3 +4,4 @@ public record LogoutRequest(
         String refreshToken
 ) {
 }
+
