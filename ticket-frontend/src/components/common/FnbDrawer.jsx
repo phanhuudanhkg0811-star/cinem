@@ -345,20 +345,13 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                   </div>
                   <div
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
                       marginTop: 10,
-                      padding: '5px 10px',
-                      borderRadius: 8,
-                      background: 'rgba(245, 158, 11, 0.12)',
-                      border: '1px solid rgba(245, 158, 11, 0.28)',
-                      color: '#fcd34d',
+                      color: '#d6b95aff',
                       fontSize: 12,
                       fontWeight: 600
                     }}
                   >
-                    <span>✨ Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này</span>
+                    <span>Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này</span>
                   </div>
                 </div>
               ) : (
