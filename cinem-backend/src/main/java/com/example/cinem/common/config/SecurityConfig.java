@@ -61,7 +61,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/v1/movies/**", "/v1/showtimes/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/movies/**", "/v1/showtimes/**", "/v1/rooms/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions
