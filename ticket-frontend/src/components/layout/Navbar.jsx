@@ -101,7 +101,7 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
                   ) : (
                     <Icon name="user" />
                   )}
-                  <span style={{ fontSize: 13 }}>{user.fullName.split(' ').slice(-1)[0]}</span>
+                  <span style={{ fontSize: 13 }}>{(user?.fullName || user?.email || 'User').split(' ').slice(-1)[0]}</span>
                   <span
                     style={{
                       fontSize: 10,
@@ -193,7 +193,7 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
             }}
           >
             <Icon name="user" />
-            <span>Đăng xuất ({user.fullName})</span>
+            <span>Đăng xuất ({user?.fullName || user?.email || 'Tài khoản'})</span>
           </button>
         ) : (
           <Link

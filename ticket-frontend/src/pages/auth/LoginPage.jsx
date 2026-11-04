@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { useAuth } from '../../hooks/useAuth'
@@ -14,7 +14,48 @@ export function LoginPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
-  const handleStandardLogin = (e) => {
+  // Initialize Google Identity Services SDK if Client ID is configured
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    if (!clientId) return
+
+    const initGsi = () => {
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: async (response) => {
+            if (response.credential) {
+              setIsLoading(true)
+              setErrorMsg('')
+              try {
+                await loginWithGoogle(response.credential)
+                navigate('/')
+              } catch (err) {
+                const msg = err.response?.data?.message || err.message || 'Đăng nhập Google thất bại.'
+                setErrorMsg(msg)
+              } finally {
+                setIsLoading(false)
+              }
+            }
+          }
+        })
+      }
+    }
+
+    if (!document.getElementById('google-jssdk')) {
+      const script = document.createElement('script')
+      script.id = 'google-jssdk'
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      script.defer = true
+      script.onload = initGsi
+      document.body.appendChild(script)
+    } else {
+      initGsi()
+    }
+  }, [loginWithGoogle, navigate])
+
+  const handleStandardLogin = async (e) => {
     e.preventDefault()
     if (!email.trim() || !password.trim()) {
       setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.')
@@ -24,20 +65,24 @@ export function LoginPage() {
     setIsLoading(true)
     setErrorMsg('')
 
-    setTimeout(() => {
-      login(email, password)
-      setIsLoading(false)
+    try {
+      await login(email.trim(), password)
       navigate('/')
-    }, 600)
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Email hoặc mật khẩu không chính xác.'
+      setErrorMsg(msg)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleGoogleLogin = () => {
-    setIsLoading(true)
-    setTimeout(() => {
-      loginWithGoogle()
-      setIsLoading(false)
-      navigate('/')
-    }, 500)
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    if (window.google?.accounts?.id && clientId) {
+      window.google.accounts.id.prompt()
+    } else {
+      setErrorMsg('Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong môi trường. Vui lòng thiết lập Client ID trong file .env.')
+    }
   }
 
   return (
@@ -172,7 +217,7 @@ export function LoginPage() {
           <form onSubmit={handleStandardLogin} noValidate>
             {/* Email */}
             <div className="form-group">
-              <label htmlFor="loginEmail">Email hoặc Số điện thoại</label>
+              <label htmlFor="loginEmail">Email</label>
               <div className="input-with-icon">
                 <input
                   id="loginEmail"

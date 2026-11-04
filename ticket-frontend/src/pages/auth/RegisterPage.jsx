@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { CustomSelect } from '../../components/common/CustomSelect'
@@ -52,7 +52,48 @@ export function RegisterPage() {
     sublabel: c.addr
   }))
 
-  const handleRegister = (e) => {
+  // Initialize Google Identity Services SDK if Client ID is configured
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    if (!clientId) return
+
+    const initGsi = () => {
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: async (response) => {
+            if (response.credential) {
+              setIsLoading(true)
+              setErrorMsg('')
+              try {
+                await loginWithGoogle(response.credential)
+                navigate('/')
+              } catch (err) {
+                const msg = err.response?.data?.message || err.message || 'Đăng ký qua Google thất bại.'
+                setErrorMsg(msg)
+              } finally {
+                setIsLoading(false)
+              }
+            }
+          }
+        })
+      }
+    }
+
+    if (!document.getElementById('google-jssdk')) {
+      const script = document.createElement('script')
+      script.id = 'google-jssdk'
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      script.defer = true
+      script.onload = initGsi
+      document.body.appendChild(script)
+    } else {
+      initGsi()
+    }
+  }, [loginWithGoogle, navigate])
+
+  const handleRegister = async (e) => {
     e.preventDefault()
     const { fullName, phoneNumber, email, password, confirmPassword, dateOfBirth, agreeTerms } = formData
 
@@ -89,20 +130,24 @@ export function RegisterPage() {
     setIsLoading(true)
     setErrorMsg('')
 
-    setTimeout(() => {
-      register(formData)
-      setIsLoading(false)
+    try {
+      await register(formData)
       navigate('/')
-    }, 600)
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Đăng ký không thành công. Vui lòng kiểm tra lại.'
+      setErrorMsg(msg)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleGoogleRegister = () => {
-    setIsLoading(true)
-    setTimeout(() => {
-      loginWithGoogle()
-      setIsLoading(false)
-      navigate('/')
-    }, 500)
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    if (window.google?.accounts?.id && clientId) {
+      window.google.accounts.id.prompt()
+    } else {
+      setErrorMsg('Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong môi trường. Vui lòng thiết lập Client ID trong file .env.')
+    }
   }
 
   return (
