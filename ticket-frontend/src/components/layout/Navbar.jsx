@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { Icon } from '../common/Icons'
+import { useAuth } from '../../hooks/useAuth'
 
-export function Navbar({ onOpenSearch, onOpenFnb, onOpenLogin }) {
+export function Navbar({ onOpenSearch, onOpenFnb }) {
+  const { user, isAuthenticated, logout } = useAuth()
   const [isScrolled, setIsScrolled] = useState(false)
   const [theme, setTheme] = useState(() => {
     try {
@@ -41,10 +44,10 @@ export function Navbar({ onOpenSearch, onOpenFnb, onOpenLogin }) {
     <>
       <header className={`nav ${isScrolled ? 'scrolled' : ''}`} id="nav">
         <div className="wrap nav-in">
-          <a href="#top" className="logo" aria-label="Cinem — trang chủ">
+          <Link to="/" className="logo" aria-label="Cinem — trang chủ">
             <span className="logo-mark" aria-hidden="true" />
             Cinem
-          </a>
+          </Link>
 
           <button
             type="button"
@@ -58,7 +61,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, onOpenLogin }) {
           </button>
 
           <div className="nav-actions">
-            <a href="#dat-ve" className="btn btn-gold btn-sm hide-m">
+            <a href="/#dat-ve" className="btn btn-gold btn-sm hide-m">
               <Icon name="ticket" />
               <span className="label">Đặt vé nhanh</span>
             </a>
@@ -83,14 +86,51 @@ export function Navbar({ onOpenSearch, onOpenFnb, onOpenLogin }) {
               <Icon name="sun" className="ico theme-ico-sun" />
             </button>
 
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm hide-m"
-              onClick={onOpenLogin}
-            >
-              <Icon name="user" />
-              <span className="label">Đăng nhập</span>
-            </button>
+            {isAuthenticated ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div
+                  className="btn btn-ghost btn-sm hide-m"
+                  style={{ cursor: 'default', gap: 8 }}
+                >
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt=""
+                      style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <Icon name="user" />
+                  )}
+                  <span style={{ fontSize: 13 }}>{user.fullName.split(' ').slice(-1)[0]}</span>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: 'var(--gold)',
+                      background: 'rgba(229, 169, 60, 0.15)',
+                      padding: '2px 6px',
+                      borderRadius: 4
+                    }}
+                  >
+                    {user.loyalty?.points || 0} PTS
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn hide-m"
+                  onClick={logout}
+                  title="Đăng xuất"
+                  aria-label="Đăng xuất"
+                >
+                  <Icon name="x" />
+                </button>
+              </div>
+            ) : (
+              <Link to="/auth/login" className="btn btn-ghost btn-sm hide-m">
+                <Icon name="user" />
+                <span className="label">Đăng nhập</span>
+              </Link>
+            )}
 
             <button
               type="button"
@@ -123,7 +163,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, onOpenLogin }) {
         </button>
 
         <a
-          href="#dat-ve"
+          href="/#dat-ve"
           className="btn btn-gold"
           onClick={() => setMobileMenuOpen(false)}
         >
@@ -143,19 +183,29 @@ export function Navbar({ onOpenSearch, onOpenFnb, onOpenLogin }) {
           <span>Đặt bắp nước</span>
         </button>
 
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => {
-            setMobileMenuOpen(false)
-            onOpenLogin()
-          }}
-        >
-          <Icon name="user" />
-          <span>Đăng nhập</span>
-        </button>
+        {isAuthenticated ? (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setMobileMenuOpen(false)
+              logout()
+            }}
+          >
+            <Icon name="user" />
+            <span>Đăng xuất ({user.fullName})</span>
+          </button>
+        ) : (
+          <Link
+            to="/auth/login"
+            className="btn btn-ghost"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <Icon name="user" />
+            <span>Đăng nhập</span>
+          </Link>
+        )}
       </nav>
     </>
   )
 }
-

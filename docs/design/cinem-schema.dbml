@@ -16,9 +16,15 @@ Project Cinem {
 Table users {
   id bigint [pk, increment]
   email varchar(255) [unique, not null]
-  password_hash varchar(255) [not null]
+  password_hash varchar(255) [note: 'null for OAuth users']
   full_name varchar(100) [not null]
   phone_number varchar(20)
+  auth_provider varchar(30) [default: 'LOCAL', note: 'LOCAL, GOOGLE, FACEBOOK, APPLE']
+  provider_id varchar(100) [note: 'OAuth sub / user id']
+  avatar_url varchar(500)
+  date_of_birth date [note: 'Used for birthday gift & age validation']
+  gender varchar(10) [note: 'MALE, FEMALE, OTHER']
+  preferred_cinema_id bigint [note: 'Preferred theater complex']
   role varchar(30) [default: 'ROLE_CUSTOMER', note: 'ROLE_CUSTOMER, ROLE_STAFF, ROLE_ADMIN']
   status varchar(20) [default: 'ACTIVE', note: 'ACTIVE, LOCKED, SUSPENDED']
   created_at timestamptz [default: `now()`]

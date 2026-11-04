@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 export function MembershipSection({ onRegisterSuccess }) {
   const [formData, setFormData] = useState({ name: '', phone: '', email: '' })
-  const [note, setNote] = useState('Miễn phí. Nhận ngay 50 điểm chào mừng.')
+  const [note, setNote] = useState('Miễn phí. Nhận ngay 100 điểm chào mừng.')
   const [isError, setIsError] = useState(false)
 
   const handleSubmit = (e) => {
@@ -16,7 +17,7 @@ export function MembershipSection({ onRegisterSuccess }) {
     }
 
     setIsError(false)
-    setNote('Đăng ký thành công! 50 điểm chào mừng đã vào tài khoản của bạn.')
+    setNote('Đăng ký thành công! 100 điểm chào mừng đã vào tài khoản của bạn.')
     setFormData({ name: '', phone: '', email: '' })
     onRegisterSuccess()
   }
@@ -81,7 +82,7 @@ export function MembershipSection({ onRegisterSuccess }) {
           <ul className="tiers">
             <li>
               <strong>Silver</strong>
-              <span>Ngay khi đăng ký</span>
+              <span>Ngay khi đăng ký (+100 PTS)</span>
             </li>
             <li>
               <strong>Gold</strong>
@@ -137,7 +138,7 @@ export function MembershipSection({ onRegisterSuccess }) {
             />
 
             <button className="btn btn-gold full" type="submit">
-              Đăng ký thành viên
+              Đăng ký nhanh (+100 Điểm)
             </button>
 
             <p
@@ -145,7 +146,10 @@ export function MembershipSection({ onRegisterSuccess }) {
               id="suNote"
               style={{ color: isError ? 'var(--crimson)' : undefined }}
             >
-              {note}
+              {note}{' '}
+              <Link to="/auth/register" style={{ color: 'var(--gold)', fontWeight: 600 }}>
+                Điền hồ sơ hội viên đầy đủ &rarr;
+              </Link>
             </p>
           </form>
         </div>
@@ -153,4 +157,3 @@ export function MembershipSection({ onRegisterSuccess }) {
     </section>
   )
 }
-

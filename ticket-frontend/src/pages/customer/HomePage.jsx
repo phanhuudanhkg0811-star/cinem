@@ -15,7 +15,6 @@ import { MembershipSection } from '../../components/home/MembershipSection'
 import { TrailerModal } from '../../components/common/TrailerModal'
 import { FnbDrawer } from '../../components/common/FnbDrawer'
 import { SearchModal } from '../../components/common/SearchModal'
-import { LoginModal } from '../../components/common/LoginModal'
 import { Toast } from '../../components/common/Toast'
 
 import { CINEMAS, MOVIES } from '../../services/mockData'
@@ -23,7 +22,7 @@ import { CINEMAS, MOVIES } from '../../services/mockData'
 gsap.registerPlugin(ScrollTrigger)
 
 export function HomePage() {
-  const [activeModal, setActiveModal] = useState(null) // 'search' | 'trailer' | 'fnb' | 'login' | null
+  const [activeModal, setActiveModal] = useState(null) // 'search' | 'trailer' | 'fnb' | null
   const [trailerYt, setTrailerYt] = useState('')
   const [toastMessage, setToastMessage] = useState('')
   const toastTimeoutRef = useRef(null)
@@ -155,7 +154,6 @@ export function HomePage() {
       <Navbar
         onOpenSearch={() => setActiveModal('search')}
         onOpenFnb={() => setActiveModal('fnb')}
-        onOpenLogin={() => setActiveModal('login')}
       />
 
       <main id="top">
@@ -232,14 +230,7 @@ export function HomePage() {
         onAddOrder={(count) => showToast(`Đã thêm ${count} món bắp nước vào đơn hàng!`)}
       />
 
-      <LoginModal
-        isOpen={activeModal === 'login'}
-        onClose={() => setActiveModal(null)}
-        onSuccess={() => showToast('Bản xem trước: Đăng nhập thành công!')}
-      />
-
       <Toast message={toastMessage} />
     </>
   )
 }
-
