@@ -246,7 +246,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                   marginBottom: 8
                 }}
               >
-                <Icon name="map-pin" />
+                <Icon name="pin" />
                 <span>Nhận trực tiếp tại <strong>Quầy Concession Bar &mdash; Rạp Cinem</strong></span>
               </div>
 
