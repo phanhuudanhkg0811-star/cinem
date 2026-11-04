@@ -32,3 +32,9 @@ Covers **UC02: Search & View Movies**, **UC11: Manage Movie Catalog**, **UC12: M
   * `CreateMovieRequest.java`, `MovieSummaryDTO.java`, `MovieDetailDTO.java`.
   * `RoomLayoutRequest.java`, `RoomMatrixDTO.java`, `CreateShowtimeRequest.java`, `ShowtimeDTO.java`.
 
+## ✅ Implementation status
+
+* **Done:** UC02 and UC11 (`MovieCatalogController`, `MovieCatalogService`). `ShowtimeController` is read-only for now.
+* **Not started:** UC12 room and seat management, UC14 showtime scheduling.
+* `MovieChangedEvent` is published for Component 4.5. It has no listener yet.
+* Search needs migration `20261105000000_extend_movie_catalog.sql`. Existing Docker volumes do not re-run migrations, so apply it manually or recreate the volume.
