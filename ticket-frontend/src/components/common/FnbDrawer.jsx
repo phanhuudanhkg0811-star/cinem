@@ -340,7 +340,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                   <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
                     {user.email} {user.phoneNumber && `• ${user.phoneNumber}`}
                   </div>
-                  <div style={{ fontSize: 12, color: 'rgba(212, 175, 55, 0.9)', marginTop: 6 }}>
+                  <div style={{ fontSize: 12, color: 'rgba(244, 192, 22, 0.9)', marginTop: 6 }}>
                     Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này
                   </div>
                 </div>
