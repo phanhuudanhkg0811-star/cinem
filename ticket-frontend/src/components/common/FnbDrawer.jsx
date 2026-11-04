@@ -235,8 +235,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
               <div
                 style={{
                   padding: '8px 12px',
-                  borderRadius: 10,
-                  background: 'rgba(212, 175, 55, 0.08)',
+                  borderRadius: 4,
                   border: '1px solid rgba(212, 175, 55, 0.25)',
                   fontSize: 12,
                   color: 'var(--gold)',
