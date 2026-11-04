@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { useAuth } from '../../hooks/useAuth'
@@ -6,6 +6,7 @@ import { useAuth } from '../../hooks/useAuth'
 export function LoginPage() {
   const navigate = useNavigate()
   const { login, loginWithGoogle } = useAuth()
+  const googleBtnRef = useRef(null)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -39,6 +40,16 @@ export function LoginPage() {
             }
           }
         })
+
+        if (googleBtnRef.current) {
+          window.google.accounts.id.renderButton(googleBtnRef.current, {
+            theme: 'filled_black',
+            size: 'large',
+            width: 380,
+            text: 'continue_with',
+            shape: 'pill'
+          })
+        }
       }
     }
 
@@ -184,15 +195,32 @@ export function LoginPage() {
           </div>
 
           {/* Google OpenID Button */}
-          <button
-            type="button"
-            className="btn-google"
-            onClick={handleGoogleLogin}
-            disabled={isLoading}
-          >
-            <Icon name="google" />
-            <span>Tiếp tục với Google</span>
-          </button>
+          <div style={{ position: 'relative', width: '100%', marginBottom: 20 }}>
+            <button
+              type="button"
+              className="btn-google"
+              onClick={handleGoogleLogin}
+              disabled={isLoading}
+            >
+              <Icon name="google" />
+              <span>Tiếp tục với Google</span>
+            </button>
+
+            <div
+              ref={googleBtnRef}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                opacity: 0.001,
+                overflow: 'hidden',
+                zIndex: 2,
+                cursor: 'pointer'
+              }}
+            />
+          </div>
 
           <div className="auth-divider">
             <span>Hoặc bằng tài khoản Cinem</span>

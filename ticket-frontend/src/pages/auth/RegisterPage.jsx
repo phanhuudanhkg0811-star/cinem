@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { CustomSelect } from '../../components/common/CustomSelect'
@@ -15,6 +15,7 @@ const GENDER_OPTIONS = [
 export function RegisterPage() {
   const navigate = useNavigate()
   const { register, loginWithGoogle } = useAuth()
+  const googleBtnRef = useRef(null)
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -77,6 +78,16 @@ export function RegisterPage() {
             }
           }
         })
+
+        if (googleBtnRef.current) {
+          window.google.accounts.id.renderButton(googleBtnRef.current, {
+            theme: 'filled_black',
+            size: 'large',
+            width: 380,
+            text: 'signup_with',
+            shape: 'pill'
+          })
+        }
       }
     }
 
@@ -254,15 +265,32 @@ export function RegisterPage() {
           </div>
 
           {/* Google 1-Click Register */}
-          <button
-            type="button"
-            className="btn-google"
-            onClick={handleGoogleRegister}
-            disabled={isLoading}
-          >
-            <Icon name="google" />
-            <span>Đăng ký nhanh với Google</span>
-          </button>
+          <div style={{ position: 'relative', width: '100%', marginBottom: 20 }}>
+            <button
+              type="button"
+              className="btn-google"
+              onClick={handleGoogleRegister}
+              disabled={isLoading}
+            >
+              <Icon name="google" />
+              <span>Đăng ký nhanh với Google</span>
+            </button>
+
+            <div
+              ref={googleBtnRef}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                opacity: 0.001,
+                overflow: 'hidden',
+                zIndex: 2,
+                cursor: 'pointer'
+              }}
+            />
+          </div>
 
           <div className="auth-divider">
             <span>Hoặc điền thông tin thành viên</span>
