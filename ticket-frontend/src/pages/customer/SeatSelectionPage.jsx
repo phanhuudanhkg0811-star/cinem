@@ -1,21 +1,19 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
-import { FnbDrawer } from '../../components/common/FnbDrawer'
 import { ticketingService } from '../../services/ticketingService'
 import { CINEMAS, vnd, fmtDate } from '../../services/mockData'
 
 export function SeatSelectionPage() {
   const { showtimeId = '1' } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
 
-  const [seatMap, setSeatMap] = useState(null)
-  const [selectedSeats, setSelectedSeats] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [seatMap, setSeatMap] = useState(location.state?.seatMap || null)
+  const [selectedSeats, setSelectedSeats] = useState(location.state?.selectedSeats || [])
+  const [isLoading, setIsLoading] = useState(!location.state?.seatMap)
   const [toastMessage, setToastMessage] = useState('')
-  const [isFnbOpen, setIsFnbOpen] = useState(false)
-  const [fnbOrderCount, setFnbOrderCount] = useState(0)
 
   const currentCinema = CINEMAS[0]
   const MAX_SEATS = 8
@@ -76,17 +74,20 @@ export function SeatSelectionPage() {
 
   const sortedRows = Object.keys(seatsByRow).sort()
 
-  const handleProceedToCheckout = () => {
+  const handleProceedToFnb = () => {
     if (selectedSeats.length === 0) {
       showToast('Vui lòng chọn ít nhất 1 ghế để tiếp tục.')
       return
     }
 
-    const seatCodes = selectedSeats.map((s) => s.seatCode).join(', ')
-    showToast(`Đã chọn ghế: ${seatCodes}. Mở quầy bắp nước để hoàn tất combo...`)
-    setTimeout(() => {
-      setIsFnbOpen(true)
-    }, 400)
+    navigate(`/booking/${showtimeId}/fnb`, {
+      state: {
+        showtimeId,
+        seatMap,
+        selectedSeats,
+        totalSeatAmount
+      }
+    })
   }
 
   return (
@@ -149,6 +150,30 @@ export function SeatSelectionPage() {
                 </span>
               </div>
             </div>
+          </div>
+
+          {/* Stepper Navigation */}
+          <div className="hide-m" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
+            <span style={{ color: 'var(--gold)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
+                1
+              </span>
+              Chọn ghế
+            </span>
+            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+            <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                2
+              </span>
+              Bắp nước
+            </span>
+            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+            <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                3
+              </span>
+              Thanh toán
+            </span>
           </div>
 
           <div className="hide-m">
@@ -391,18 +416,13 @@ export function SeatSelectionPage() {
                   ? selectedSeats.map((s) => s.seatCode).join(', ')
                   : 'Vui lòng chọn ghế trên sơ đồ'}
               </div>
-              {fnbOrderCount > 0 && (
-                <div style={{ fontSize: 11, color: 'var(--gold)', marginTop: 2 }}>
-                  + Đã chọn kèm {fnbOrderCount} phần bắp nước
-                </div>
-              )}
             </div>
           </div>
 
           {/* Price & Action button */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>Tổng thanh toán vé:</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>Tổng tạm tính vé:</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--gold)', fontFeatureSettings: "'tnum' on" }}>
                 {vnd(totalSeatAmount)}
               </div>
@@ -411,7 +431,7 @@ export function SeatSelectionPage() {
             <button
               type="button"
               className="btn btn-gold"
-              onClick={handleProceedToCheckout}
+              onClick={handleProceedToFnb}
               disabled={selectedSeats.length === 0}
               style={{
                 padding: '0 24px',
@@ -419,25 +439,16 @@ export function SeatSelectionPage() {
                 fontSize: 15,
                 fontWeight: 700,
                 borderRadius: 12,
-                boxShadow: selectedSeats.length > 0 ? '0 4px 20px rgba(229, 169, 60, 0.35)' : 'none'
+                boxShadow: selectedSeats.length > 0 ? '0 4px 20px rgba(229, 169, 60, 0.35)' : 'none',
+                gap: 8
               }}
             >
-              <Icon name="ticket" />
-              <span>Tiếp tục đặt vé</span>
+              <span>Tiếp tục: Chọn bắp nước</span>
+              <Icon name="arrow-right" />
             </button>
           </div>
         </div>
       </footer>
-
-      {/* Standalone F&B Drawer Modal Integration */}
-      <FnbDrawer
-        isOpen={isFnbOpen}
-        onClose={() => setIsFnbOpen(false)}
-        onAddOrder={(count) => {
-          setFnbOrderCount(count)
-          showToast(`Đã lưu ${count} phần bắp nước kèm vào đơn vé!`)
-        }}
-      />
 
       <Toast message={toastMessage} />
     </div>

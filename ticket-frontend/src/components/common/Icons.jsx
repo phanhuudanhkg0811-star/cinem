@@ -191,6 +191,34 @@ export function Icon({ name, className = "ico", ...props }) {
           <line x1="21" y1="12" x2="9" y2="12" />
         </svg>
       );
+    case "trash":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </svg>
+      );
+    case "arrow-right":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
+      );
+    case "credit-card":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <line x1="2" y1="10" x2="22" y2="10" />
+        </svg>
+      );
+    case "shield-check":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <polyline points="9 12 11 14 15 10" />
+        </svg>
+      );
     default:
       return null;
   }

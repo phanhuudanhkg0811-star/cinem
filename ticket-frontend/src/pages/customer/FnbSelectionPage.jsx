@@ -1,0 +1,1269 @@
+import { useState, useEffect, useMemo } from 'react'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
+import { Icon } from '../../components/common/Icons'
+import { Toast } from '../../components/common/Toast'
+import { fnbService } from '../../services/fnbService'
+import { ticketingService } from '../../services/ticketingService'
+import { CINEMAS, vnd, fmtDate, FNB as FALLBACK_FNB } from '../../services/mockData'
+import { useAuth } from '../../hooks/useAuth'
+
+export function FnbSelectionPage() {
+  const { showtimeId = '1' } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { user } = useAuth()
+
+  const currentCinema = CINEMAS[0]
+
+  // Data from previous step (Seat Selection)
+  const initialSeatMap = location.state?.seatMap || null
+  const selectedSeats = useMemo(() => location.state?.selectedSeats || [], [location.state?.selectedSeats])
+  const initialSeatTotal = location.state?.totalSeatAmount || selectedSeats.reduce((sum, s) => sum + (s.price || 0), 0)
+
+  const [seatMap, setSeatMap] = useState(initialSeatMap)
+  const [fnbItems, setFnbItems] = useState([])
+  const [cart, setCart] = useState({}) // { [itemId]: qty }
+  const [selectedCategory, setSelectedCategory] = useState('ALL') // 'ALL' | 'COMBO' | 'POPCORN' | 'DRINK'
+  const [isLoading, setIsLoading] = useState(true)
+  const [toastMessage, setToastMessage] = useState('')
+
+  // Checkout modal states
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
+  const [isSuccessOpen, setIsSuccessOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [selectedPayment, setSelectedPayment] = useState('MOMO') // 'MOMO' | 'VNPAY' | 'VIETQR'
+  const [bookingResult, setBookingResult] = useState(null)
+
+  // Guest customer form
+  const [guestForm, setGuestForm] = useState({
+    fullName: user?.fullName || '',
+    phoneNumber: user?.phoneNumber || '',
+    email: user?.email || ''
+  })
+  const [formErrors, setFormErrors] = useState({})
+
+  const showToast = (msg) => {
+    setToastMessage(msg)
+    setTimeout(() => setToastMessage(''), 3000)
+  }
+
+  // Load showtime info if missing
+  useEffect(() => {
+    if (!seatMap) {
+      ticketingService
+        .getShowtimeSeatMap(showtimeId)
+        .then((data) => setSeatMap(data))
+        .catch((err) => console.error('Failed to load showtime info:', err))
+    }
+  }, [showtimeId, seatMap])
+
+  // Load F&B menu catalog
+  useEffect(() => {
+    let isMounted = true
+
+    fnbService
+      .getItems()
+      .then((data) => {
+        if (!isMounted) return
+        if (data && data.length > 0) {
+          setFnbItems(
+            data.map((item) => ({
+              id: item.id,
+              name: item.itemName,
+              type: item.itemType || 'COMBO',
+              price: item.unitPrice,
+              stock: item.stockQuantity,
+              img: item.imageUrl || 'https://images.unsplash.com/photo-1572177191856-3cde618dee1f?w=400&q=80',
+              description:
+                item.itemType === 'COMBO'
+                  ? 'Bao gồm bắp rang bơ thơm ngon và nước ngọt tươi mát'
+                  : item.itemType === 'POPCORN'
+                  ? 'Bắp rang bơ nóng giòn được chế biến trực tiếp tại rạp'
+                  : 'Nước giải khát có ga ướp lạnh phục vụ cùng đá'
+            }))
+          )
+        } else {
+          setFnbItems(
+            FALLBACK_FNB.map((item) => ({
+              ...item,
+              type: item.name.includes('Combo') ? 'COMBO' : item.name.includes('Coca') ? 'DRINK' : 'POPCORN',
+              description: item.name.includes('Combo')
+                ? 'Combo siêu tiết kiệm cho trải nghiệm điện ảnh hoàn hảo'
+                : 'Món ăn vặt thơm ngon chuẩn vị Cinem'
+            }))
+          )
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setFnbItems(
+            FALLBACK_FNB.map((item) => ({
+              ...item,
+              type: item.name.includes('Combo') ? 'COMBO' : item.name.includes('Coca') ? 'DRINK' : 'POPCORN',
+              description: item.name.includes('Combo')
+                ? 'Combo siêu tiết kiệm cho trải nghiệm điện ảnh hoàn hảo'
+                : 'Món ăn vặt thơm ngon chuẩn vị Cinem'
+            }))
+          )
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Cart operations
+  const handleInc = (id) => {
+    setCart((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }))
+  }
+
+  const handleDec = (id) => {
+    setCart((prev) => {
+      const next = { ...prev }
+      if (next[id] > 1) {
+        next[id] -= 1
+      } else {
+        delete next[id]
+      }
+      return next
+    })
+  }
+
+  const handleRemoveItem = (id) => {
+    setCart((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+
+  const handleClearFnb = () => {
+    setCart({})
+  }
+
+  // Filter items by category
+  const filteredItems = useMemo(() => {
+    if (selectedCategory === 'ALL') return fnbItems
+    return fnbItems.filter((i) => i.type === selectedCategory)
+  }, [fnbItems, selectedCategory])
+
+  // Calculation of totals
+  const totalSeatAmount = initialSeatTotal
+
+  const totalFnbCount = Object.values(cart).reduce((a, b) => a + b, 0)
+
+  const itemsMap = useMemo(() => {
+    return fnbItems.reduce((acc, item) => {
+      acc[item.id] = item
+      return acc
+    }, {})
+  }, [fnbItems])
+
+  const totalFnbAmount = Object.entries(cart).reduce((sum, [id, qty]) => {
+    const item = itemsMap[id]
+    return sum + (item ? item.price * qty : 0)
+  }, 0)
+
+  const grandTotal = totalSeatAmount + totalFnbAmount
+
+  // Navigation back to seat selection
+  const handleBackToSeats = () => {
+    navigate(`/booking/${showtimeId}`, {
+      state: {
+        showtimeId,
+        seatMap,
+        selectedSeats
+      }
+    })
+  }
+
+  // Proceed actions
+  const handleSkipFnb = () => {
+    setCart({})
+    setIsCheckoutOpen(true)
+  }
+
+  const handleProceedToCheckout = () => {
+    setIsCheckoutOpen(true)
+  }
+
+  // Confirm booking & payment
+  const handleConfirmPayment = async (e) => {
+    e.preventDefault()
+
+    if (!user) {
+      const errors = {}
+      if (!guestForm.fullName.trim()) errors.fullName = 'Vui lòng nhập họ tên của bạn'
+      if (!guestForm.phoneNumber.trim()) errors.phoneNumber = 'Vui lòng nhập số điện thoại'
+      if (!guestForm.email.trim()) errors.email = 'Vui lòng nhập email để nhận vé'
+      if (Object.keys(errors).length > 0) {
+        setFormErrors(errors)
+        return
+      }
+    }
+
+    setIsSubmitting(true)
+
+    // Simulate booking order creation & confirmation
+    setTimeout(() => {
+      const orderCode = `CNM-${Date.now().toString().slice(-8)}`
+      const result = {
+        orderCode,
+        showtime: seatMap,
+        seats: selectedSeats,
+        fnbItems: Object.entries(cart).map(([id, qty]) => ({
+          ...itemsMap[id],
+          quantity: qty
+        })),
+        seatAmount: totalSeatAmount,
+        fnbAmount: totalFnbAmount,
+        totalAmount: grandTotal,
+        customerName: user?.fullName || guestForm.fullName,
+        customerEmail: user?.email || guestForm.email,
+        customerPhone: user?.phoneNumber || guestForm.phoneNumber,
+        paymentMethod: selectedPayment,
+        paidAt: new Date().toISOString()
+      }
+
+      setBookingResult(result)
+      setIsSubmitting(false)
+      setIsCheckoutOpen(false)
+      setIsSuccessOpen(true)
+    }, 1200)
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg, #0b0d13)', color: 'var(--text)', display: 'flex', flexDirection: 'column' }}>
+      {/* Top Bar Header */}
+      <header
+        style={{
+          borderBottom: '1px solid var(--line)',
+          background: 'rgba(15, 18, 26, 0.85)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 100,
+          padding: '14px 0'
+        }}
+      >
+        <div className="wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={handleBackToSeats}
+              style={{ gap: 6, color: 'var(--muted)' }}
+            >
+              <Icon name="chevron-left" />
+              <span>Quay lại chọn ghế</span>
+            </button>
+
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
+                  {seatMap?.movieTitle || 'Đang tải thông tin phim...'}
+                </h1>
+                {seatMap?.ageRating && (
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: 4,
+                      background: 'rgba(239, 68, 68, 0.15)',
+                      color: '#f87171',
+                      border: '1px solid rgba(239, 68, 68, 0.3)'
+                    }}
+                  >
+                    {seatMap.ageRating}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span>{currentCinema.name}</span>
+                <span>&bull;</span>
+                <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{seatMap?.roomName || 'Phòng chiếu'}</span>
+                <span>&bull;</span>
+                <span>
+                  {seatMap?.startTime
+                    ? fmtDate(new Date(seatMap.startTime), { hour: '2-digit', minute: '2-digit', weekday: 'short', day: '2-digit', month: '2-digit' })
+                    : 'Hôm nay'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Stepper Navigation */}
+          <div className="hide-m" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
+            <button
+              type="button"
+              onClick={handleBackToSeats}
+              style={{
+                color: 'var(--muted)',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer'
+              }}
+            >
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
+                ✓
+              </span>
+              <span>1. Chọn ghế ({selectedSeats.length})</span>
+            </button>
+            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+            <span style={{ color: 'var(--gold)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
+                2
+              </span>
+              <span>2. Chọn bắp nước</span>
+            </span>
+            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+            <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                3
+              </span>
+              <span>3. Thanh toán</span>
+            </span>
+          </div>
+
+          <div className="hide-m">
+            <Link to="/" className="logo" style={{ fontSize: 20 }}>
+              <span className="logo-mark" aria-hidden="true" />
+              Cinem
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main style={{ flex: 1, padding: '32px 0 100px' }}>
+        <div className="wrap" style={{ maxWidth: 1200, margin: '0 auto' }}>
+          {/* Check if user navigated without selecting seats */}
+          {selectedSeats.length === 0 ? (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '60px 24px',
+                background: 'rgba(255, 255, 255, 0.02)',
+                borderRadius: 20,
+                border: '1px solid var(--line)',
+                maxWidth: 540,
+                margin: '40px auto'
+              }}
+            >
+              <div
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: '50%',
+                  background: 'rgba(229, 169, 60, 0.1)',
+                  color: 'var(--gold)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 20
+                }}
+              >
+                <Icon name="ticket" style={{ width: 32, height: 32 }} />
+              </div>
+              <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 10 }}>Bạn chưa chọn ghế xem phim</h2>
+              <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 24, lineHeight: 1.6 }}>
+                Vui lòng quay lại bước trước để chọn ghế ngồi phù hợp trước khi đặt thêm bắp nước.
+              </p>
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={handleBackToSeats}
+                style={{ gap: 8, padding: '0 24px' }}
+              >
+                <Icon name="chevron-left" />
+                <span>Quay lại sơ đồ chọn ghế</span>
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 380px', gap: 32, alignItems: 'start' }}>
+              {/* Left Column: F&B Menu Catalog */}
+              <div>
+                {/* Informational Guidance Banner */}
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderRadius: 16,
+                    background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.08) 0%, rgba(22, 31, 48, 0.6) 100%)',
+                    border: '1px solid rgba(229, 169, 60, 0.25)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 16,
+                    marginBottom: 24
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <div
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 12,
+                        background: 'rgba(229, 169, 60, 0.15)',
+                        color: 'var(--gold)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                    >
+                      <Icon name="popcorn" style={{ width: 22, height: 22 }} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--gold)' }}>
+                        Combo Bắp Nước Ưu Đãi (Không bắt buộc)
+                      </div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
+                        Tiết kiệm đến 20% khi đặt trước online. Nhận nhanh tại quầy Concession Bar không cần xếp hàng.
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleSkipFnb}
+                    style={{
+                      borderColor: 'rgba(255, 255, 255, 0.15)',
+                      color: 'var(--text)',
+                      flexShrink: 0
+                    }}
+                  >
+                    <span>Bỏ qua bắp nước &rarr;</span>
+                  </button>
+                </div>
+
+                {/* Category Filter Tabs */}
+                <div style={{ display: 'flex', gap: 10, marginBottom: 24, flexWrap: 'wrap' }}>
+                  {[
+                    { key: 'ALL', label: 'Tất cả' },
+                    { key: 'COMBO', label: '🍿 Combo tiết kiệm' },
+                    { key: 'POPCORN', label: 'Bắp rang bơ' },
+                    { key: 'DRINK', label: 'Nước ngọt & Khác' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setSelectedCategory(tab.key)}
+                      style={{
+                        padding: '8px 18px',
+                        borderRadius: 999,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                        background: selectedCategory === tab.key ? 'var(--gold)' : 'rgba(255, 255, 255, 0.05)',
+                        color: selectedCategory === tab.key ? '#000' : 'var(--muted)',
+                        border: selectedCategory === tab.key ? '1px solid var(--gold)' : '1px solid var(--line)'
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* F&B Items Grid */}
+                {isLoading ? (
+                  <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--muted)' }}>
+                    <Icon name="clock" style={{ width: 28, height: 28, animation: 'spin 2s linear infinite', marginBottom: 12 }} />
+                    <div>Đang tải thực đơn bắp nước...</div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 18 }}>
+                    {filteredItems.map((item) => {
+                      const qty = cart[item.id] || 0
+                      const isSelected = qty > 0
+
+                      return (
+                        <div
+                          key={item.id}
+                          style={{
+                            background: isSelected ? 'rgba(229, 169, 60, 0.06)' : 'rgba(255, 255, 255, 0.02)',
+                            borderRadius: 16,
+                            border: isSelected ? '1.5px solid var(--gold)' : '1px solid var(--line)',
+                            padding: 16,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 14,
+                            transition: 'all 0.2s ease',
+                            boxShadow: isSelected ? '0 8px 24px rgba(229, 169, 60, 0.15)' : 'none'
+                          }}
+                        >
+                          {/* Image & Badge */}
+                          <div style={{ position: 'relative', height: 160, borderRadius: 12, overflow: 'hidden' }}>
+                            <img
+                              src={item.img}
+                              alt={item.name}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                            {item.type === 'COMBO' && (
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  top: 10,
+                                  left: 10,
+                                  background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                                  color: '#000',
+                                  fontSize: 10,
+                                  fontWeight: 800,
+                                  padding: '3px 8px',
+                                  borderRadius: 999,
+                                  textTransform: 'uppercase',
+                                  letterSpacing: '0.04em'
+                                }}
+                              >
+                                Best Seller
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Info */}
+                          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>
+                              {item.name}
+                            </div>
+                            <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.4, flex: 1 }}>
+                              {item.description}
+                            </div>
+
+                            {/* Price & Stepper */}
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                marginTop: 14,
+                                paddingTop: 12,
+                                borderTop: '1px solid rgba(255, 255, 255, 0.06)'
+                              }}
+                            >
+                              <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--gold)', fontFeatureSettings: "'tnum' on" }}>
+                                {vnd(item.price)}
+                              </div>
+
+                              {/* Stepper Controls */}
+                              <div
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  background: 'rgba(255, 255, 255, 0.06)',
+                                  borderRadius: 999,
+                                  padding: 3,
+                                  border: '1px solid var(--line)'
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleDec(item.id)}
+                                  disabled={qty === 0}
+                                  aria-label={`Giảm số lượng ${item.name}`}
+                                  style={{
+                                    width: 30,
+                                    height: 30,
+                                    borderRadius: '50%',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: qty > 0 ? 'var(--text)' : 'rgba(255, 255, 255, 0.2)',
+                                    cursor: qty > 0 ? 'pointer' : 'not-allowed',
+                                    fontSize: 16,
+                                    fontWeight: 700
+                                  }}
+                                >
+                                  −
+                                </button>
+                                <span
+                                  style={{
+                                    minWidth: 28,
+                                    textAlign: 'center',
+                                    fontSize: 14,
+                                    fontWeight: 800,
+                                    color: isSelected ? 'var(--gold)' : 'var(--muted)'
+                                  }}
+                                >
+                                  {qty}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleInc(item.id)}
+                                  aria-label={`Tăng số lượng ${item.name}`}
+                                  style={{
+                                    width: 30,
+                                    height: 30,
+                                    borderRadius: '50%',
+                                    background: isSelected ? 'var(--gold)' : 'transparent',
+                                    color: isSelected ? '#000' : 'var(--text)',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    fontSize: 16,
+                                    fontWeight: 700
+                                  }}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column: Sticky Grand Order Summary */}
+              <div
+                style={{
+                  position: 'sticky',
+                  top: 90,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 16
+                }}
+              >
+                <div
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    borderRadius: 20,
+                    border: '1px solid var(--line)',
+                    padding: 24,
+                    boxShadow: '0 20px 48px rgba(0, 0, 0, 0.4)'
+                  }}
+                >
+                  <h2 style={{ fontSize: 17, fontWeight: 800, marginBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>Tóm tắt đơn hàng</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>Bước 2/3</span>
+                  </h2>
+
+                  {/* Movie Info Box */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 12,
+                      paddingBottom: 16,
+                      borderBottom: '1px solid var(--line)',
+                      marginBottom: 16
+                    }}
+                  >
+                    {seatMap?.moviePoster && (
+                      <img
+                        src={seatMap.moviePoster}
+                        alt=""
+                        style={{ width: 50, height: 68, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--line)', flexShrink: 0 }}
+                      />
+                    )}
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', lineHeight: 1.3 }}>
+                        {seatMap?.movieTitle}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600, marginTop: 4 }}>
+                        {currentCinema.name} &bull; {seatMap?.roomName}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                        {seatMap?.startTime
+                          ? fmtDate(new Date(seatMap.startTime), { hour: '2-digit', minute: '2-digit', weekday: 'short', day: '2-digit', month: '2-digit' })
+                          : 'Hôm nay'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Seat Breakdown */}
+                  <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>
+                        Vé xem phim ({selectedSeats.length} vé)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleBackToSeats}
+                        style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600, textDecoration: 'underline' }}
+                      >
+                        Đổi ghế
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                      {selectedSeats.map((seat) => (
+                        <span
+                          key={seat.id}
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            background: 'rgba(229, 169, 60, 0.15)',
+                            border: '1px solid var(--gold)',
+                            color: 'var(--gold)',
+                            fontSize: 11,
+                            fontWeight: 700
+                          }}
+                        >
+                          {seat.seatCode} ({seat.seatType})
+                        </span>
+                      ))}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                      <span style={{ color: 'var(--muted)' }}>Tiền vé:</span>
+                      <strong style={{ fontFeatureSettings: "'tnum' on" }}>{vnd(totalSeatAmount)}</strong>
+                    </div>
+                  </div>
+
+                  {/* F&B Breakdown */}
+                  <div style={{ marginBottom: 18, paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>
+                        Bắp nước ({totalFnbCount} phần)
+                      </span>
+                      {totalFnbCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearFnb}
+                          style={{ fontSize: 11, color: '#ef4444', fontWeight: 600 }}
+                        >
+                          Xóa tất cả
+                        </button>
+                      )}
+                    </div>
+
+                    {totalFnbCount === 0 ? (
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--muted)',
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          background: 'rgba(255, 255, 255, 0.02)',
+                          border: '1px dashed var(--line)'
+                        }}
+                      >
+                        Chưa chọn bắp nước. Quý khách có thể chọn thêm combo hoặc bấm tiếp tục để thanh toán vé.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {Object.entries(cart).map(([id, qty]) => {
+                          const item = itemsMap[id]
+                          if (!item) return null
+
+                          return (
+                            <div
+                              key={id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                fontSize: 13
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveItem(id)}
+                                  aria-label={`Xóa ${item.name}`}
+                                  style={{ color: 'var(--muted)', cursor: 'pointer', padding: 2 }}
+                                >
+                                  <Icon name="x" style={{ width: 14, height: 14 }} />
+                                </button>
+                                <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: 180 }}>
+                                  {item.name}
+                                </span>
+                                <span style={{ color: 'var(--gold)', fontWeight: 700 }}>×{qty}</span>
+                              </div>
+                              <span style={{ fontWeight: 600, fontFeatureSettings: "'tnum' on" }}>
+                                {vnd(item.price * qty)}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginTop: 10 }}>
+                      <span style={{ color: 'var(--muted)' }}>Tiền bắp nước:</span>
+                      <strong style={{ fontFeatureSettings: "'tnum' on", color: totalFnbAmount > 0 ? 'var(--gold)' : 'var(--muted)' }}>
+                        {vnd(totalFnbAmount)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {/* Grand Total Calculation */}
+                  <div style={{ marginBottom: 20 }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}>TỔNG CỘNG:</span>
+                      <span
+                        style={{
+                          fontSize: 24,
+                          fontWeight: 900,
+                          color: 'var(--gold)',
+                          fontFeatureSettings: "'tnum' on",
+                          letterSpacing: '-0.02em'
+                        }}
+                      >
+                        {vnd(grandTotal)}
+                      </span>
+                    </div>
+
+                    {/* Member Reward Points Highlight */}
+                    <div
+                      style={{
+                        marginTop: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        background: 'rgba(229, 169, 60, 0.08)',
+                        border: '1px solid rgba(229, 169, 60, 0.2)',
+                        fontSize: 12,
+                        color: 'var(--gold)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8
+                      }}
+                    >
+                      <Icon name="crown" style={{ width: 16, height: 16 }} />
+                      <span>
+                        {user
+                          ? `Tích lũy ngay ${vnd(grandTotal * 0.05)} điểm thưởng (5%) cho tài khoản!`
+                          : 'Đăng nhập để nhận ngay 5% điểm thưởng tích lũy cho đơn này.'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <button
+                      type="button"
+                      className="btn btn-gold"
+                      onClick={handleProceedToCheckout}
+                      style={{
+                        width: '100%',
+                        height: 48,
+                        justifyContent: 'center',
+                        fontSize: 15,
+                        fontWeight: 800,
+                        boxShadow: '0 4px 20px rgba(229, 169, 60, 0.35)'
+                      }}
+                    >
+                      <span>
+                        {totalFnbCount > 0 ? 'Tiếp tục thanh toán' : 'Tiếp tục thanh toán vé'}
+                      </span>
+                      <Icon name="arrow-right" />
+                    </button>
+
+                    {totalFnbCount > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={handleSkipFnb}
+                        style={{
+                          width: '100%',
+                          height: 42,
+                          justifyContent: 'center',
+                          fontSize: 13,
+                          color: 'var(--muted)',
+                          borderColor: 'var(--line)'
+                        }}
+                      >
+                        <span>Bỏ qua bắp nước (Chỉ mua vé {vnd(totalSeatAmount)})</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Assurance note */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', color: 'var(--muted)', fontSize: 12 }}>
+                  <Icon name="shield-check" style={{ width: 18, height: 18, color: '#34d399' }} />
+                  <span>Cam kết bảo mật giao dịch & hoàn tiền nếu có lỗi hệ thống.</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* CHECKOUT MODAL */}
+      {isCheckoutOpen && (
+        <div
+          className="overlay open"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSubmitting) setIsCheckoutOpen(false)
+          }}
+        >
+          <div
+            className="drawer"
+            style={{
+              maxWidth: 520,
+              margin: 'auto',
+              borderRadius: 20,
+              background: 'var(--surface, #161f30)',
+              border: '1px solid var(--line)',
+              overflow: 'hidden',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.7)'
+            }}
+          >
+            {/* Modal Header */}
+            <div className="drawer-head" style={{ borderBottom: '1px solid var(--line)', padding: '16px 24px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    background: 'rgba(229, 169, 60, 0.15)',
+                    color: 'var(--gold)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <Icon name="credit-card" style={{ width: 18, height: 18 }} />
+                </div>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Xác nhận thanh toán</h3>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setIsCheckoutOpen(false)}
+                disabled={isSubmitting}
+                aria-label="Đóng"
+              >
+                <Icon name="x" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <form onSubmit={handleConfirmPayment} style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {/* Order Recap Banner */}
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 12,
+                  background: 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid var(--line)'
+                }}
+              >
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
+                  {seatMap?.movieTitle}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+                  {currentCinema.name} &bull; {seatMap?.roomName}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--gold)', marginTop: 2, fontWeight: 600 }}>
+                  Ghế: {selectedSeats.map((s) => s.seatCode).join(', ')} ({selectedSeats.length} vé)
+                  {totalFnbCount > 0 && ` + ${totalFnbCount} phần bắp nước`}
+                </div>
+              </div>
+
+              {/* Customer Contact Information */}
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text)' }}>
+                  Thông tin nhận vé điện tử:
+                </label>
+
+                {user ? (
+                  <div
+                    style={{
+                      padding: '12px 16px',
+                      borderRadius: 12,
+                      background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.15), rgba(0, 0, 0, 0.3))',
+                      border: '1px solid var(--gold)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 800 }}>{user.fullName || 'Khách hàng'}</div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                        {user.email} {user.phoneNumber && `• ${user.phoneNumber}`}
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        padding: '2px 8px',
+                        borderRadius: 99,
+                        background: 'var(--gold)',
+                        color: '#000',
+                        fontWeight: 800
+                      }}
+                    >
+                      MEMBER
+                    </span>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div>
+                      <input
+                        type="text"
+                        placeholder="Họ và tên của bạn *"
+                        value={guestForm.fullName}
+                        onChange={(e) => setGuestForm({ ...guestForm, fullName: e.target.value })}
+                        style={{
+                          width: '100%',
+                          height: 42,
+                          padding: '0 14px',
+                          borderRadius: 8,
+                          background: 'rgba(255, 255, 255, 0.05)',
+                          border: formErrors.fullName ? '1px solid #ef4444' : '1px solid var(--line)',
+                          color: 'var(--text)',
+                          fontSize: 13
+                        }}
+                      />
+                      {formErrors.fullName && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.fullName}</div>}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div>
+                        <input
+                          type="tel"
+                          placeholder="Số điện thoại *"
+                          value={guestForm.phoneNumber}
+                          onChange={(e) => setGuestForm({ ...guestForm, phoneNumber: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: 42,
+                            padding: '0 14px',
+                            borderRadius: 8,
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            border: formErrors.phoneNumber ? '1px solid #ef4444' : '1px solid var(--line)',
+                            color: 'var(--text)',
+                            fontSize: 13
+                          }}
+                        />
+                        {formErrors.phoneNumber && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.phoneNumber}</div>}
+                      </div>
+
+                      <div>
+                        <input
+                          type="email"
+                          placeholder="Email nhận mã vé *"
+                          value={guestForm.email}
+                          onChange={(e) => setGuestForm({ ...guestForm, email: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: 42,
+                            padding: '0 14px',
+                            borderRadius: 8,
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            border: formErrors.email ? '1px solid #ef4444' : '1px solid var(--line)',
+                            color: 'var(--text)',
+                            fontSize: 13
+                          }}
+                        />
+                        {formErrors.email && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.email}</div>}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Payment Methods */}
+              <div>
+                <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text)' }}>
+                  Phương thức thanh toán:
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                  {[
+                    { key: 'MOMO', name: 'Ví MoMo', desc: 'Quét QR MoMo' },
+                    { key: 'VNPAY', name: 'VNPay', desc: 'Thẻ ATM / QR' },
+                    { key: 'VIETQR', name: 'VietQR', desc: 'Ngân hàng 24/7' }
+                  ].map((p) => {
+                    const isPicked = selectedPayment === p.key
+                    return (
+                      <button
+                        key={p.key}
+                        type="button"
+                        onClick={() => setSelectedPayment(p.key)}
+                        style={{
+                          padding: '12px 8px',
+                          borderRadius: 10,
+                          border: isPicked ? '1.5px solid var(--gold)' : '1px solid var(--line)',
+                          background: isPicked ? 'rgba(229, 169, 60, 0.1)' : 'rgba(255, 255, 255, 0.03)',
+                          cursor: 'pointer',
+                          textAlign: 'center',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        <div style={{ fontSize: 13, fontWeight: 800, color: isPicked ? 'var(--gold)' : 'var(--text)' }}>
+                          {p.name}
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{p.desc}</div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Total Summary Breakdown */}
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 12,
+                  background: 'rgba(0, 0, 0, 0.25)',
+                  border: '1px solid var(--line)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  fontSize: 13
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
+                  <span>Tiền vé ({selectedSeats.length} vé):</span>
+                  <span>{vnd(totalSeatAmount)}</span>
+                </div>
+                {totalFnbCount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
+                    <span>Tiền bắp nước ({totalFnbCount} món):</span>
+                    <span>{vnd(totalFnbAmount)}</span>
+                  </div>
+                )}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingTop: 8,
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    fontSize: 15,
+                    fontWeight: 800
+                  }}
+                >
+                  <span>Tổng thanh toán:</span>
+                  <span style={{ fontSize: 18, color: 'var(--gold)' }}>{vnd(grandTotal)}</span>
+                </div>
+              </div>
+
+              {/* Submit Button */}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="btn btn-gold"
+                style={{
+                  width: '100%',
+                  height: 48,
+                  justifyContent: 'center',
+                  fontSize: 15,
+                  fontWeight: 800,
+                  boxShadow: '0 4px 20px rgba(229, 169, 60, 0.35)',
+                  marginTop: 6
+                }}
+              >
+                {isSubmitting ? (
+                  <span>Đang xử lý đơn đặt vé...</span>
+                ) : (
+                  <span>Xác nhận & Thanh toán {vnd(grandTotal)}</span>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* BOOKING SUCCESS MODAL */}
+      {isSuccessOpen && bookingResult && (
+        <div className="overlay open" role="dialog" aria-modal="true">
+          <div
+            className="drawer"
+            style={{
+              maxWidth: 520,
+              margin: 'auto',
+              borderRadius: 20,
+              background: 'var(--surface, #161f30)',
+              border: '1px solid var(--line)',
+              overflow: 'hidden',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.7)',
+              padding: '32px 28px',
+              textAlign: 'center'
+            }}
+          >
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: '50%',
+                background: 'rgba(16, 185, 129, 0.15)',
+                color: '#10b981',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 16
+              }}
+            >
+              <Icon name="check" style={{ width: 32, height: 32 }} />
+            </div>
+
+            <h2 style={{ fontSize: 22, fontWeight: 900, marginBottom: 6 }}>Đặt vé thành công!</h2>
+            <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 20 }}>
+              Mã vé điện tử đã được gửi đến email <strong>{bookingResult.customerEmail}</strong>
+            </p>
+
+            {/* Order Code Box */}
+            <div
+              style={{
+                background: 'rgba(229, 169, 60, 0.08)',
+                border: '1px dashed var(--gold)',
+                borderRadius: 14,
+                padding: '16px',
+                marginBottom: 20
+              }}
+            >
+              <div style={{ fontSize: 12, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                MÃ ĐẶT VÉ CINEM
+              </div>
+              <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--gold)', letterSpacing: '0.08em', marginTop: 4 }}>
+                {bookingResult.orderCode}
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 8 }}>
+                Phim: <strong>{bookingResult.showtime?.movieTitle}</strong> &bull; Ghế:{' '}
+                <strong>{bookingResult.seats?.map((s) => s.seatCode).join(', ')}</strong>
+              </div>
+              {bookingResult.fnbItems?.length > 0 && (
+                <div style={{ fontSize: 12, color: 'var(--gold)', marginTop: 4 }}>
+                  Kèm bắp nước:{' '}
+                  {bookingResult.fnbItems.map((i) => `${i.name} (×${i.quantity})`).join(', ')}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 12 }}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => navigate('/')}
+                style={{ flex: 1, height: 44, justifyContent: 'center' }}
+              >
+                Về trang chủ
+              </button>
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={() => {
+                  showToast('Đang tải vé điện tử...')
+                  setTimeout(() => navigate('/'), 1200)
+                }}
+                style={{ flex: 1, height: 44, justifyContent: 'center' }}
+              >
+                Tải vé điện tử
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Toast message={toastMessage} />
+    </div>
+  )
+}
