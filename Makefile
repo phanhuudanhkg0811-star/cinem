@@ -42,6 +42,12 @@ logs-frontend: ## Xem logs frontend
 db-shell: ## Kết nối vào PostgreSQL shell
 	docker compose exec postgres psql -U cinem_user -d cinem_db
 
+db-seed: ## Nạp toàn bộ dữ liệu mẫu (demo seed data)
+	docker compose exec -T postgres psql -U cinem_user -d cinem_db -f /supabase/seeds/demo-data.sql
+
+seed: ## Nạp toàn bộ dữ liệu mẫu (demo seed data)
+	docker compose exec -T postgres psql -U cinem_user -d cinem_db -f /supabase/seeds/demo-data.sql
+
 db-reset: ## Reset database (xóa volume và khởi tạo lại)
 	docker compose down -v
 	docker compose up -d postgres redis
