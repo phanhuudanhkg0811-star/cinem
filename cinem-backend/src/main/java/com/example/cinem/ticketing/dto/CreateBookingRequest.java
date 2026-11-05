@@ -11,6 +11,7 @@ public record CreateBookingRequest(
         @NotEmpty(message = "Vui lòng chọn ít nhất một ghế.")
         List<Long> seatIds,
 
+        String clientToken,
         String paymentMethod,
         String guestName,
         String guestEmail,
@@ -22,4 +23,3 @@ public record CreateBookingRequest(
             @NotNull Integer quantity
     ) {}
 }
-
