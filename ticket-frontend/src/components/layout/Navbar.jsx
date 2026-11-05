@@ -249,8 +249,8 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       </div>
                     </div>
 
-                    {/* Admin / Staff Dashboard Link */}
-                    {(user?.role === 'ROLE_ADMIN' || user?.role === 'ROLE_STAFF') && (
+                    {/* Admin Dashboard Link */}
+                    {user?.role === 'ROLE_ADMIN' && (
                       <Link
                         to="/admin/movies"
                         onClick={() => setIsDropdownOpen(false)}
@@ -294,7 +294,57 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                             letterSpacing: '0.5px'
                           }}
                         >
-                          {user.role === 'ROLE_ADMIN' ? 'ADMIN' : 'STAFF'}
+                          ADMIN
+                        </span>
+                      </Link>
+                    )}
+
+                    {/* Staff Ticket Checkin Link */}
+                    {user?.role === 'ROLE_STAFF' && (
+                      <Link
+                        to="/staff/checkin"
+                        onClick={() => setIsDropdownOpen(false)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          width: '100%',
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(59, 130, 246, 0.4)',
+                          background: 'rgba(59, 130, 246, 0.12)',
+                          color: '#60a5fa',
+                          fontSize: 13,
+                          fontWeight: 600,
+                          textDecoration: 'none',
+                          marginBottom: 4,
+                          boxSizing: 'border-box',
+                          transition: 'all 0.15s ease'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = 'rgba(59, 130, 246, 0.22)'
+                          e.currentTarget.style.borderColor = '#60a5fa'
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = 'rgba(59, 130, 246, 0.12)'
+                          e.currentTarget.style.borderColor = 'rgba(59, 130, 246, 0.4)'
+                        }}
+                      >
+                        <Icon name="shield-check" style={{ width: 16, height: 16, color: '#60a5fa' }} />
+                        <span>Trạm Soát Vé Staff</span>
+                        <span
+                          style={{
+                            marginLeft: 'auto',
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 6px',
+                            borderRadius: 4,
+                            background: '#3b82f6',
+                            color: '#fff',
+                            letterSpacing: '0.5px'
+                          }}
+                        >
+                          STAFF
                         </span>
                       </Link>
                     )}

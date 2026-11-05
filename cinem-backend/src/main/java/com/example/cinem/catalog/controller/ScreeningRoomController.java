@@ -8,7 +8,7 @@ import com.example.cinem.catalog.dto.UpdateLayoutRequest;
 import com.example.cinem.catalog.dto.UpdateRoomRequest;
 import com.example.cinem.catalog.service.ScreeningRoomService;
 import com.example.cinem.common.response.ApiResponse;
-import com.example.cinem.common.security.annotation.PreAuthStaff;
+import com.example.cinem.common.security.annotation.PreAuthAdmin;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -46,14 +46,14 @@ public class ScreeningRoomController {
     // ---- Management (staff) ----
 
     @PostMapping
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<RoomMatrixDTO>> create(@Valid @RequestBody CreateRoomRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Thêm phòng chiếu thành công.", roomService.create(request)));
     }
 
     @PutMapping("/{id}")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<RoomDTO>> update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateRoomRequest request) {
@@ -61,7 +61,7 @@ public class ScreeningRoomController {
     }
 
     @PutMapping("/{id}/layout")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<RoomMatrixDTO>> updateLayout(
             @PathVariable Long id,
             @Valid @RequestBody UpdateLayoutRequest request) {
@@ -69,7 +69,7 @@ public class ScreeningRoomController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<RoomDTO>> changeStatus(
             @PathVariable Long id,
             @Valid @RequestBody RoomStatusRequest request) {

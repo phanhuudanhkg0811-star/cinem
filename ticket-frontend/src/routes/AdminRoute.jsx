@@ -3,7 +3,7 @@ import { getToken, getUser } from '../services/adminSession'
 import { useAuth } from '../hooks/useAuth'
 import { getAccessToken } from '../api/client'
 
-const ALLOWED_ROLES = ['ROLE_ADMIN', 'ROLE_STAFF']
+const ALLOWED_ROLES = ['ROLE_ADMIN']
 
 export function AdminRoute() {
   const location = useLocation()

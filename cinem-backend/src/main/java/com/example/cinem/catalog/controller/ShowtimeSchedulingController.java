@@ -6,7 +6,7 @@ import com.example.cinem.catalog.dto.ShowtimeDTO;
 import com.example.cinem.catalog.service.MovieCatalogService;
 import com.example.cinem.catalog.service.ShowtimeSchedulingService;
 import com.example.cinem.common.response.ApiResponse;
-import com.example.cinem.common.security.annotation.PreAuthStaff;
+import com.example.cinem.common.security.annotation.PreAuthAdmin;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -44,21 +44,21 @@ public class ShowtimeSchedulingController {
     // ---- Management (staff) ----
 
     @GetMapping("/schedule")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<List<ScheduleItemDTO>>> schedule(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ResponseEntity.ok(ApiResponse.ok(schedulingService.schedule(date)));
     }
 
     @PostMapping
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<ScheduleItemDTO>> create(@Valid @RequestBody CreateShowtimeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Thêm suất chiếu thành công.", schedulingService.create(request)));
     }
 
     @PatchMapping("/{id}/cancel")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<ScheduleItemDTO>> cancel(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok("Đã hủy suất chiếu.", schedulingService.cancel(id)));
     }

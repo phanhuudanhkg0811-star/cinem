@@ -11,7 +11,7 @@ import com.example.cinem.catalog.entity.MovieStatus;
 import com.example.cinem.catalog.service.MovieCatalogService;
 import com.example.cinem.common.response.ApiResponse;
 import com.example.cinem.common.security.UserPrincipal;
-import com.example.cinem.common.security.annotation.PreAuthStaff;
+import com.example.cinem.common.security.annotation.PreAuthAdmin;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -61,7 +61,7 @@ public class MovieCatalogController {
     // ---- Management (staff) ----
 
     @GetMapping("/manage")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<PageResponse<MovieDetailDTO>>> manageSearch(
             @RequestParam(required = false) MovieStatus status,
             @RequestParam(required = false) String query,
@@ -74,7 +74,7 @@ public class MovieCatalogController {
     }
 
     @PostMapping
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<MovieDetailDTO>> create(
             @Valid @RequestBody MovieRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
@@ -84,7 +84,7 @@ public class MovieCatalogController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<MovieDetailDTO>> update(
             @PathVariable Long id,
             @RequestParam(defaultValue = "false") boolean confirmDurationChange,
@@ -94,7 +94,7 @@ public class MovieCatalogController {
     }
 
     @PatchMapping("/status")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<List<MovieDetailDTO>>> changeStatus(
             @Valid @RequestBody MovieStatusRequest request) {
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật trạng thái thành công.",
@@ -102,21 +102,21 @@ public class MovieCatalogController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<Void>> archive(@PathVariable Long id) {
         movieCatalogService.archive(id);
         return ResponseEntity.ok(ApiResponse.ok("Đã lưu trữ phim.", null));
     }
 
     @PostMapping("/genres")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<GenreDTO>> createGenre(@Valid @RequestBody GenreRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Thêm thể loại thành công.", movieCatalogService.createGenre(request.name())));
     }
 
     @PutMapping("/genres/{id}")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<GenreDTO>> renameGenre(
             @PathVariable Integer id,
             @Valid @RequestBody GenreRequest request) {
@@ -125,7 +125,7 @@ public class MovieCatalogController {
     }
 
     @DeleteMapping("/genres/{id}")
-    @PreAuthStaff
+    @PreAuthAdmin
     public ResponseEntity<ApiResponse<Void>> deleteGenre(@PathVariable Integer id) {
         movieCatalogService.deleteGenre(id);
         return ResponseEntity.ok(ApiResponse.ok("Đã xóa thể loại.", null));

@@ -14,7 +14,7 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+      if (data.user?.role === 'ROLE_ADMIN') {
         try {
           localStorage.setItem(
             'cinem_admin_session',
@@ -52,7 +52,7 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+      if (data.user?.role === 'ROLE_ADMIN') {
         try {
           localStorage.setItem(
             'cinem_admin_session',
@@ -80,7 +80,7 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+      if (data.user?.role === 'ROLE_ADMIN') {
         try {
           localStorage.setItem(
             'cinem_admin_session',
@@ -123,7 +123,7 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+      if (data.user?.role === 'ROLE_ADMIN') {
         try {
           localStorage.setItem(
             'cinem_admin_session',
