@@ -62,7 +62,7 @@ export function SeatSelectionPage() {
         .then((data) => {
           if (isMounted) setSeatMap(data)
         })
-        .catch(() => {})
+        .catch(() => { })
     }, 10000)
 
     return () => {
@@ -188,10 +188,10 @@ export function SeatSelectionPage() {
   // Group seats by row for grid rendering
   const seatsByRow = seatMap?.seats
     ? seatMap.seats.reduce((acc, seat) => {
-        if (!acc[seat.seatRow]) acc[seat.seatRow] = []
-        acc[seat.seatRow].push(seat)
-        return acc
-      }, {})
+      if (!acc[seat.seatRow]) acc[seat.seatRow] = []
+      acc[seat.seatRow].push(seat)
+      return acc
+    }, {})
     : {}
 
   const sortedRows = Object.keys(seatsByRow).sort()
@@ -535,7 +535,7 @@ export function SeatSelectionPage() {
                   <div style={{ width: 18, height: 18, borderRadius: 4, background: 'rgba(245, 158, 11, 0.15)', border: '1.5px dashed rgba(245, 158, 11, 0.6)', color: '#f59e0b', fontSize: 10, display: 'grid', placeItems: 'center' }}>
                     🔒
                   </div>
-                  <span style={{ color: '#f59e0b' }}>Đang giữ chỗ (Redis)</span>
+                  <span style={{ color: '#f59e0b' }}>Đang giữ chỗ</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
