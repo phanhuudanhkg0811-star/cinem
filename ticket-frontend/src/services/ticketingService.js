@@ -1,4 +1,4 @@
-import apiClient from '../api/client'
+import { apiClient } from '../api/client'
 
 /**
  * Service to interact with the backend ticketing and seat selection APIs.
@@ -20,6 +20,19 @@ export const ticketingService = {
       console.warn('Backend seat map unavailable, using offline fallback schema:', err.message)
       return getFallbackSeatMap(showtimeId)
     }
+  },
+
+  /**
+   * Tạo đơn đặt vé và lưu vào Database, tự động chuyển trạng thái ghế sang BOOKED.
+   * @param {Object} payload { showtimeId, seatIds, paymentMethod, guestName, guestEmail, guestPhone, fnbItems }
+   * @returns {Promise<Object>}
+   */
+  async createBooking(payload) {
+    const response = await apiClient.post('/v1/bookings', payload)
+    if (response.data && response.data.data) {
+      return response.data.data
+    }
+    return response.data
   }
 }
 

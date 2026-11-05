@@ -8,7 +8,7 @@ import { CINEMAS, vnd, fmtDate, FNB as FALLBACK_FNB } from '../../services/mockD
 import { useAuth } from '../../hooks/useAuth'
 
 export function FnbSelectionPage() {
-  const { showtimeId = '1' } = useParams()
+  const { showtimeId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAuth()
@@ -49,13 +49,18 @@ export function FnbSelectionPage() {
 
   // Load showtime info if missing
   useEffect(() => {
+    if (!showtimeId) {
+      navigate('/')
+      return
+    }
+
     if (!seatMap) {
       ticketingService
         .getShowtimeSeatMap(showtimeId)
         .then((data) => setSeatMap(data))
         .catch((err) => console.error('Failed to load showtime info:', err))
     }
-  }, [showtimeId, seatMap])
+  }, [showtimeId, seatMap, navigate])
 
   // Load F&B menu catalog
   useEffect(() => {
@@ -78,8 +83,8 @@ export function FnbSelectionPage() {
                 item.itemType === 'COMBO'
                   ? 'Bao gồm bắp rang bơ thơm ngon và nước ngọt tươi mát'
                   : item.itemType === 'POPCORN'
-                  ? 'Bắp rang bơ nóng giòn được chế biến trực tiếp tại rạp'
-                  : 'Nước giải khát có ga ướp lạnh phục vụ cùng đá'
+                    ? 'Bắp rang bơ nóng giòn được chế biến trực tiếp tại rạp'
+                    : 'Nước giải khát có ga ướp lạnh phục vụ cùng đá'
             }))
           )
         } else {
@@ -208,32 +213,34 @@ export function FnbSelectionPage() {
 
     setIsSubmitting(true)
 
-    // Simulate booking order creation & confirmation
-    setTimeout(() => {
-      const orderCode = `CNM-${Date.now().toString().slice(-8)}`
-      const result = {
-        orderCode,
-        showtime: seatMap,
-        seats: selectedSeats,
-        fnbItems: Object.entries(cart).map(([id, qty]) => ({
-          ...itemsMap[id],
-          quantity: qty
-        })),
-        seatAmount: totalSeatAmount,
-        fnbAmount: totalFnbAmount,
-        totalAmount: grandTotal,
-        customerName: user?.fullName || guestForm.fullName,
-        customerEmail: user?.email || guestForm.email,
-        customerPhone: user?.phoneNumber || guestForm.phoneNumber,
-        paymentMethod: selectedPayment,
-        paidAt: new Date().toISOString()
-      }
+    const fnbPayload = Object.entries(cart)
+      .filter(([, qty]) => qty > 0)
+      .map(([id, qty]) => ({
+        fnbItemId: Number(id),
+        quantity: qty
+      }))
 
+    const bookingPayload = {
+      showtimeId: Number(showtimeId),
+      seatIds: selectedSeats.map((s) => s.id),
+      paymentMethod: selectedPayment,
+      guestName: !user ? guestForm.fullName.trim() : null,
+      guestPhone: !user ? guestForm.phoneNumber.trim() : null,
+      guestEmail: !user ? guestForm.email.trim() : null,
+      fnbItems: fnbPayload
+    }
+
+    try {
+      const result = await ticketingService.createBooking(bookingPayload)
       setBookingResult(result)
-      setIsSubmitting(false)
       setIsCheckoutOpen(false)
       setIsSuccessOpen(true)
-    }, 1200)
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Không thể tạo đơn đặt vé. Vui lòng thử lại.'
+      showToast(msg)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -315,21 +322,21 @@ export function FnbSelectionPage() {
               <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
                 ✓
               </span>
-              <span>1. Chọn ghế ({selectedSeats.length})</span>
+              <span>Chọn ghế ({selectedSeats.length})</span>
             </button>
             <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
             <span style={{ color: 'var(--gold)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
                 2
               </span>
-              <span>2. Chọn bắp nước</span>
+              <span>Chọn bắp nước</span>
             </span>
             <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
             <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
                 3
               </span>
-              <span>3. Thanh toán</span>
+              <span>Thanh toán</span>
             </span>
           </div>
 
@@ -1227,13 +1234,17 @@ export function FnbSelectionPage() {
                 {bookingResult.orderCode}
               </div>
               <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 8 }}>
-                Phim: <strong>{bookingResult.showtime?.movieTitle}</strong> &bull; Ghế:{' '}
-                <strong>{bookingResult.seats?.map((s) => s.seatCode).join(', ')}</strong>
+                Phim: <strong>{bookingResult.movieTitle || seatMap?.movieTitle}</strong> &bull; Ghế:{' '}
+                <strong>
+                  {bookingResult.tickets && bookingResult.tickets.length > 0
+                    ? bookingResult.tickets.map((t) => t.seatCode).join(', ')
+                    : selectedSeats.map((s) => s.seatCode).join(', ')}
+                </strong>
               </div>
-              {bookingResult.fnbItems?.length > 0 && (
+              {bookingResult.fnbItems && bookingResult.fnbItems.length > 0 && (
                 <div style={{ fontSize: 12, color: 'var(--gold)', marginTop: 4 }}>
                   Kèm bắp nước:{' '}
-                  {bookingResult.fnbItems.map((i) => `${i.name} (×${i.quantity})`).join(', ')}
+                  {bookingResult.fnbItems.map((i) => `${i.itemName} (×${i.quantity})`).join(', ')}
                 </div>
               )}
             </div>
@@ -1250,13 +1261,10 @@ export function FnbSelectionPage() {
               <button
                 type="button"
                 className="btn btn-gold"
-                onClick={() => {
-                  showToast('Đang tải vé điện tử...')
-                  setTimeout(() => navigate('/'), 1200)
-                }}
+                onClick={() => navigate(`/booking/${showtimeId}`)}
                 style={{ flex: 1, height: 44, justifyContent: 'center' }}
               >
-                Tải vé điện tử
+                Xem lại sơ đồ ghế
               </button>
             </div>
           </div>
@@ -1267,3 +1275,4 @@ export function FnbSelectionPage() {
     </div>
   )
 }
+

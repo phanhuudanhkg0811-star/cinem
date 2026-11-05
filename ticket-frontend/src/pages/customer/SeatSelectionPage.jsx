@@ -6,7 +6,7 @@ import { ticketingService } from '../../services/ticketingService'
 import { CINEMAS, vnd, fmtDate } from '../../services/mockData'
 
 export function SeatSelectionPage() {
-  const { showtimeId = '1' } = useParams()
+  const { showtimeId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -24,6 +24,11 @@ export function SeatSelectionPage() {
   }
 
   useEffect(() => {
+    if (!showtimeId) {
+      navigate('/')
+      return
+    }
+
     let isMounted = true
 
     ticketingService
@@ -42,7 +47,7 @@ export function SeatSelectionPage() {
     return () => {
       isMounted = false
     }
-  }, [showtimeId])
+  }, [showtimeId, navigate])
 
   const handleToggleSeat = (seat) => {
     if (seat.status === 'BOOKED' || seat.status === 'BLOCKED') return
