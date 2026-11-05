@@ -22,3 +22,4 @@ public record CreateBookingRequest(
             @NotNull Integer quantity
     ) {}
 }
+

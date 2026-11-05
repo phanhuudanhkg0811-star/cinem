@@ -44,3 +44,4 @@ public record BookingOrderResponse(
             Integer subtotal
     ) {}
 }
+
