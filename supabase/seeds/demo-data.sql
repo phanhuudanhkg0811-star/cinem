@@ -74,6 +74,7 @@ ON CONFLICT (name) DO NOTHING;
 DO $$
 DECLARE
     room1_id BIGINT;
+    room2_id BIGINT;
     r TEXT;
     c INT;
     stype TEXT;
@@ -98,6 +99,18 @@ BEGIN
             END LOOP;
         END LOOP;
     END IF;
+
+    -- Room 02: 3 rows x 10 columns of standard seats (30 seats), matching total_seats.
+    SELECT id INTO room2_id FROM screening_rooms WHERE name = 'Phòng Chiếu 02 (Standard 2D)' LIMIT 1;
+    IF room2_id IS NOT NULL THEN
+        FOREACH r IN ARRAY ARRAY['A', 'B', 'C'] LOOP
+            FOR c IN 1..10 LOOP
+                INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+                VALUES (room2_id, r, c, r || LPAD(c::text, 2, '0'), 'STANDARD', TRUE)
+                ON CONFLICT (room_id, seat_row, seat_column) DO NOTHING;
+            END LOOP;
+        END LOOP;
+    END IF;
 END $$;
 
 -- 5. CONCESSIONS & F&B (PointOfSale)
@@ -114,13 +127,58 @@ INSERT INTO showtimes (movie_id, room_id, start_time, end_time, base_price, stat
 SELECT 
     (SELECT id FROM movies WHERE title LIKE 'Dune%' LIMIT 1),
     (SELECT id FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)' LIMIT 1),
-    CURRENT_DATE + TIME '18:30:00',
-    CURRENT_DATE + TIME '21:16:00',
+    ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + TIME '18:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+    ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + TIME '21:16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
     120000,
     'OPEN_BOOKING'
 WHERE EXISTS (SELECT 1 FROM movies WHERE title LIKE 'Dune%')
   AND EXISTS (SELECT 1 FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)')
 ON CONFLICT DO NOTHING;
+
+-- 6b. MOVIE FORMATS & FILM STRIP DATA (TheaterCatalog)
+INSERT INTO movie_formats (movie_id, format)
+SELECT id, '2D' FROM movies
+ON CONFLICT DO NOTHING;
+
+INSERT INTO movie_formats (movie_id, format)
+SELECT id, 'IMAX' FROM movies WHERE title LIKE 'Dune%'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO movie_genres (movie_id, genre_id)
+SELECT m.id, g.id FROM movies m, genres g
+WHERE m.title LIKE 'Thám Tử Conan%' AND g.slug IN ('hoat-hinh', 'hanh-dong')
+ON CONFLICT DO NOTHING;
+
+-- 7 days of showtimes: Dune in the IMAX room, Conan in the 2D room
+INSERT INTO showtimes (movie_id, room_id, start_time, end_time, base_price, status)
+SELECT m.id, r.id,
+       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh',
+       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh' + INTERVAL '170 minutes',
+       t.price, 'OPEN_BOOKING'
+FROM generate_series(0, 6) AS d(day)
+CROSS JOIN (VALUES (TIME '14:00', 130000), (TIME '21:30', 150000)) AS t(start_at, price)
+JOIN movies m ON m.title LIKE 'Dune%'
+JOIN screening_rooms r ON r.name = 'Phòng Chiếu 01 (IMAX)'
+WHERE NOT EXISTS (
+    SELECT 1 FROM showtimes s
+    WHERE s.movie_id = m.id AND s.room_id = r.id
+      AND s.start_time = (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh'
+);
+
+INSERT INTO showtimes (movie_id, room_id, start_time, end_time, base_price, status)
+SELECT m.id, r.id,
+       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh',
+       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh' + INTERVAL '115 minutes',
+       t.price, 'OPEN_BOOKING'
+FROM generate_series(0, 6) AS d(day)
+CROSS JOIN (VALUES (TIME '10:00', 80000), (TIME '16:00', 90000)) AS t(start_at, price)
+JOIN movies m ON m.title LIKE 'Thám Tử Conan%'
+JOIN screening_rooms r ON r.name = 'Phòng Chiếu 02 (Standard 2D)'
+WHERE NOT EXISTS (
+    SELECT 1 FROM showtimes s
+    WHERE s.movie_id = m.id AND s.room_id = r.id
+      AND s.start_time = (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh'
+);
 
 -- 7. PRICING RULES (RevenueOptimization)
 INSERT INTO pricing_rules (rule_name, room_type, seat_type, surcharge_amount, discount_percentage, applies_on_weekend, peak_start_hour, peak_end_hour, is_active) VALUES

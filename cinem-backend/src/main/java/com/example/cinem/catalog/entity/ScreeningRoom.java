@@ -44,4 +44,13 @@ public class ScreeningRoom {
     @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** Display format derived from the room type: 2D, 3D or IMAX. Not persisted. */
+    public String format() {
+        return switch (roomType) {
+            case "ROOM_3D" -> "3D";
+            case "ROOM_IMAX" -> "IMAX";
+            default -> "2D";
+        };
+    }
 }

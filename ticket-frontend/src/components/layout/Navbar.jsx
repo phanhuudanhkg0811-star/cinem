@@ -4,7 +4,7 @@ import { Icon } from '../common/Icons'
 import { ProfileModal } from '../common/ProfileModal'
 import { useAuth } from '../../hooks/useAuth'
 
-export function Navbar({ onOpenSearch, onOpenFnb }) {
+export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
   const { user, isAuthenticated, logout } = useAuth()
   const [isScrolled, setIsScrolled] = useState(false)
   const [theme, setTheme] = useState(() => {
@@ -58,7 +58,7 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
 
   return (
     <>
-      <header className={`nav ${isScrolled ? 'scrolled' : ''}`} id="nav">
+      <header className={`nav ${isScrolled || solid ? 'scrolled' : ''}`} id="nav">
         <div className="wrap nav-in">
           <Link to="/" className="logo" aria-label="Cinem — trang chủ">
             <span className="logo-mark" aria-hidden="true" />
@@ -77,6 +77,11 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
           </button>
 
           <div className="nav-actions">
+            <Link to="/movies" className="btn btn-ghost btn-sm hide-m">
+              <Icon name="play" />
+              <span className="label">Phim</span>
+            </Link>
+
             <a href="/#dat-ve" className="btn btn-gold btn-sm hide-m">
               <Icon name="ticket" />
               <span className="label">Đặt vé nhanh</span>
@@ -342,6 +347,11 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
           <Icon name="search" />
           <span>Tìm phim</span>
         </button>
+
+        <Link to="/movies" className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)}>
+          <Icon name="play" />
+          <span>Danh sách phim</span>
+        </Link>
 
         <a
           href="/#dat-ve"

@@ -143,14 +143,6 @@ export function HomePage() {
     scrollTo('#dat-ve')
   }
 
-  const handleSelectMovieFromSearch = (movieObj) => {
-    if (movieObj.status === 'NOW_SHOWING') {
-      handlePrefillMovie(movieObj.id)
-    } else {
-      scrollTo('#sap-chieu')
-    }
-  }
-
   return (
     <>
       <Navbar
@@ -186,18 +178,9 @@ export function HomePage() {
           }}
         />
 
-        <NowShowingRail
-          onOpenTrailer={handleOpenTrailer}
-          onBookMovie={handlePrefillMovie}
-        />
+        <NowShowingRail onOpenTrailer={handleOpenTrailer} />
 
-        <ComingSoonList
-          onOpenTrailer={handleOpenTrailer}
-          onMoreInfo={(id) => {
-            const mv = MOVIES.find((x) => x.id === id)
-            showToast(`Thông tin chi tiết phim: "${mv?.title}"`)
-          }}
-        />
+        <ComingSoonList onOpenTrailer={handleOpenTrailer} />
 
         <OffersGrid onCopyCode={handleCopyCode} />
 
@@ -214,7 +197,6 @@ export function HomePage() {
       <SearchModal
         isOpen={activeModal === 'search'}
         onClose={() => setActiveModal(null)}
-        onSelectMovie={handleSelectMovieFromSearch}
         onSelectCinema={handleSelectCinemaFromSearch}
       />
 
