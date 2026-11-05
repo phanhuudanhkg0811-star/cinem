@@ -271,7 +271,7 @@
 }
 
 .ticket-modal-dialog {
-  max-width: 820px;
+  max-width: 840px;
   width: 100%;
   margin: auto;
 }
@@ -315,8 +315,8 @@
   background: #14161d;
   background: linear-gradient(145deg, #181b24 0%, #12141a 100%);
   border-radius: 20px;
-  border: 1px solid rgba(229, 169, 60, 0.25);
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), 0 0 20px rgba(229, 169, 60, 0.08);
+  border: 1px solid rgba(229, 169, 60, 0.3);
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), 0 0 24px rgba(229, 169, 60, 0.1);
   display: flex;
   position: relative;
   overflow: hidden;
@@ -332,7 +332,7 @@
 /* Left/Main Ticket Area */
 .ticket-main {
   flex: 1;
-  padding: 28px 32px;
+  padding: 26px 30px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -343,9 +343,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
-  padding-bottom: 14px;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed rgba(229, 169, 60, 0.2);
 }
 
 .ticket-cinema-brand {
@@ -354,7 +354,7 @@
   gap: 8px;
   font-size: 1.15rem;
   font-weight: 900;
-  letter-spacing: 2px;
+  letter-spacing: 2.5px;
   color: var(--gold, #e5a93c);
   text-transform: uppercase;
 }
@@ -371,21 +371,24 @@
   font-weight: 700;
   padding: 3px 8px;
   background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
   color: #cbd5e1;
 }
 
 .ticket-movie-header {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .ticket-movie-title {
-  font-size: 1.6rem;
+  font-size: 1.38rem;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.3;
   color: #ffffff;
-  margin-bottom: 8px;
-  letter-spacing: -0.3px;
+  margin-bottom: 10px;
+  letter-spacing: -0.2px;
+  text-transform: uppercase;
+  word-break: break-word;
 }
 
 .ticket-badges-row {
@@ -409,23 +412,62 @@
   border: 1px solid rgba(229, 169, 60, 0.4);
 }
 
-.ticket-tag.age {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.4);
-}
-
 .ticket-tag.lang {
   background: rgba(148, 163, 184, 0.15);
-  color: #94a3b8;
+  color: #cbd5e1;
+}
+
+/* Explicit Age Tag - Prevents collision with index.css .age { position: absolute } */
+.ticket-tag-age {
+  position: static !important;
+  top: unset !important;
+  left: unset !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 3px 8px !important;
+  border-radius: 4px !important;
+  font-size: 0.75rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.5px !important;
+  text-transform: uppercase !important;
+  min-width: unset !important;
+  height: auto !important;
+}
+
+.ticket-tag-age.age-P {
+  background: rgba(34, 197, 94, 0.2) !important;
+  color: #4ade80 !important;
+  border: 1px solid rgba(34, 197, 94, 0.45) !important;
+}
+.ticket-tag-age.age-K {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.45) !important;
+}
+.ticket-tag-age.age-T13 {
+  background: rgba(234, 179, 8, 0.2) !important;
+  color: #facc15 !important;
+  border: 1px solid rgba(234, 179, 8, 0.45) !important;
+}
+.ticket-tag-age.age-T16 {
+  background: rgba(249, 115, 22, 0.25) !important;
+  color: #fb923c !important;
+  border: 1px solid rgba(249, 115, 22, 0.5) !important;
+}
+.ticket-tag-age.age-T18 {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #f87171 !important;
+  border: 1px solid rgba(239, 68, 68, 0.5) !important;
 }
 
 /* Info Grid */
 .ticket-details-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 16px 24px;
-  margin-bottom: 24px;
+  gap: 14px 20px;
+  margin-bottom: 20px;
 }
 
 .ticket-detail-item {
@@ -443,13 +485,13 @@
 }
 
 .ticket-detail-val {
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: #f8fafc;
 }
 
 .ticket-detail-val.seat-highlight {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   color: var(--gold, #e5a93c);
   font-weight: 900;
   letter-spacing: 0.5px;
@@ -475,7 +517,7 @@
 
 /* Perforated Divider */
 .ticket-perforation {
-  width: 32px;
+  width: 24px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -485,68 +527,68 @@
 
 .perforation-line {
   position: absolute;
-  top: 16px;
-  bottom: 16px;
+  top: 14px;
+  bottom: 14px;
   width: 2px;
-  border-left: 2px dashed rgba(255, 255, 255, 0.18);
+  border-left: 2px dashed rgba(229, 169, 60, 0.3);
 }
 
 .notch-top {
   position: absolute;
-  top: -16px;
-  width: 32px;
-  height: 32px;
-  background: #0d0e12;
+  top: -14px;
+  width: 26px;
+  height: 26px;
+  background: #12141a;
   border-radius: 50%;
-  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.5);
-  border-bottom: 1px solid rgba(229, 169, 60, 0.2);
+  box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.7);
+  border-bottom: 1px solid rgba(229, 169, 60, 0.25);
 }
 
 .notch-bottom {
   position: absolute;
-  bottom: -16px;
-  width: 32px;
-  height: 32px;
-  background: #0d0e12;
+  bottom: -14px;
+  width: 26px;
+  height: 26px;
+  background: #12141a;
   border-radius: 50%;
-  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.5);
-  border-top: 1px solid rgba(229, 169, 60, 0.2);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+  border-top: 1px solid rgba(229, 169, 60, 0.25);
 }
 
 @media (max-width: 768px) {
   .ticket-perforation {
     width: 100%;
-    height: 32px;
+    height: 24px;
   }
   .perforation-line {
     top: auto;
     bottom: auto;
-    left: 16px;
-    right: 16px;
+    left: 14px;
+    right: 14px;
     width: auto;
     height: 2px;
     border-left: none;
-    border-top: 2px dashed rgba(255, 255, 255, 0.18);
+    border-top: 2px dashed rgba(229, 169, 60, 0.3);
   }
   .notch-top {
-    left: -16px;
+    left: -14px;
     top: 0;
-    border-right: 1px solid rgba(229, 169, 60, 0.2);
+    border-right: 1px solid rgba(229, 169, 60, 0.25);
     border-bottom: none;
   }
   .notch-bottom {
-    right: -16px;
+    right: -14px;
     bottom: 0;
-    border-left: 1px solid rgba(229, 169, 60, 0.2);
+    border-left: 1px solid rgba(229, 169, 60, 0.25);
     border-top: none;
   }
 }
 
 /* Right/Stub QR Code Area */
 .ticket-stub-side {
-  width: 280px;
+  width: 250px;
   background: rgba(0, 0, 0, 0.25);
-  padding: 28px 24px;
+  padding: 24px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -557,23 +599,24 @@
 @media (max-width: 768px) {
   .ticket-stub-side {
     width: 100%;
-    padding: 24px;
+    padding: 20px;
   }
 }
 
 .qr-code-wrapper {
   background: #ffffff;
-  padding: 12px;
+  padding: 10px;
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  margin-bottom: 14px;
-  display: inline-block;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  margin-bottom: 10px;
+  display: inline-flex;
 }
 
 .ticket-scan-hint {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: #94a3b8;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  line-height: 1.3;
 }
 
 .ticket-security-pill {
@@ -581,13 +624,13 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: #22c55e;
   background: rgba(34, 197, 94, 0.1);
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
   border: 1px solid rgba(34, 197, 94, 0.25);
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 /* Ticket Toolbar */

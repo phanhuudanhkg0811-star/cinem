@@ -58,8 +58,9 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
     if (!stubRef.current) return
     setIsExporting(true)
     try {
-      const canvas = await html2canvas(stubRef.current, {
-        scale: 2,
+      const element = stubRef.current
+      const canvas = await html2canvas(element, {
+        scale: 3,
         useCORS: true,
         backgroundColor: '#14161d',
         logging: false
@@ -82,24 +83,68 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
     if (!stubRef.current) return
     setIsExporting(true)
     try {
-      const canvas = await html2canvas(stubRef.current, {
-        scale: 2,
+      const element = stubRef.current
+      const canvas = await html2canvas(element, {
+        scale: 3, // High resolution for vector-like clarity
         useCORS: true,
         backgroundColor: '#14161d',
         logging: false
       })
+
       const imgData = canvas.toDataURL('image/png')
-      const width = canvas.width / 2
-      const height = canvas.height / 2
+
+      // Use standard A5 landscape (210mm x 148mm)
       const pdf = new jsPDF({
-        orientation: width > height ? 'landscape' : 'portrait',
-        unit: 'px',
-        format: [width, height]
+        orientation: 'landscape',
+        unit: 'mm',
+        format: 'a5'
       })
-      pdf.addImage(imgData, 'PNG', 0, 0, width, height)
+
+      const pageWidth = pdf.internal.pageSize.getWidth() // ~210 mm
+      const pageHeight = pdf.internal.pageSize.getHeight() // ~148 mm
+
+      // 1. Fill luxury cinema background
+      pdf.setFillColor(18, 20, 26) // #12141a
+      pdf.rect(0, 0, pageWidth, pageHeight, 'F')
+
+      // 2. Add top branding
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(9)
+      pdf.setTextColor(229, 169, 60) // Gold
+      pdf.text('★  C I N E M   L U X E  •  V É   Đ I Ệ N   T Ử   C H Í N H   T H Ứ C', pageWidth / 2, 14, { align: 'center' })
+
+      // 3. Proportional ticket stub sizing & placement
+      const marginX = 14
+      const maxW = pageWidth - marginX * 2 // 182 mm
+      const maxH = pageHeight - 34 // 114 mm
+      const imgAspect = canvas.width / canvas.height
+
+      let ticketW = maxW
+      let ticketH = ticketW / imgAspect
+      if (ticketH > maxH) {
+        ticketH = maxH
+        ticketW = ticketH * imgAspect
+      }
+
+      const posX = (pageWidth - ticketW) / 2
+      const posY = 19 + (maxH - ticketH) / 2
+
+      pdf.addImage(imgData, 'PNG', posX, posY, ticketW, ticketH, undefined, 'FAST')
+
+      // 4. Add bottom verification notice
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(7.5)
+      pdf.setTextColor(148, 163, 184) // Muted slate
+      pdf.text(
+        'Vui lòng xuất trình mã QR tại cổng kiểm soát vé vào rạp  •  Hotline hỗ trợ: 1900-CINEM  •  www.cinem.vn',
+        pageWidth / 2,
+        pageHeight - 6,
+        { align: 'center' }
+      )
+
       const code = activeTicket?.ticketCode || 'cinem-ticket'
       pdf.save(`Cinem-Ticket-${code}.pdf`)
-      toast.success('Đã xuất vé PDF thành công!')
+      toast.success('Đã xuất vé PDF chuẩn A5 thành công!')
     } catch (err) {
       console.error('Failed to export PDF:', err)
       toast.error('Không thể xuất file PDF. Vui lòng thử lại.')
@@ -143,6 +188,7 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
 
   const qrData = activeTicket?.qrPayload || ticketDetail?.qrPayload || 'CINEM-OFFLINE-TICKET'
   const isCheckedIn = activeTicket?.status === 'CHECKED_IN' || ticketDetail?.status === 'CHECKED_IN'
+  const ageRating = movie.ageRating || 'P'
 
   return (
     <div className="ticket-modal-overlay" onClick={onClose}>
@@ -179,7 +225,7 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
           <div className="ticket-main">
             <div className="ticket-top-banner">
               <div className="ticket-cinema-brand">
-                <span style={{ fontSize: '1.4rem' }}>★</span>
+                <span style={{ fontSize: '1.3rem' }}>★</span>
                 CINEM LUXE
               </div>
               <div className="ticket-top-meta">
@@ -204,7 +250,10 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
               <h2 className="ticket-movie-title">{movie.title || 'Tên phim chiếu rạp'}</h2>
               <div className="ticket-badges-row">
                 <span className="ticket-tag format">{movie.format || '2D'}</span>
-                <span className="ticket-tag age">{movie.ageRating || 'P'}</span>
+                {/* Specific ticket-tag-age class prevents collision with global index.css .age */}
+                <span className={`ticket-tag-age age-${ageRating}`}>
+                  {ageRating}
+                </span>
                 {movie.durationMinutes > 0 && (
                   <span className="ticket-tag lang">{movie.durationMinutes} phút</span>
                 )}
@@ -268,17 +317,17 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
             <div className="qr-code-wrapper">
               <QRCodeSVG
                 value={qrData}
-                size={140}
+                size={120}
                 level="M"
                 includeMargin={false}
               />
             </div>
-            <div className="ticket-scan-hint">Quét mã QR tại cổng kiểm soát vé vào rạp</div>
+            <div className="ticket-scan-hint">Quét mã QR tại cổng soát vé vào rạp</div>
             <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.9rem', color: 'var(--gold, #e5a93c)' }}>
               {activeTicket?.seatCode || 'SEAT'} • {activeTicket?.ticketCode?.split('-').slice(-1)[0] || ''}
             </div>
             <div className="ticket-security-pill">
-              <ShieldCheck size={14} />
+              <ShieldCheck size={13} />
               <span>Chữ ký số HMAC-SHA256</span>
             </div>
           </div>
