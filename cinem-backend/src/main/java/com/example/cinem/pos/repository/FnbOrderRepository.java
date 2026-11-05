@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface FnbOrderRepository extends JpaRepository<FnbOrder, Long> {
     Optional<FnbOrder> findByPosReceiptCode(String posReceiptCode);
+    Optional<FnbOrder> findByBookingOrderId(Long bookingOrderId);
 }

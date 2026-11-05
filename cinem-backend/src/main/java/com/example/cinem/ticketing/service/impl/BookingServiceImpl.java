@@ -1,5 +1,7 @@
 package com.example.cinem.ticketing.service.impl;
 
+import com.example.cinem.catalog.dto.PageResponse;
+import com.example.cinem.catalog.entity.Movie;
 import com.example.cinem.catalog.entity.PhysicalSeat;
 import com.example.cinem.catalog.entity.ScreeningRoom;
 import com.example.cinem.catalog.entity.Showtime;
@@ -17,14 +19,21 @@ import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
 import com.example.cinem.ticketing.dto.BookingOrderResponse;
 import com.example.cinem.ticketing.dto.CreateBookingRequest;
+import com.example.cinem.ticketing.dto.MyBookingOrderSummaryDTO;
+import com.example.cinem.ticketing.dto.TicketDetailResponseDTO;
 import com.example.cinem.ticketing.entity.BookingOrder;
 import com.example.cinem.ticketing.entity.Ticket;
 import com.example.cinem.ticketing.repository.BookingOrderRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
 import com.example.cinem.ticketing.service.BookingService;
 import com.example.cinem.ticketing.service.SeatLockService;
+import com.example.cinem.ticketing.service.TicketSecurityService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +55,7 @@ public class BookingServiceImpl implements BookingService {
     private final FnbItemRepository fnbItemRepository;
     private final FnbOrderRepository fnbOrderRepository;
     private final SeatLockService seatLockService;
+    private final TicketSecurityService ticketSecurityService;
 
     @Override
     @Transactional
@@ -156,23 +166,25 @@ public class BookingServiceImpl implements BookingService {
 
         bookingOrder = bookingOrderRepository.save(bookingOrder);
 
-        // 7. Create Tickets (status = "ISSUED") -> Automatically BLOCKS seats in real-time seat map query!
+        // 7. Create Tickets (status = "ISSUED") with cryptographic HMAC-SHA256 signature
         List<BookingOrderResponse.TicketDetailDTO> ticketDTOs = new ArrayList<>();
 
         for (PhysicalSeat seat : seats) {
+            UUID ticketUuid = UUID.randomUUID();
             String ticketCode = "TCK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-            String qrPayload = "CINEM-TICKET:" + ticketCode + ":" + showtime.getId() + ":" + seat.getSeatCode();
-            String hmacSignature = UUID.randomUUID().toString();
+            TicketSecurityService.HmacQrResult qrResult = ticketSecurityService.generateQrPayload(
+                    ticketUuid, showtime.getId(), seat.getSeatCode());
 
             Ticket ticket = Ticket.builder()
+                    .ticketUuid(ticketUuid)
                     .ticketCode(ticketCode)
                     .bookingOrderId(bookingOrder.getId())
                     .showtime(showtime)
                     .seat(seat)
                     .seatCode(seat.getSeatCode())
                     .unitPrice(seatPrices.get(seat.getId()))
-                    .qrPayload(qrPayload)
-                    .hmacSignature(hmacSignature)
+                    .qrPayload(qrResult.qrPayload())
+                    .hmacSignature(qrResult.hmacSignature())
                     .status("ISSUED")
                     .build();
 
@@ -288,6 +300,193 @@ public class BookingServiceImpl implements BookingService {
                 ticketDTOs,
                 List.of(),
                 bookingOrder.getCreatedAt()
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<MyBookingOrderSummaryDTO> getMyOrders(Long userId, String status, int page, int limit) {
+        int pageIndex = Math.max(0, page - 1);
+        int pageSize = Math.max(1, limit);
+        Pageable pageable = PageRequest.of(pageIndex, pageSize);
+
+        Page<BookingOrder> orderPage;
+        if (status != null && !status.isBlank() && !status.equalsIgnoreCase("ALL")) {
+            orderPage = bookingOrderRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId, status.trim().toUpperCase(), pageable);
+        } else {
+            orderPage = bookingOrderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+        }
+
+        Instant now = Instant.now();
+
+        List<MyBookingOrderSummaryDTO> items = orderPage.getContent().stream().map(order -> {
+            Showtime showtime = order.getShowtime();
+            Movie movie = showtime.getMovie();
+
+            String viewingStatus;
+            if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
+                viewingStatus = "CANCELLED";
+            } else if (showtime.getEndTime() != null && showtime.getEndTime().isBefore(now)) {
+                viewingStatus = "WATCHED";
+            } else if (showtime.getStartTime() != null && showtime.getStartTime().isBefore(now)) {
+                viewingStatus = "WATCHED";
+            } else {
+                viewingStatus = "UPCOMING";
+            }
+
+            List<MyBookingOrderSummaryDTO.TicketInfo> ticketInfos = order.getTickets().stream()
+                    .map(t -> new MyBookingOrderSummaryDTO.TicketInfo(
+                            t.getTicketUuid(),
+                            t.getTicketCode(),
+                            t.getSeatCode(),
+                            t.getSeat() != null ? t.getSeat().getSeatType() : "STANDARD",
+                            t.getUnitPrice(),
+                            t.getStatus(),
+                            t.getQrPayload()
+                    ))
+                    .toList();
+
+            String fnbSummary = fnbOrderRepository.findByBookingOrderId(order.getId())
+                    .map(fnbOrder -> {
+                        List<String> lineSummaries = fnbOrder.getOrderLines().stream()
+                                .map(line -> line.getFnbItem().getItemName() + " x" + line.getQuantity())
+                                .toList();
+                        return String.join(", ", lineSummaries);
+                    })
+                    .orElse(null);
+
+            String format = (movie.getFormats() != null && !movie.getFormats().isEmpty())
+                    ? String.join(", ", movie.getFormats())
+                    : "2D";
+
+            MyBookingOrderSummaryDTO.MovieInfo movieInfo = new MyBookingOrderSummaryDTO.MovieInfo(
+                    movie.getId(),
+                    movie.getTitle(),
+                    movie.getPosterUrl(),
+                    movie.getAgeRating(),
+                    movie.getDurationMinutes(),
+                    format
+            );
+
+            MyBookingOrderSummaryDTO.ShowtimeInfo showtimeInfo = new MyBookingOrderSummaryDTO.ShowtimeInfo(
+                    showtime.getId(),
+                    showtime.getRoom().getName(),
+                    showtime.getRoom().getRoomType(),
+                    showtime.getStartTime(),
+                    showtime.getEndTime()
+            );
+
+            return new MyBookingOrderSummaryDTO(
+                    order.getId(),
+                    order.getOrderCode(),
+                    order.getStatus(),
+                    order.getTotalAmount(),
+                    order.getCreatedAt(),
+                    movieInfo,
+                    showtimeInfo,
+                    ticketInfos,
+                    fnbSummary,
+                    viewingStatus
+            );
+        }).toList();
+
+        return PageResponse.of(items, orderPage);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TicketDetailResponseDTO getTicketDetail(UUID ticketUuid, Long currentUserId, String currentRole) {
+        Ticket ticket = ticketRepository.findByTicketUuid(ticketUuid)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin vé với UUID: " + ticketUuid));
+
+        BookingOrder bookingOrder = bookingOrderRepository.findById(ticket.getBookingOrderId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé tương ứng."));
+
+        // Authorization check: Customer can only view their own tickets. Staff/Admin/Manager can view all.
+        boolean isStaffOrAdmin = currentRole != null && (
+                currentRole.equalsIgnoreCase("ROLE_ADMIN") ||
+                currentRole.equalsIgnoreCase("ADMIN") ||
+                currentRole.equalsIgnoreCase("ROLE_STAFF") ||
+                currentRole.equalsIgnoreCase("STAFF") ||
+                currentRole.equalsIgnoreCase("ROLE_MANAGER") ||
+                currentRole.equalsIgnoreCase("MANAGER")
+        );
+
+        if (!isStaffOrAdmin) {
+            if (bookingOrder.getUserId() == null || !bookingOrder.getUserId().equals(currentUserId)) {
+                throw new AccessDeniedException("Bạn không có quyền truy cập vào thông tin vé này.");
+            }
+        }
+
+        Showtime showtime = ticket.getShowtime();
+        Movie movie = showtime.getMovie();
+
+        String format = (movie.getFormats() != null && !movie.getFormats().isEmpty())
+                ? String.join(", ", movie.getFormats())
+                : "2D";
+
+        TicketDetailResponseDTO.MovieInfo movieInfo = new TicketDetailResponseDTO.MovieInfo(
+                movie.getId(),
+                movie.getTitle(),
+                movie.getPosterUrl(),
+                movie.getBackdropUrl(),
+                movie.getAgeRating(),
+                movie.getDurationMinutes(),
+                format,
+                movie.getLanguage(),
+                movie.getSubtitle()
+        );
+
+        TicketDetailResponseDTO.ShowtimeInfo showtimeInfo = new TicketDetailResponseDTO.ShowtimeInfo(
+                showtime.getId(),
+                showtime.getRoom().getName(),
+                showtime.getRoom().getRoomType(),
+                showtime.getStartTime(),
+                showtime.getEndTime()
+        );
+
+        List<TicketDetailResponseDTO.FnbLineInfo> fnbLines = fnbOrderRepository.findByBookingOrderId(bookingOrder.getId())
+                .map(fnbOrder -> fnbOrder.getOrderLines().stream()
+                        .map(line -> new TicketDetailResponseDTO.FnbLineInfo(
+                                line.getFnbItem().getItemName(),
+                                line.getQuantity(),
+                                line.getFnbItem().getUnitPrice()
+                        ))
+                        .toList())
+                .orElse(List.of());
+
+        String customerName = bookingOrder.getGuestEmail();
+        String customerPhone = bookingOrder.getGuestPhone();
+        String customerEmail = bookingOrder.getGuestEmail();
+
+        if (bookingOrder.getUserId() != null) {
+            User user = userRepository.findById(bookingOrder.getUserId()).orElse(null);
+            if (user != null) {
+                customerName = user.getFullName();
+                customerEmail = user.getEmail();
+                customerPhone = user.getPhoneNumber();
+            }
+        }
+
+        return new TicketDetailResponseDTO(
+                ticket.getTicketUuid(),
+                ticket.getTicketCode(),
+                ticket.getStatus(),
+                ticket.getSeatCode(),
+                ticket.getSeat() != null ? ticket.getSeat().getSeatType() : "STANDARD",
+                ticket.getUnitPrice(),
+                ticket.getQrPayload(),
+                ticket.getHmacSignature(),
+                bookingOrder.getOrderCode(),
+                customerName,
+                customerEmail,
+                customerPhone,
+                movieInfo,
+                showtimeInfo,
+                fnbLines,
+                ticket.getCheckedInAt(),
+                ticket.getGateId(),
+                ticket.getCreatedAt()
         );
     }
 

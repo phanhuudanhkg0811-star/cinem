@@ -4,6 +4,7 @@ import { SeatSelectionPage } from '../pages/customer/SeatSelectionPage'
 import { FnbSelectionPage } from '../pages/customer/FnbSelectionPage'
 import { MoviesPage } from '../pages/customer/MoviesPage'
 import { MovieDetailPage } from '../pages/customer/MovieDetailPage'
+import { BookingHistoryPage } from '../pages/customer/BookingHistoryPage'
 import { AdminRoute } from './AdminRoute'
 import { AdminLayout } from '../components/admin/AdminLayout'
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage'
@@ -23,6 +24,8 @@ export function AppRoutes() {
       <Route path="/booking/:showtimeId/fnb" element={<FnbSelectionPage />} />
       <Route path="/movies" element={<MoviesPage />} />
       <Route path="/movies/:id" element={<MovieDetailPage />} />
+      <Route path="/my-tickets" element={<BookingHistoryPage />} />
+      <Route path="/bookings" element={<Navigate to="/my-tickets" replace />} />
       <Route path="/auth/login" element={<LoginPage />} />
       <Route path="/auth/register" element={<RegisterPage />} />
       <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />

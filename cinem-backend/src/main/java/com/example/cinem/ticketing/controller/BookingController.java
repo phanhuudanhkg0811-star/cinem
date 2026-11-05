@@ -1,14 +1,17 @@
 package com.example.cinem.ticketing.controller;
 
+import com.example.cinem.catalog.dto.PageResponse;
 import com.example.cinem.common.response.ApiResponse;
 import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.ticketing.dto.BookingOrderResponse;
 import com.example.cinem.ticketing.dto.CreateBookingRequest;
+import com.example.cinem.ticketing.dto.MyBookingOrderSummaryDTO;
 import com.example.cinem.ticketing.service.BookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,6 +32,18 @@ public class BookingController {
                 .body(ApiResponse.ok("Đặt vé và thanh toán thành công.", response));
     }
 
+    @GetMapping("/my-orders")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<PageResponse<MyBookingOrderSummaryDTO>>> getMyOrders(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(required = false) String status,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        PageResponse<MyBookingOrderSummaryDTO> response = bookingService.getMyOrders(
+                principal.getId(), status, page, limit);
+        return ResponseEntity.ok(ApiResponse.ok("Lấy lịch sử mua vé thành công.", response));
+    }
+
     @GetMapping("/{orderCode}")
     public ResponseEntity<ApiResponse<BookingOrderResponse>> getBooking(
             @PathVariable String orderCode) {
@@ -36,4 +51,3 @@ public class BookingController {
         return ResponseEntity.ok(ApiResponse.ok("Lấy chi tiết đơn đặt vé thành công.", response));
     }
 }
-

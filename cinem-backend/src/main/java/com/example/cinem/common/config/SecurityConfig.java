@@ -57,7 +57,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/v1/auth/me",
-                                "/api/v1/auth/me"
+                                "/api/v1/auth/me",
+                                "/v1/bookings/my-orders",
+                                "/api/v1/bookings/my-orders",
+                                "/v1/tickets/**",
+                                "/api/v1/tickets/**"
                         ).authenticated()
                         .requestMatchers(
                                 HttpMethod.POST,

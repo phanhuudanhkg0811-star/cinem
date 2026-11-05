@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -27,4 +29,10 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
           AND t.status = 'CHECKED_IN'
     """, nativeQuery = true)
     boolean hasCheckedInTicketForMovie(@Param("userId") Long userId, @Param("movieId") Long movieId);
+
+    Optional<Ticket> findByTicketUuid(UUID ticketUuid);
+
+    Optional<Ticket> findByTicketCode(String ticketCode);
+
+    List<Ticket> findByBookingOrderId(Long bookingOrderId);
 }
