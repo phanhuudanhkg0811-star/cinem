@@ -8,6 +8,19 @@
 SET client_encoding = 'UTF8';
 SET TIME ZONE 'Asia/Ho_Chi_Minh';
 
+-- Ensure required PostgreSQL extensions and search functions exist
+CREATE EXTENSION IF NOT EXISTS unaccent;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE OR REPLACE FUNCTION immutable_unaccent(text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+STRICT
+AS $$ SELECT public.unaccent('public.unaccent', $1) $$;
+
+
 -- --------------------------------------------------------------------
 -- 0. CLEAN RESET (TRUNCATE ALL EXISTING DATA SAFELY)
 -- --------------------------------------------------------------------
