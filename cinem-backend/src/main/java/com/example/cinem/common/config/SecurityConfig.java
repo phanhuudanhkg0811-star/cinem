@@ -63,6 +63,10 @@ public class SecurityConfig {
                                 "/api/v1/auth/**",
                                 "/v1/fnb/**",
                                 "/api/v1/fnb/**",
+                                "/v1/showtimes/**",
+                                "/api/v1/showtimes/**",
+                                "/v1/movies/**",
+                                "/api/v1/movies/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
