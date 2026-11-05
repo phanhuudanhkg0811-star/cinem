@@ -6,6 +6,7 @@ import { fnbService } from '../../services/fnbService'
 import { ticketingService } from '../../services/ticketingService'
 import { CINEMAS, vnd, fmtDate, FNB as FALLBACK_FNB } from '../../services/mockData'
 import { useAuth } from '../../hooks/useAuth'
+import { getClientToken } from '../../utils/sessionToken'
 
 export function FnbSelectionPage() {
   const { showtimeId } = useParams()
@@ -19,11 +20,15 @@ export function FnbSelectionPage() {
   const initialSeatMap = location.state?.seatMap || null
   const selectedSeats = useMemo(() => location.state?.selectedSeats || [], [location.state?.selectedSeats])
   const initialSeatTotal = location.state?.totalSeatAmount || selectedSeats.reduce((sum, s) => sum + (s.price || 0), 0)
+  const clientToken = useMemo(() => location.state?.clientToken || getClientToken(), [location.state?.clientToken])
+  const lockExpiresAt = location.state?.lockExpiresAt || null
 
   const [seatMap, setSeatMap] = useState(initialSeatMap)
   const [fnbItems, setFnbItems] = useState([])
   const [cart, setCart] = useState({}) // { [itemId]: qty }
   const [selectedCategory, setSelectedCategory] = useState('ALL') // 'ALL' | 'COMBO' | 'POPCORN' | 'DRINK'
+  const [remainingSeconds, setRemainingSeconds] = useState(300)
+  const [isTimeoutModalOpen, setIsTimeoutModalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [toastMessage, setToastMessage] = useState('')
 
@@ -61,6 +66,28 @@ export function FnbSelectionPage() {
         .catch((err) => console.error('Failed to load showtime info:', err))
     }
   }, [showtimeId, seatMap, navigate])
+
+  // Countdown timer based on Redis lock expiration
+  useEffect(() => {
+    if (!lockExpiresAt || selectedSeats.length === 0) {
+      return
+    }
+
+    const updateTimer = () => {
+      const now = Date.now()
+      const diffSeconds = Math.max(0, Math.floor((lockExpiresAt - now) / 1000))
+      setRemainingSeconds(diffSeconds)
+
+      if (diffSeconds <= 0) {
+        setIsTimeoutModalOpen(true)
+      }
+    }
+
+    updateTimer()
+    const timerInterval = setInterval(updateTimer, 1000)
+
+    return () => clearInterval(timerInterval)
+  }, [lockExpiresAt, selectedSeats.length])
 
   // Load F&B menu catalog
   useEffect(() => {
@@ -181,7 +208,9 @@ export function FnbSelectionPage() {
       state: {
         showtimeId,
         seatMap,
-        selectedSeats
+        selectedSeats,
+        clientToken,
+        lockExpiresAt
       }
     })
   }
@@ -223,6 +252,7 @@ export function FnbSelectionPage() {
     const bookingPayload = {
       showtimeId: Number(showtimeId),
       seatIds: selectedSeats.map((s) => s.id),
+      clientToken,
       paymentMethod: selectedPayment,
       guestName: !user ? guestForm.fullName.trim() : null,
       guestPhone: !user ? guestForm.phoneNumber.trim() : null,
@@ -305,39 +335,65 @@ export function FnbSelectionPage() {
             </div>
           </div>
 
-          {/* Stepper Navigation */}
-          <div className="hide-m" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
-            <button
-              type="button"
-              onClick={handleBackToSeats}
-              style={{
-                color: 'var(--muted)',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                cursor: 'pointer'
-              }}
-            >
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
-                ✓
+          {/* Stepper Navigation & Countdown Timer */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+            {lockExpiresAt && selectedSeats.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '6px 14px',
+                  borderRadius: 20,
+                  background: remainingSeconds <= 60 ? 'rgba(239, 68, 68, 0.18)' : 'rgba(229, 169, 60, 0.12)',
+                  border: `1.5px solid ${remainingSeconds <= 60 ? '#ef4444' : 'var(--gold)'}`,
+                  color: remainingSeconds <= 60 ? '#f87171' : 'var(--gold)',
+                  fontWeight: 800,
+                  fontSize: 14,
+                  animation: remainingSeconds <= 60 ? 'pulse 1s infinite' : 'none'
+                }}
+              >
+                <Icon name="clock" style={{ width: 16, height: 16 }} />
+                <span>
+                  Giữ chỗ: {Math.floor(remainingSeconds / 60).toString().padStart(2, '0')}:
+                  {(remainingSeconds % 60).toString().padStart(2, '0')}
+                </span>
+              </div>
+            )}
+
+            <div className="hide-m" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
+              <button
+                type="button"
+                onClick={handleBackToSeats}
+                style={{
+                  color: 'var(--muted)',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  cursor: 'pointer'
+                }}
+              >
+                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
+                  ✓
+                </span>
+                <span>Chọn ghế ({selectedSeats.length})</span>
+              </button>
+              <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+              <span style={{ color: 'var(--gold)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
+                  2
+                </span>
+                <span>Chọn bắp nước</span>
               </span>
-              <span>Chọn ghế ({selectedSeats.length})</span>
-            </button>
-            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
-            <span style={{ color: 'var(--gold)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
-                2
+              <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+              <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                  3
+                </span>
+                <span>Thanh toán</span>
               </span>
-              <span>Chọn bắp nước</span>
-            </span>
-            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
-            <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
-                3
-              </span>
-              <span>Thanh toán</span>
-            </span>
+            </div>
           </div>
 
           <div className="hide-m">
@@ -1267,6 +1323,52 @@ export function FnbSelectionPage() {
                 Xem lại sơ đồ ghế
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Timeout Modal */}
+      {isTimeoutModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0, 0, 0, 0.8)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20
+          }}
+        >
+          <div
+            style={{
+              background: '#161f30',
+              border: '1px solid var(--line)',
+              borderRadius: 20,
+              padding: 32,
+              maxWidth: 420,
+              width: '100%',
+              textAlign: 'center',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6)'
+            }}
+          >
+            <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
+              <Icon name="clock" style={{ width: 28, height: 28 }} />
+            </div>
+            <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 10 }}>Hết thời gian giữ chỗ!</h3>
+            <p style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 24 }}>
+              Thời gian giữ ghế 5 phút của bạn đã hết. Các ghế bạn chọn đã được mở lại cho khách hàng khác.
+            </p>
+            <button
+              type="button"
+              className="btn btn-gold"
+              onClick={() => navigate(`/booking/${showtimeId}`)}
+              style={{ width: '100%', height: 46, fontSize: 15, fontWeight: 700, borderRadius: 12 }}
+            >
+              Quay lại chọn ghế
+            </button>
           </div>
         </div>
       )}

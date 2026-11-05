@@ -22,6 +22,7 @@ import com.example.cinem.ticketing.entity.Ticket;
 import com.example.cinem.ticketing.repository.BookingOrderRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
 import com.example.cinem.ticketing.service.BookingService;
+import com.example.cinem.ticketing.service.SeatLockService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,12 +45,13 @@ public class BookingServiceImpl implements BookingService {
     private final UserRepository userRepository;
     private final FnbItemRepository fnbItemRepository;
     private final FnbOrderRepository fnbOrderRepository;
+    private final SeatLockService seatLockService;
 
     @Override
     @Transactional
     public BookingOrderResponse createBooking(CreateBookingRequest request, Long userId) {
-        log.info("Processing booking for showtimeId={}, seatCount={}, userId={}",
-                request.showtimeId(), request.seatIds().size(), userId);
+        log.info("Processing booking for showtimeId={}, seatCount={}, userId={}, clientToken={}",
+                request.showtimeId(), request.seatIds().size(), userId, request.clientToken());
 
         Showtime showtime = showtimeRepository.findByIdWithDetails(request.showtimeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy suất chiếu với ID: " + request.showtimeId()));
@@ -58,7 +60,7 @@ public class BookingServiceImpl implements BookingService {
         int basePrice = (showtime.getBasePrice() != null) ? showtime.getBasePrice() : 90000;
         int roomSurcharge = calculateRoomSurcharge(room.getRoomType());
 
-        // 1. Anti double-booking validation
+        // 1. Anti double-booking validation (PostgreSQL)
         Set<Long> alreadyBookedSeatIds = ticketRepository.findBookedSeatIdsByShowtimeId(showtime.getId());
         List<PhysicalSeat> seats = physicalSeatRepository.findAllById(request.seatIds());
         if (seats.size() != request.seatIds().size()) {
@@ -71,6 +73,15 @@ public class BookingServiceImpl implements BookingService {
             }
             if (alreadyBookedSeatIds.contains(seat.getId())) {
                 throw new ConflictException("Ghế " + seat.getSeatCode() + " vừa được khách hàng khác đặt mua. Vui lòng chọn ghế khác.");
+            }
+        }
+
+        // 1.1 Kiểm tra quyền sở hữu Lock trên Redis: Đảm bảo không bị người khác giữ
+        Map<Long, String> activeLocks = seatLockService.getActiveLocks(showtime.getId());
+        for (PhysicalSeat seat : seats) {
+            String lockHolder = activeLocks.get(seat.getId());
+            if (lockHolder != null && (request.clientToken() == null || !request.clientToken().equals(lockHolder))) {
+                throw new ConflictException("Ghế " + seat.getSeatCode() + " đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.");
             }
         }
 
@@ -205,6 +216,9 @@ public class BookingServiceImpl implements BookingService {
             }
             fnbOrderRepository.save(fnbOrder);
         }
+
+        // 9. Giải phóng Redis Seat Lock sau khi đã phát hành vé thành công
+        seatLockService.releaseLocksForBooking(showtime.getId(), request.seatIds());
 
         log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode, totalAmount);
 

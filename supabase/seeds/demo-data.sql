@@ -1,210 +1,412 @@
 -- ====================================================================
--- CINEM CINEMA SYSTEM - DEMO & SEED DATA (V2 - SAD Bounded Contexts)
--- Seed Script: demo-data.sql
+-- CINEM CINEMA SYSTEM - MASTER DEMO & SEED DATA (FULL CATALOG & FEATURES)
+-- Seed Script: supabase/seeds/demo-data.sql
+-- Description: Complete seed data for local testing, frontend catalog,
+--              booking flows, distributed seat locking, and POS concessions.
 -- ====================================================================
 
--- 1. USERS (IdentityAccess)
+SET client_encoding = 'UTF8';
+SET TIME ZONE 'Asia/Ho_Chi_Minh';
+
+-- --------------------------------------------------------------------
+-- 0. CLEAN RESET (TRUNCATE ALL EXISTING DATA SAFELY)
+-- --------------------------------------------------------------------
+TRUNCATE TABLE 
+    tickets,
+    payment_transactions,
+    fnb_order_lines,
+    fnb_orders,
+    booking_orders,
+    showtimes,
+    physical_seats,
+    screening_rooms,
+    movie_genres,
+    movie_reviews,
+    review_ai_summaries,
+    movies,
+    genres,
+    fnb_items,
+    coupons,
+    pricing_rules,
+    loyalty_transactions,
+    loyalty_accounts,
+    chat_messages,
+    chat_sessions,
+    knowledge_embeddings,
+    knowledge_documents,
+    audit_logs,
+    refresh_tokens,
+    users
+RESTART IDENTITY CASCADE;
+
+-- --------------------------------------------------------------------
+-- 1. USERS & IDENTITY (IdentityAccess)
 -- Default password: password123 (BCrypt hash)
-INSERT INTO users (email, password_hash, full_name, phone_number, role, status) VALUES
-    ('admin@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'System Administrator', '0901234567', 'ROLE_ADMIN', 'ACTIVE'),
-    ('manager@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Cinema Operations Manager', '0902345678', 'ROLE_STAFF', 'ACTIVE'),
-    ('staff@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Ticket Check-in Staff', '0903456789', 'ROLE_STAFF', 'ACTIVE'),
-    ('customer@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Phan Huu Danh (Customer)', '0909876543', 'ROLE_CUSTOMER', 'ACTIVE')
-ON CONFLICT (email) DO NOTHING;
+-- --------------------------------------------------------------------
+INSERT INTO users (id, email, password_hash, full_name, phone_number, role, status, auth_provider) VALUES
+    (1, 'admin@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'System Administrator', '0901234567', 'ROLE_ADMIN', 'ACTIVE', 'LOCAL'),
+    (2, 'manager@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Quản Lý Cụm Rạp Cinem', '0902345678', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
+    (3, 'staff@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Nhân Viên Soát Vé & Quầy', '0903456789', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
+    (4, 'customer@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Phan Hữu Danh (Gold Member)', '0909876543', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
+    (5, 'customer2@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Nguyễn Thị Mai', '0918765432', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL');
 
+SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
+
+-- --------------------------------------------------------------------
 -- 2. LOYALTY ACCOUNTS (CustomerEngagement)
-INSERT INTO loyalty_accounts (user_id, current_points, membership_tier)
-SELECT id, 150, 'GOLD' FROM users WHERE email = 'customer@cinem.vn'
-ON CONFLICT (user_id) DO NOTHING;
+-- --------------------------------------------------------------------
+INSERT INTO loyalty_accounts (user_id, current_points, membership_tier) VALUES
+    (4, 250, 'GOLD'),
+    (5, 60, 'SILVER');
 
--- 3. GENRES & MOVIES (TheaterCatalog)
-INSERT INTO genres (name, slug) VALUES
-    ('Hành Động', 'hanh-dong'),
-    ('Khoa Học Viễn Tưởng', 'khoa-hoc-vien-tuong'),
-    ('Hoạt Hình', 'hoat-hinh'),
-    ('Kinh Dị', 'kinh-di'),
-    ('Tình Cảm', 'tinh-cam'),
-    ('Hài Hước', 'hai-huoc')
-ON CONFLICT (slug) DO NOTHING;
+-- --------------------------------------------------------------------
+-- 3. GENRES (TheaterCatalog)
+-- --------------------------------------------------------------------
+INSERT INTO genres (id, name, slug) VALUES
+    (1, 'Hành Động', 'hanh-dong'),
+    (2, 'Khoa Học Viễn Tưởng', 'khoa-hoc-vien-tuong'),
+    (3, 'Hoạt Hình', 'hoat-hinh'),
+    (4, 'Kinh Dị', 'kinh-di'),
+    (5, 'Tình Cảm', 'tinh-cam'),
+    (6, 'Hài Hước', 'hai-huoc'),
+    (7, 'Tâm Lý', 'tam-ly'),
+    (8, 'Phiêu Lưu', 'phieu-luu'),
+    (9, 'Trinh Thám', 'trinh-tham'),
+    (10, 'Gia Đình', 'gia-dinh');
 
-INSERT INTO movies (title, synopsis, duration_minutes, release_date, age_rating, poster_url, trailer_url, status) VALUES
+SELECT setval('genres_id_seq', (SELECT MAX(id) FROM genres));
+
+-- --------------------------------------------------------------------
+-- 4. MOVIES (Full Movie Detail Catalog)
+-- --------------------------------------------------------------------
+INSERT INTO movies (id, title, synopsis, duration_minutes, release_date, age_rating, poster_url, trailer_url, status) VALUES
     (
+        1,
         'Dune: Hành Tinh Cát - Phần Hai',
-        'Paul Atreides hợp tác với Chani và người Fremen trong khi tìm cách trả thù những kẻ đã hủy diệt gia đình anh.',
+        'Paul Atreides hợp tác cùng Chani và người Fremen trên hành trình báo thù những kẻ đã hủy diệt gia đình anh. Đứng trước sự giằng xé giữa tình yêu định mệnh và tương lai của vũ trụ, Paul buộc phải đưa ra quyết định ngăn chặn viễn cảnh tận thế khốc liệt mà chỉ mình anh có thể thấy trước.',
         166,
-        '2026-10-15',
+        CURRENT_DATE - INTERVAL '15 days',
         'T16',
         'https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=800',
         'https://www.youtube.com/watch?v=Way9Dexny3w',
         'NOW_SHOWING'
     ),
     (
+        2,
         'Thám Tử Conan: Ngôi Sao 5 Cánh 1 Triệu Đô',
-        'Cuộc đối đầu kịch tính tại Hakodate giữa siêu trộm Kaito Kid và thám tử miền Tây Hattori Heiji.',
+        'Một thông báo từ Kaito Kid gửi đến nhà tài phiệt Onoe ở Hakodate, Hokkaido với mục tiêu là thanh kiếm Nhật Bản cổ. Cuộc so tài suy luận và hành động nảy lửa giữa Conan, siêu trộm Kaito Kid và thám tử miền Tây Hattori Heiji chính thức bùng nổ.',
         110,
-        '2026-10-20',
+        CURRENT_DATE - INTERVAL '10 days',
         'K',
         'https://images.unsplash.com/photo-1578632767115-351597cf2477?q=80&w=800',
         'https://www.youtube.com/watch?v=kR2w5eMhK8g',
         'NOW_SHOWING'
     ),
     (
+        3,
+        'Mai',
+        'Mai là người phụ nữ làm nghề mát-xa trị liệu chịu nhiều tổn thương và định kiến xã hội. Cuộc sống của cô bước sang trang mới khi gặp Dương - chàng nhạc công đào hoa kém tuổi sống cùng chung cư. Cả hai cùng vượt qua mặc cảm để tìm kiếm hạnh phúc đích thực.',
+        131,
+        CURRENT_DATE - INTERVAL '8 days',
+        'T18',
+        'https://images.unsplash.com/photo-1485846234645-a62644f84728?q=80&w=800',
+        'https://www.youtube.com/watch?v=8ZpZ2q6U04w',
+        'NOW_SHOWING'
+    ),
+    (
+        4,
+        'Quật Mộ Trùng Ma (Exhuma)',
+        'Hai pháp sư trừ tà trẻ tuổi cùng một thầy phong thủy địa lý hàng đầu và một chuyên gia tang lễ bắt tay khai quật một ngôi mộ bí ẩn tại vùng núi hẻo lánh nhằm cứu nguy cho gia tộc giàu có, vô tình đánh thức một thực thể tà ác nghìn năm tuổi.',
+        134,
+        CURRENT_DATE - INTERVAL '5 days',
+        'T18',
+        'https://images.unsplash.com/photo-1509281373149-e957c6296406?q=80&w=800',
+        'https://www.youtube.com/watch?v=E3hT_i9n_O8',
+        'NOW_SHOWING'
+    ),
+    (
+        5,
+        'Kung Fu Panda 4',
+        'Gấu Po được định mệnh lựa chọn trở thành Thủ lĩnh Tinh thần của Thung lũng Bình Yên. Po phải nhanh chóng tìm kiếm người kế vị Thần Long Đại Hiệp mới và đối đầu với mụ phù thủy phản diện Tắc Kè Hoa có khả năng biến hình nguy hiểm.',
+        94,
+        CURRENT_DATE - INTERVAL '2 days',
+        'P',
+        'https://images.unsplash.com/photo-1578632767115-351597cf2477?q=80&w=800',
+        'https://www.youtube.com/watch?v=_inKs4eeHiI',
+        'NOW_SHOWING'
+    ),
+    (
+        6,
         'Spider-Man: Beyond the Spider-Verse',
-        'Phần tiếp theo của hành trình du hành đa vũ trụ của Người Nhện Miles Morales.',
+        'Chương kết bùng nổ của bộ ba phim Người Nhện đa vũ trụ từng đoạt giải Oscar. Miles Morales bị giam cầm tại Earth-42 đối đầu với chính bản thể Prowler của mình, trong khi Gwen Stacy cùng liên minh Người Nhện vượt không gian để giải cứu bạn thân.',
         140,
-        '2026-11-20',
+        CURRENT_DATE + INTERVAL '14 days',
         'P',
         'https://images.unsplash.com/photo-1635805737707-575885ab0820?q=80&w=800',
         'https://www.youtube.com/watch?v=cqGjhVJWtEg',
         'COMING_SOON'
-    )
-ON CONFLICT DO NOTHING;
+    ),
+    (
+        7,
+        'Godzilla x Kong: Đế Chế Mới',
+        'Một thế lực tàn bạo trỗi dậy từ lòng Trái Đất rỗng đe dọa sự sống còn của thế giới Titan và loài người. Hai quái thú hùng mạnh Kong và Godzilla phải bỏ qua hiềm khích đối đầu để cùng kề vai tác chiến bảo vệ sự cân bằng của hành tinh.',
+        115,
+        CURRENT_DATE + INTERVAL '21 days',
+        'T13',
+        'https://images.unsplash.com/photo-1563089145-599997674d42?q=80&w=800',
+        'https://www.youtube.com/watch?v=lV1OOlGwExg',
+        'COMING_SOON'
+    ),
+    (
+        8,
+        'Lật Mặt 7: Một Điều Ước',
+        'Câu chuyện cảm động về tình mẫu tử của người mẹ 73 tuổi cùng năm người con đã trưởng thành. Bi kịch gia đình xảy đến khi bà bị tai nạn, đặt ra bài toán trăn trở về chữ hiếu giữa cuộc sống mưu sinh bộn bề nơi đô thị.',
+        138,
+        CURRENT_DATE + INTERVAL '30 days',
+        'K',
+        'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?q=80&w=800',
+        'https://www.youtube.com/watch?v=73_1biulkYk',
+        'COMING_SOON'
+    );
 
-INSERT INTO movie_genres (movie_id, genre_id)
-SELECT m.id, g.id FROM movies m, genres g 
-WHERE m.title LIKE 'Dune%' AND g.slug IN ('hanh-dong', 'khoa-hoc-vien-tuong')
-ON CONFLICT DO NOTHING;
+SELECT setval('movies_id_seq', (SELECT MAX(id) FROM movies));
 
--- 4. SCREENING ROOMS & PHYSICAL SEATS (TheaterCatalog)
-INSERT INTO screening_rooms (name, room_type, total_seats, status) VALUES
-    ('Phòng Chiếu 01 (IMAX)', 'ROOM_IMAX', 40, 'ACTIVE'),
-    ('Phòng Chiếu 02 (Standard 2D)', 'ROOM_2D', 30, 'ACTIVE')
-ON CONFLICT (name) DO NOTHING;
+-- --------------------------------------------------------------------
+-- 5. MOVIE - GENRE MAPPINGS
+-- --------------------------------------------------------------------
+INSERT INTO movie_genres (movie_id, genre_id) VALUES
+    (1, 1), (1, 2), (1, 8), -- Dune: Hành Động, Khoa Học Viễn Tưởng, Phiêu Lưu
+    (2, 3), (2, 9), (2, 8), -- Conan: Hoạt Hình, Trinh Thám, Phiêu Lưu
+    (3, 5), (3, 7),         -- Mai: Tình Cảm, Tâm Lý
+    (4, 4), (4, 9),         -- Quật Mộ Trùng Ma: Kinh Dị, Trinh Thám
+    (5, 3), (5, 6), (5, 1), -- Kung Fu Panda 4: Hoạt Hình, Hài Hước, Hành Động
+    (6, 3), (6, 1), (6, 2), -- Spider-Man: Hoạt Hình, Hành Động, Khoa Học Viễn Tưởng
+    (7, 1), (7, 2), (7, 8), -- Godzilla x Kong: Hành Động, Khoa Học Viễn Tưởng, Phiêu Lưu
+    (8, 10), (8, 7);        -- Lật Mặt 7: Gia Đình, Tâm Lý
 
+-- --------------------------------------------------------------------
+-- 6. MOVIE REVIEWS & AI SUMMARIES (TheaterCatalog & CustomerEngagement)
+-- --------------------------------------------------------------------
+INSERT INTO movie_reviews (movie_id, user_id, rating_stars, review_text, is_verified_buyer, sentiment_score) VALUES
+    (1, 4, 5, 'Hình ảnh IMAX sắc nét choáng ngợp, âm thanh Hans Zimmer rung chuyển cả rạp. Một kiệt tác điện ảnh sci-fi xuất sắc nhất năm!', TRUE, 0.95),
+    (1, 5, 5, 'Denis Villeneuve đã làm quá tốt. Diễn xuất của Timothée Chalamet và Zendaya cực kỳ thuyết phục.', TRUE, 0.92),
+    (2, 4, 4, 'Cốt truyện Hakodate phá án kịch tính, màn đấu kiếm giữa Heiji và Kaito Kid rất mãn nhãn.', TRUE, 0.82),
+    (3, 5, 5, 'Phim xúc động, khắc họa chân thực thân phận phụ nữ và những áp lực gia đình. Diễn xuất Phương Anh Đào chạm đến trái tim.', TRUE, 0.88),
+    (4, 4, 5, 'Yếu tố phong thủy và tâm linh Hàn Quốc được làm rất tỉ mỉ, không khí rùng rợn đến nghẹt thở.', TRUE, 0.89);
+
+INSERT INTO review_ai_summaries (movie_id, summary_text, pros_cons_json, total_analyzed_reviews) VALUES
+    (
+        1,
+        'Dune: Phần Hai nhận được phản hồi bùng nổ với 96% đánh giá tích cực. Khán giả ca ngợi hiệu ứng kỹ xảo hình ảnh hùng vĩ, âm thanh vòm đỉnh cao và cốt truyện triết lý sâu sắc.',
+        '{"pros": ["Kỹ xảo IMAX choáng ngợp", "Âm nhạc xuất sắc", "Diễn xuất đỉnh cao"], "cons": ["Thời lượng 166 phút khá dài"]}'::jsonb,
+        2
+    ),
+    (
+        2,
+        'Phim được cộng đồng người hâm mộ anime đánh giá cao về nhịp độ nhanh, hình ảnh rực rỡ và các pha hành động nghẹt thở tại Hakodate.',
+        '{"pros": ["Màn tương tác thú vị giữa Conan, Kid và Heiji", "Đồ họa đẹp mắt"], "cons": ["Phần suy luận vụ án hơi nhanh"]}'::jsonb,
+        1
+    );
+
+-- --------------------------------------------------------------------
+-- 7. SCREENING ROOMS & PHYSICAL SEATS (TheaterCatalog)
+-- --------------------------------------------------------------------
+INSERT INTO screening_rooms (id, name, room_type, total_seats, status) VALUES
+    (1, 'Phòng Chiếu 01 (IMAX)', 'ROOM_IMAX', 40, 'ACTIVE'),
+    (2, 'Phòng Chiếu 02 (Standard 2D)', 'ROOM_2D', 30, 'ACTIVE'),
+    (3, 'Phòng Chiếu 03 (Gold Class 3D)', 'ROOM_3D', 24, 'ACTIVE');
+
+SELECT setval('screening_rooms_id_seq', (SELECT MAX(id) FROM screening_rooms));
+
+-- Room 1: 40 seats (A, B Standard; C VIP; D Sweetbox)
 DO $$
 DECLARE
-    room1_id BIGINT;
-    room2_id BIGINT;
     r TEXT;
     c INT;
     stype TEXT;
     scode TEXT;
 BEGIN
-    SELECT id INTO room1_id FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)' LIMIT 1;
-    IF room1_id IS NOT NULL THEN
-        FOREACH r IN ARRAY ARRAY['A', 'B', 'C', 'D'] LOOP
-            FOR c IN 1..10 LOOP
-                scode := r || LPAD(c::text, 2, '0'); -- e.g. "A01", "C08"
-                IF r IN ('A', 'B') THEN
-                    stype := 'STANDARD';
-                ELSIF r = 'C' THEN
-                    stype := 'VIP';
-                ELSE
-                    stype := 'SWEETBOX';
-                END IF;
-                
-                INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
-                VALUES (room1_id, r, c, scode, stype, TRUE)
-                ON CONFLICT (room_id, seat_row, seat_column) DO NOTHING;
-            END LOOP;
+    FOREACH r IN ARRAY ARRAY['A', 'B', 'C', 'D'] LOOP
+        FOR c IN 1..10 LOOP
+            scode := r || LPAD(c::text, 2, '0');
+            IF r IN ('A', 'B') THEN
+                stype := 'STANDARD';
+            ELSIF r = 'C' THEN
+                stype := 'VIP';
+            ELSE
+                stype := 'SWEETBOX';
+            END IF;
+            
+            INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+            VALUES (1, r, c, scode, stype, TRUE);
         END LOOP;
-    END IF;
-
-    -- Room 02: 3 rows x 10 columns of standard seats (30 seats), matching total_seats.
-    SELECT id INTO room2_id FROM screening_rooms WHERE name = 'Phòng Chiếu 02 (Standard 2D)' LIMIT 1;
-    IF room2_id IS NOT NULL THEN
-        FOREACH r IN ARRAY ARRAY['A', 'B', 'C'] LOOP
-            FOR c IN 1..10 LOOP
-                INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
-                VALUES (room2_id, r, c, r || LPAD(c::text, 2, '0'), 'STANDARD', TRUE)
-                ON CONFLICT (room_id, seat_row, seat_column) DO NOTHING;
-            END LOOP;
-        END LOOP;
-    END IF;
+    END LOOP;
 END $$;
 
--- 5. CONCESSIONS & F&B (PointOfSale)
-INSERT INTO fnb_items (item_name, item_type, unit_price, stock_quantity, image_url, is_available) VALUES
-    ('Bắp Rang Bơ (Ngọt)', 'POPCORN', 55000, 200, 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?q=80&w=600', TRUE),
-    ('Bắp Rang Bơ (Phô Mai)', 'POPCORN', 65000, 150, 'https://images.unsplash.com/photo-1505686994434-e3cc5abf1330?q=80&w=600', TRUE),
-    ('Coca-Cola Lạnh (Size L)', 'DRINK', 35000, 300, 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?q=80&w=600', TRUE),
-    ('Combo Solo (1 Bắp Ngọt + 1 Nước)', 'COMBO', 80000, 100, 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?q=80&w=600', TRUE),
-    ('Combo Couple (1 Bắp Lớn + 2 Nước)', 'COMBO', 115000, 80, 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?q=80&w=600', TRUE)
-ON CONFLICT DO NOTHING;
+-- Room 2: 30 seats (A, B Standard; C VIP)
+DO $$
+DECLARE
+    r TEXT;
+    c INT;
+    stype TEXT;
+    scode TEXT;
+BEGIN
+    FOREACH r IN ARRAY ARRAY['A', 'B', 'C'] LOOP
+        FOR c IN 1..10 LOOP
+            scode := r || LPAD(c::text, 2, '0');
+            IF r IN ('A', 'B') THEN
+                stype := 'STANDARD';
+            ELSE
+                stype := 'VIP';
+            END IF;
+            
+            INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+            VALUES (2, r, c, scode, stype, TRUE);
+        END LOOP;
+    END LOOP;
+END $$;
 
--- 6. SHOWTIMES (TheaterCatalog)
-INSERT INTO showtimes (movie_id, room_id, start_time, end_time, base_price, status)
-SELECT 
-    (SELECT id FROM movies WHERE title LIKE 'Dune%' LIMIT 1),
-    (SELECT id FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)' LIMIT 1),
-    ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + TIME '18:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
-    ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + TIME '21:16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
-    120000,
-    'OPEN_BOOKING'
-WHERE EXISTS (SELECT 1 FROM movies WHERE title LIKE 'Dune%')
-  AND EXISTS (SELECT 1 FROM screening_rooms WHERE name = 'Phòng Chiếu 01 (IMAX)')
-ON CONFLICT DO NOTHING;
+-- Room 3: 24 seats (A, B VIP; C Sweetbox)
+DO $$
+DECLARE
+    r TEXT;
+    c INT;
+    stype TEXT;
+    scode TEXT;
+BEGIN
+    FOREACH r IN ARRAY ARRAY['A', 'B', 'C'] LOOP
+        FOR c IN 1..8 LOOP
+            scode := r || LPAD(c::text, 2, '0');
+            IF r IN ('A', 'B') THEN
+                stype := 'VIP';
+            ELSE
+                stype := 'SWEETBOX';
+            END IF;
+            
+            INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+            VALUES (3, r, c, scode, stype, TRUE);
+        END LOOP;
+    END LOOP;
+END $$;
 
--- 6b. MOVIE FORMATS & FILM STRIP DATA (TheaterCatalog)
+-- --------------------------------------------------------------------
+-- 8. SHOWTIMES (TheaterCatalog)
+-- Dynamic showtimes for Today, Tomorrow, and Next Day
+-- --------------------------------------------------------------------
+INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status) VALUES
+    -- Hôm nay (CURRENT_DATE)
+    (1, 1, 1, CURRENT_DATE + TIME '18:30:00', CURRENT_DATE + TIME '21:16:00', 120000, 'OPEN_BOOKING'),
+    (2, 2, 2, CURRENT_DATE + TIME '19:00:00', CURRENT_DATE + TIME '20:50:00', 90000, 'OPEN_BOOKING'),
+    (3, 1, 1, CURRENT_DATE + TIME '21:45:00', CURRENT_DATE + TIME '24:00:00' + INTERVAL '31 minutes', 120000, 'OPEN_BOOKING'),
+    (4, 3, 2, CURRENT_DATE + TIME '15:30:00', CURRENT_DATE + TIME '17:41:00', 90000, 'OPEN_BOOKING'),
+    (5, 4, 3, CURRENT_DATE + TIME '20:00:00', CURRENT_DATE + TIME '22:14:00', 110000, 'OPEN_BOOKING'),
+    (6, 5, 2, CURRENT_DATE + TIME '21:15:00', CURRENT_DATE + TIME '22:49:00', 90000, 'OPEN_BOOKING'),
+
+    -- Ngày mai (CURRENT_DATE + 1)
+    (7, 2, 2, CURRENT_DATE + INTERVAL '1 day' + TIME '10:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '11:50:00', 90000, 'OPEN_BOOKING'),
+    (8, 1, 1, CURRENT_DATE + INTERVAL '1 day' + TIME '14:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '16:46:00', 120000, 'OPEN_BOOKING'),
+    (9, 3, 2, CURRENT_DATE + INTERVAL '1 day' + TIME '17:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '19:11:00', 90000, 'OPEN_BOOKING'),
+    (10, 1, 1, CURRENT_DATE + INTERVAL '1 day' + TIME '19:30:00', CURRENT_DATE + INTERVAL '1 day' + TIME '22:16:00', 120000, 'OPEN_BOOKING'),
+    (11, 4, 3, CURRENT_DATE + INTERVAL '1 day' + TIME '20:15:00', CURRENT_DATE + INTERVAL '1 day' + TIME '22:29:00', 110000, 'OPEN_BOOKING'),
+
+    -- Ngày kia (CURRENT_DATE + 2)
+    (12, 5, 2, CURRENT_DATE + INTERVAL '2 days' + TIME '14:30:00', CURRENT_DATE + INTERVAL '2 days' + TIME '16:04:00', 90000, 'OPEN_BOOKING'),
+    (13, 2, 2, CURRENT_DATE + INTERVAL '2 days' + TIME '16:45:00', CURRENT_DATE + INTERVAL '2 days' + TIME '18:35:00', 90000, 'OPEN_BOOKING'),
+    (14, 1, 1, CURRENT_DATE + INTERVAL '2 days' + TIME '18:00:00', CURRENT_DATE + INTERVAL '2 days' + TIME '20:46:00', 120000, 'OPEN_BOOKING'),
+    (15, 3, 2, CURRENT_DATE + INTERVAL '2 days' + TIME '20:30:00', CURRENT_DATE + INTERVAL '2 days' + TIME '22:41:00', 90000, 'OPEN_BOOKING');
+
+SELECT setval('showtimes_id_seq', (SELECT MAX(id) FROM showtimes));
+
+-- Movie formats: every movie has 2D, plus the formats of the rooms that show it.
 INSERT INTO movie_formats (movie_id, format)
 SELECT id, '2D' FROM movies
+UNION
+SELECT DISTINCT s.movie_id,
+       CASE r.room_type WHEN 'ROOM_3D' THEN '3D' WHEN 'ROOM_IMAX' THEN 'IMAX' ELSE '2D' END
+FROM showtimes s JOIN screening_rooms r ON r.id = s.room_id
 ON CONFLICT DO NOTHING;
 
-INSERT INTO movie_formats (movie_id, format)
-SELECT id, 'IMAX' FROM movies WHERE title LIKE 'Dune%'
-ON CONFLICT DO NOTHING;
+-- --------------------------------------------------------------------
+-- 9. F&B ITEMS & CONCESSIONS (PointOfSale)
+-- Unified, high-quality concession menu without duplicates
+-- --------------------------------------------------------------------
+INSERT INTO fnb_items (id, item_name, item_type, unit_price, stock_quantity, is_available, image_url) VALUES
+    (1, 'Solo Combo (1 Bắp + 1 Nước)', 'COMBO', 65000, 500, TRUE, 'https://images.unsplash.com/photo-1572177191856-3cde618dee1f?w=400&q=80'),
+    (2, 'Couple Combo (1 Bắp Lớn + 2 Nước)', 'COMBO', 95000, 500, TRUE, 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?w=400&q=80'),
+    (3, 'Family Party Pack (2 Bắp Lớn + 4 Nước + 1 Snack)', 'COMBO', 185000, 300, TRUE, 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400&q=80'),
+    (4, 'Bắp Rang Bơ Phô Mai Thượng Hạng', 'POPCORN', 55000, 1000, TRUE, 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?w=400&q=80'),
+    (5, 'Bắp Rang Bơ Caramel Ngọt Ngào', 'POPCORN', 55000, 1000, TRUE, 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?w=400&q=80'),
+    (6, 'Bắp Rang Bơ Truyền Thống 64oz', 'POPCORN', 50000, 800, TRUE, 'https://images.unsplash.com/photo-1505686994434-e3cc5abf1330?w=400&q=80'),
+    (7, 'Nước Ngọt Coca-Cola Tươi 32oz', 'DRINK', 35000, 2000, TRUE, 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=400&q=80'),
+    (8, 'Nước Ngọt Sprite Chanh Tươi 32oz', 'DRINK', 35000, 2000, TRUE, 'https://images.unsplash.com/photo-1625772299848-391b6a87d7b3?w=400&q=80'),
+    (9, 'Nước Cam Ép Teppy Chai 327ml', 'DRINK', 28000, 500, TRUE, 'https://images.unsplash.com/photo-1613478223719-2ab802602423?w=400&q=80'),
+    (10, 'Nước Khoáng Tinh Khiết Dasani 500ml', 'DRINK', 20000, 1000, TRUE, 'https://images.unsplash.com/photo-1548839140-29a749e1bc4e?w=400&q=80'),
+    (11, 'Khoai Tây Chiên Lắc Phô Mai', 'POPCORN', 45000, 300, TRUE, 'https://images.unsplash.com/photo-1576107232684-1279f3908594?w=400&q=80'),
+    (12, 'Xúc Xích Nướng Phô Mai Đức', 'POPCORN', 40000, 300, TRUE, 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=400&q=80');
 
-INSERT INTO movie_genres (movie_id, genre_id)
-SELECT m.id, g.id FROM movies m, genres g
-WHERE m.title LIKE 'Thám Tử Conan%' AND g.slug IN ('hoat-hinh', 'hanh-dong')
-ON CONFLICT DO NOTHING;
+SELECT setval('fnb_items_id_seq', (SELECT MAX(id) FROM fnb_items));
 
--- 7 days of showtimes: Dune in the IMAX room, Conan in the 2D room
-INSERT INTO showtimes (movie_id, room_id, start_time, end_time, base_price, status)
-SELECT m.id, r.id,
-       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh',
-       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh' + INTERVAL '170 minutes',
-       t.price, 'OPEN_BOOKING'
-FROM generate_series(0, 6) AS d(day)
-CROSS JOIN (VALUES (TIME '14:00', 130000), (TIME '21:30', 150000)) AS t(start_at, price)
-JOIN movies m ON m.title LIKE 'Dune%'
-JOIN screening_rooms r ON r.name = 'Phòng Chiếu 01 (IMAX)'
-WHERE NOT EXISTS (
-    SELECT 1 FROM showtimes s
-    WHERE s.movie_id = m.id AND s.room_id = r.id
-      AND s.start_time = (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh'
-);
+-- --------------------------------------------------------------------
+-- 10. PRICING RULES (RevenueOptimization)
+-- --------------------------------------------------------------------
+INSERT INTO pricing_rules (id, rule_name, room_type, seat_type, surcharge_amount, discount_percentage, applies_on_weekend, peak_start_hour, peak_end_hour, is_active) VALUES
+    (1, 'Phụ thu VIP Giờ Vàng', 'ROOM_2D', 'VIP', 20000, 0.0, TRUE, 18, 22, TRUE),
+    (2, 'Phụ thu SWEETBOX Cuối Tuần', 'ROOM_2D', 'SWEETBOX', 35000, 0.0, TRUE, 18, 22, TRUE),
+    (3, 'Phụ thu Phòng IMAX Laser', 'ROOM_IMAX', 'STANDARD', 30000, 0.0, TRUE, 18, 22, TRUE),
+    (4, 'Phụ thu Phòng 3D Gold Class', 'ROOM_3D', 'VIP', 25000, 0.0, TRUE, 18, 22, TRUE);
 
-INSERT INTO showtimes (movie_id, room_id, start_time, end_time, base_price, status)
-SELECT m.id, r.id,
-       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh',
-       (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh' + INTERVAL '115 minutes',
-       t.price, 'OPEN_BOOKING'
-FROM generate_series(0, 6) AS d(day)
-CROSS JOIN (VALUES (TIME '10:00', 80000), (TIME '16:00', 90000)) AS t(start_at, price)
-JOIN movies m ON m.title LIKE 'Thám Tử Conan%'
-JOIN screening_rooms r ON r.name = 'Phòng Chiếu 02 (Standard 2D)'
-WHERE NOT EXISTS (
-    SELECT 1 FROM showtimes s
-    WHERE s.movie_id = m.id AND s.room_id = r.id
-      AND s.start_time = (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day) + t.start_at) AT TIME ZONE 'Asia/Ho_Chi_Minh'
-);
+SELECT setval('pricing_rules_id_seq', (SELECT MAX(id) FROM pricing_rules));
 
--- 7. PRICING RULES (RevenueOptimization)
-INSERT INTO pricing_rules (rule_name, room_type, seat_type, surcharge_amount, discount_percentage, applies_on_weekend, peak_start_hour, peak_end_hour, is_active) VALUES
-    ('Phụ thu VIP Giờ Vàng', 'ROOM_2D', 'VIP', 20000, 0.0, TRUE, 18, 22, TRUE),
-    ('Phụ thu SWEETBOX', 'ROOM_2D', 'SWEETBOX', 35000, 0.0, TRUE, 18, 22, TRUE),
-    ('Phụ thu Phòng IMAX Laser', 'ROOM_IMAX', 'STANDARD', 30000, 0.0, TRUE, 18, 22, TRUE)
-ON CONFLICT DO NOTHING;
+-- --------------------------------------------------------------------
+-- 11. COUPONS & PROMOTIONS (PointOfSale & RevenueOptimization)
+-- --------------------------------------------------------------------
+INSERT INTO coupons (id, code, description, discount_type, discount_value, min_order_amount, max_discount_amount, is_active, expires_at) VALUES
+    (1, 'CINEM20', 'Giảm trực tiếp 20.000đ cho đơn hàng từ 60.000đ', 'FIXED_AMOUNT', 20000, 60000, 20000, TRUE, NOW() + INTERVAL '30 days'),
+    (2, 'POPCORN10', 'Giảm 10% tối đa 30.000đ cho đơn bắp nước', 'PERCENTAGE', 10, 50000, 30000, TRUE, NOW() + INTERVAL '30 days'),
+    (3, 'MOMOFNB', 'Ưu đãi thanh toán MoMo giảm 15.000đ cho đơn từ 50.000đ', 'FIXED_AMOUNT', 15000, 50000, 15000, TRUE, NOW() + INTERVAL '60 days'),
+    (4, 'BFIMAX40', 'Giảm 40% vé phòng IMAX Laser trong dịp ưu đãi Black Friday', 'PERCENTAGE', 40, 100000, 60000, TRUE, NOW() + INTERVAL '45 days'),
+    (5, 'NOEL30', 'Combo Giáng Sinh giảm 30% khi đặt trước online', 'PERCENTAGE', 30, 80000, 50000, TRUE, NOW() + INTERVAL '60 days'),
+    (6, 'VIPMEMBER', 'Đặc quyền thành viên Cinem Gold giảm trực tiếp 25.000đ', 'FIXED_AMOUNT', 25000, 70000, 25000, TRUE, NOW() + INTERVAL '90 days');
 
--- 8. KNOWLEDGE DOCUMENTS FOR CINEMBOT (CustomerEngagement)
-INSERT INTO knowledge_documents (title, category, content, metadata) VALUES
+SELECT setval('coupons_id_seq', (SELECT MAX(id) FROM coupons));
+
+-- --------------------------------------------------------------------
+-- 12. KNOWLEDGE BASE FOR CINEMBOT (CustomerEngagement RAG)
+-- --------------------------------------------------------------------
+INSERT INTO knowledge_documents (id, title, category, content, metadata) VALUES
     (
+        1,
         'Quy định đổi trả và hoàn tiền vé',
         'POLICY',
-        'Vé xem phim đã thanh toán thành công qua hệ thống trực tuyến CINEM không thể hoàn tiền mặt theo chính sách rạp. Khách hàng có thể dời suất chiếu tối thiểu trước 60 phút trước giờ phim bắt đầu bằng cách liên hệ hotline 1900-CINEM.',
-        '{"updated": "2026-11-03", "author": "CINEM Support"}'::jsonb
+        'Vé xem phim đã thanh toán thành công qua hệ thống trực tuyến CINEM không thể hoàn tiền mặt theo chính sách rạp. Khách hàng có thể dời suất chiếu tối thiểu trước 60 phút trước giờ phim bắt đầu bằng cách liên hệ hotline 1900-CINEM hoặc đến quầy vé tại rạp.',
+        '{"updated": "2026-11-05", "author": "CINEM Support Team"}'::jsonb
     ),
     (
-        'Quy định phân loại độ tuổi xem phim',
+        2,
+        'Quy định phân loại độ tuổi xem phim theo Luật Điện ảnh',
         'POLICY',
-        'Theo quy định của Cục Điện ảnh: P: Phim phổ biến cho mọi khán giả; K: Khán giả dưới 13 tuổi xem cùng cha mẹ/người giám hộ; T13: Khán giả từ đủ 13 tuổi trở lên; T16: Khán giả từ đủ 16 tuổi trở lên; T18: Khán giả từ đủ 18 tuổi trở lên. Nhân viên có quyền kiểm tra CCCD khi soát vé.',
-        '{"updated": "2026-11-03", "source": "Vietnam Cinema Bureau"}'::jsonb
+        'Theo quy định chính thức của Cục Điện ảnh Việt Nam:
+- P: Phim phổ biến cho mọi lứa tuổi khán giả.
+- K: Khán giả dưới 13 tuổi xem cùng phụ huynh hoặc người giám hộ.
+- T13: Khán giả từ đủ 13 tuổi trở lên.
+- T16: Khán giả từ đủ 16 tuổi trở lên.
+- T18: Khán giả từ đủ 18 tuổi trở lên.
+Nhân viên soát vé có quyền kiểm tra giấy tờ tùy thân (CCCD, thẻ học sinh) trước khi vào phòng chiếu.',
+        '{"updated": "2026-11-05", "source": "Vietnam Cinema Bureau"}'::jsonb
     ),
     (
-        'Chương trình thành viên và tích lũy điểm',
+        3,
+        'Chương trình thành viên Cinem Rewards và điểm thưởng',
         'THEATER_INFO',
-        'Khách hàng thành viên CINEM được tích lũy 5% tổng giá trị giao dịch thành điểm thưởng (1 điểm = 1.000 VNĐ). Điểm thưởng có thể đổi lấy bắp rang bơ, nước ngọt hoặc voucher giảm giá vé.',
-        '{"updated": "2026-11-03"}'::jsonb
-    )
-ON CONFLICT DO NOTHING;
+        'Mỗi chi tiêu tại CINEM (mua vé trực tuyến hoặc quầy F&B) đều được tích lũy 5% giá trị đơn hàng thành điểm thưởng (1 điểm = 1.000 VNĐ). Điểm thưởng có thể dùng để khấu trừ trực tiếp khi mua bắp nước hoặc đổi vé xem phim miễn phí. Các hạng thành viên: Silver, Gold, Platinum mang lại nhiều quyền lợi độc quyền.',
+        '{"updated": "2026-11-05"}'::jsonb
+    ),
+    (
+        4,
+        'Trải nghiệm công nghệ phòng chiếu IMAX Laser và âm thanh Dolby Atmos',
+        'THEATER_INFO',
+        'Phòng chiếu IMAX Laser tại Cinem Cineplex (72 Lê Thánh Tôn, Quận 1) được trang bị hệ thống máy chiếu Laser 4K thế hệ mới nhất, mang lại độ tương phản sắc nét gấp đôi chuẩn thường và âm thanh đa kênh 12-channel sống động chân thực từng chi tiết.',
+        '{"updated": "2026-11-05"}'::jsonb
+    );
+
+SELECT setval('knowledge_documents_id_seq', (SELECT MAX(id) FROM knowledge_documents));
