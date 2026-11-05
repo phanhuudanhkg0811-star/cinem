@@ -20,7 +20,7 @@
 | **UC09** | Write Verified Review | `CustomerEngagement` | Customer (Đã xem) | Medium | ⚪ **Chưa làm** (Đánh giá chỉ dành cho người đã qua soát vé) | 0% |
 | **UC10** | Manage Membership & Points | `CustomerEngagement` | Customer (Member) | Medium | 🟡 **Đang dở dang** (Đã có schema & seed; **Thiếu logic tích 5% điểm & Trang thành viên**) | 20% |
 | **UC11** | Manage Movie Catalog | `TheaterCatalog` | Cinema Manager / Admin | High |  **HOÀN THÀNH 100%** (Admin CRUD Phim, Thể loại, Định dạng) | 100% |
-| **UC12** | Manage Rooms & Seats | `TheaterCatalog` | Cinema Manager / Admin | High | 🟢 **Hoàn thành 85%** (Admin CRUD Phòng chiếu, Ma trận ghế vật lý) | 85% |
+| **UC12** | Manage Rooms & Seats | `TheaterCatalog` | Cinema Manager / Admin | High |  **HOÀN THÀNH 100%** (Admin CRUD Phòng chiếu, Ma trận ghế vật lý & Seat Studio Visualizer) | 100% |
 | **UC13** | Manage Flexible Pricing | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Bảng giá động: Giờ vàng, Cuối tuần, Phòng IMAX/3D) | 0% |
 | **UC14** | Schedule Showtimes | `TheaterCatalog` | Cinema Manager | **Critical** |  **HOÀN THÀNH 100%** (Xếp lịch chống xung đột + 15m cleaning buffer) | 100% |
 | **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | ⚪ **Chưa làm** (Nhân viên dùng camera quét vé QR vào cửa) | 0% |
@@ -240,10 +240,13 @@ Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn t
 
 ---
 
-#### 13. 🔹 Nâng cấp nhỏ cho UC12: Trình Thiết Kế Ma Trận Ghế Trực Quan (Seat Matrix Visualizer)
-* **Hiện trạng:** Đã có danh sách phòng và bảng ghế; chưa có giao diện chỉnh sửa từng ghế trực quan.
-* **Phần cần làm:** Bổ sung giao diện chỉnh sửa sơ đồ ghế vật lý trực quan trong `AdminRoomsPage.jsx` (cho phép click vào ô ghế để đổi loại Standard <-> VIP <-> Sweetbox hoặc lối đi).
-* **Người phụ trách:** **Member 1**.
+#### 13. 🔹 Nâng cấp UC12: Trình Thiết Kế Ma Trận Ghế Trực Quan (Seat Matrix Visualizer)
+* **Trạng thái:**  **HOÀN THÀNH 100%**.
+* **Đã hoàn thiện:**
+  - Bổ sung xem nhanh sơ đồ ghế trực tiếp (`RoomMatrixPreview.jsx`) ngay trong bảng danh sách phòng chiếu tại `AdminRoomsPage.jsx`.
+  - Nâng cấp `SeatLayoutEditor.jsx` với 2 chế độ: Chế độ Xoay vòng (Click to Cycle: Standard ➔ VIP ➔ Sweetbox ➔ Lối đi ➔ Standard) và Chế độ Cọ tô (Brush Painter kèm kéo rê chuột drag-to-paint).
+  - Bổ sung các mẫu bố trí nhanh (Hàng giữa VIP, Hàng cuối Sweetbox, Đặt lại chuẩn) và nút tô nhanh từng hàng ghế.
+* **Người phụ trách:** **Member 1** (Hoàn thành).
 
 ---
 
@@ -251,7 +254,7 @@ Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn t
 
 | Thành viên | Role chính | Use Cases đã hoàn thành | Use Cases phụ trách tiếp theo | Nhiệm vụ trọng tâm Sprint 3 & Sprint 4 |
 |:---|:---|:---:|:---:|:---|
-| **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC14`, `UC12 (85%)` | **Hỗ trợ UC09, Nâng cấp UC12** | Hoàn thiện trình thiết kế sơ đồ ghế trực quan; tối ưu API Catalog; hỗ trợ review code. |
+| **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC14`, `UC12` | **Hỗ trợ UC09, Code review** | Hoàn thành trình thiết kế sơ đồ ghế trực quan; tối ưu API Catalog; hỗ trợ review code. |
 | **Member 2** | **Core Backend Engineer** | `UC03` (Redis Lock & Seat Map) | **UC04 (Core), UC05, UC08, UC15 (BE)** | Tích hợp cổng thanh toán VNPAY/MoMo + Mock Gateway; Thuật toán vé nhóm; Ký chữ ký số HMAC cho vé QR. |
 | **Member 3** | **Frontend / UI-UX Lead** | `UC01` (Auth UI), `UC02, UC03 (FE)` | **UC04 (Checkout UI), UC05 (Stub), UC15 (Scan), UC16, UC18** | Xây dựng CheckoutPage, BookingHistory & TicketStub, StaffCheckinPage (quét camera), StaffPosPage, AdminDashboard. |
 | **Member 4** | **AI & Business Logic Engineer** | Đã tạo Schema & Mock Seeds | **UC06, UC07, UC09, UC10, UC13, UC17, UC18 (BE)** | Tích hợp Gemini 1.5 Flash + pgvector RAG cho CinemBot; AI Review Summary; Tích lũy điểm thành viên; Bảng giá động; Dashboard APIs. |
