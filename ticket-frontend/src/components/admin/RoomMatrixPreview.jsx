@@ -30,67 +30,28 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
     row.seats.push(seat)
   })
 
+  const rowTotal = data?.rowCount ?? rows.length
+  const colTotal = data?.columnCount ?? columns
+
   return (
-    <div
-      style={{
-        padding: '16px 20px',
-        background: 'rgba(18, 20, 26, 0.95)',
-        border: '1px solid rgba(229, 169, 60, 0.3)',
-        borderRadius: 14,
-        margin: '10px 0',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)'
-      }}
-    >
+    <div className="matrix-preview-card">
       {/* Header Bar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 12,
-          paddingBottom: 14,
-          borderBottom: '1px solid var(--line)',
-          marginBottom: 14
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'rgba(229, 169, 60, 0.15)',
-              color: 'var(--gold)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: 16
-            }}
-          >
+      <div className="matrix-preview-header">
+        <div className="matrix-preview-title-wrap">
+          <div className="matrix-preview-avatar">
             {room.name.slice(0, 1)}
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h3 className="matrix-preview-title">
                 Sơ đồ thực tế: {room.name}
               </h3>
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: 6,
-                  background: 'rgba(229, 169, 60, 0.2)',
-                  color: 'var(--gold)'
-                }}
-              >
+              <span className="matrix-preview-badge">
                 {ROOM_TYPE_LABELS[room.roomType] ?? room.roomType} • {room.format}
               </span>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-              Kích thước: {data ? `${data.rows} hàng × ${data.columns} cột` : '...'} • Ghế hoạt động: {active}
+            <div className="matrix-preview-sub">
+              Kích thước: <strong>{rowTotal} hàng × {colTotal} cột</strong> • Ghế hoạt động: <strong style={{ color: 'var(--gold)' }}>{active}</strong> / {seats.length}
             </div>
           </div>
         </div>
@@ -128,27 +89,14 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
       {!loading && !error && data && (
         <div>
           {/* Legend Counters */}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 14,
-              alignItems: 'center',
-              fontSize: 12,
-              marginBottom: 14,
-              padding: '8px 12px',
-              borderRadius: 8,
-              background: 'rgba(255, 255, 255, 0.02)',
-              border: '1px solid var(--line)'
-            }}
-          >
+          <div className="matrix-preview-legend">
             {SEAT_TYPES.map((t) => (
               <div key={t.value} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span className={`seat-swatch seat-${t.value}`} style={{ width: 16, height: 16, fontSize: 10 }}>
+                <span className={`seat-swatch seat-${t.value}`} style={{ width: 18, height: 18, fontSize: 10, borderRadius: 5 }}>
                   {t.mark}
                 </span>
-                <span>{t.label}:</span>
-                <strong style={{ color: t.value === 'VIP' ? 'var(--gold)' : t.value === 'SWEETBOX' ? '#f43f5e' : 'var(--text)' }}>
+                <span style={{ color: 'var(--text)', fontWeight: 500 }}>{t.label}:</span>
+                <strong style={{ color: t.value === 'VIP' ? 'var(--gold)' : t.value === 'SWEETBOX' ? 'var(--crimson)' : 'var(--text)' }}>
                   {counts[t.value] || 0}
                 </strong>
               </div>
@@ -156,17 +104,8 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
           </div>
 
           {/* Matrix Visualizer Box */}
-          <div
-            style={{
-              overflowX: 'auto',
-              maxHeight: '45vh',
-              padding: '16px',
-              borderRadius: 12,
-              background: 'var(--bg, #0d0f14)',
-              border: '1px solid var(--line)'
-            }}
-          >
-            <div style={{ display: 'grid', gap: 4, width: 'max-content', minWidth: '100%' }}>
+          <div className="matrix-preview-canvas">
+            <div style={{ display: 'grid', gap: 6, width: 'max-content', minWidth: '100%' }}>
               {/* Screen */}
               <div
                 className="seat-screen"
@@ -189,7 +128,7 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
                       width: 22,
                       textAlign: 'center',
                       fontSize: 12,
-                      fontWeight: 700,
+                      fontWeight: 800,
                       color: 'var(--gold)'
                     }}
                   >
@@ -207,7 +146,8 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
                             width: 28,
                             height: 28,
                             fontSize: 10,
-                            cursor: 'default'
+                            cursor: 'default',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
                           }}
                           title={`${seat.seatCode} (${type?.label ?? seat.seatType})`}
                         >

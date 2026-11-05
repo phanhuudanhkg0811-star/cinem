@@ -124,7 +124,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
           gap: 12,
           padding: '12px 14px',
           borderRadius: 12,
-          background: 'rgba(255, 255, 255, 0.03)',
+          background: 'var(--surface)',
           border: '1px solid var(--line)'
         }}
       >
@@ -135,7 +135,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
               display: 'inline-flex',
               padding: 3,
               borderRadius: 8,
-              background: 'var(--elev, #1a1c23)',
+              background: 'var(--elev)',
               border: '1px solid var(--line)'
             }}
           >
@@ -240,11 +240,11 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
           alignItems: 'center',
           gap: 8,
           fontSize: 12,
-          color: 'var(--muted)',
-          padding: '6px 12px',
+          color: 'var(--text)',
+          padding: '8px 12px',
           borderRadius: 8,
-          background: 'rgba(229, 169, 60, 0.05)',
-          border: '1px dashed rgba(229, 169, 60, 0.2)'
+          background: 'color-mix(in srgb, var(--gold) 12%, var(--surface))',
+          border: '1px dashed color-mix(in srgb, var(--gold) 40%, transparent)'
         }}
       >
         <Icon name="sparkles" style={{ width: 14, height: 14, color: 'var(--gold)', flexShrink: 0 }} />
@@ -281,7 +281,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
                 onClick={() => handlePaintRow(r)}
                 title={`Bấm để ${mode === 'brush' ? `tô cả hàng ${r.label} thành ${brush}` : `xoay vòng loại ghế hàng ${r.label}`}`}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.05)',
+                  background: 'color-mix(in srgb, var(--gold) 12%, var(--surface))',
                   border: '1px solid var(--line)',
                   borderRadius: 6,
                   padding: '2px 0',
@@ -291,11 +291,11 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
                   transition: 'all 0.15s ease'
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(229, 169, 60, 0.2)'
+                  e.currentTarget.style.background = 'color-mix(in srgb, var(--gold) 25%, var(--surface))'
                   e.currentTarget.style.borderColor = 'var(--gold)'
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'
+                  e.currentTarget.style.background = 'color-mix(in srgb, var(--gold) 12%, var(--surface))'
                   e.currentTarget.style.borderColor = 'var(--line)'
                 }}
               >
