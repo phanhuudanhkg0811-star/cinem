@@ -1,18 +1,25 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
 import { ticketingService } from '../../services/ticketingService'
 import { CINEMAS, vnd, fmtDate } from '../../services/mockData'
+import { getClientToken } from '../../utils/sessionToken'
 
 export function SeatSelectionPage() {
   const { showtimeId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
 
+  const clientToken = useMemo(() => getClientToken(), [])
+
   const [seatMap, setSeatMap] = useState(location.state?.seatMap || null)
   const [selectedSeats, setSelectedSeats] = useState(location.state?.selectedSeats || [])
+  const [lockExpiresAt, setLockExpiresAt] = useState(location.state?.lockExpiresAt || null)
+  const [remainingSeconds, setRemainingSeconds] = useState(300)
+  const [isTimeoutModalOpen, setIsTimeoutModalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(!location.state?.seatMap)
+  const [lockingSeatId, setLockingSeatId] = useState(null)
   const [toastMessage, setToastMessage] = useState('')
 
   const currentCinema = CINEMAS[0]
@@ -20,9 +27,10 @@ export function SeatSelectionPage() {
 
   const showToast = (msg) => {
     setToastMessage(msg)
-    setTimeout(() => setToastMessage(''), 3000)
+    setTimeout(() => setToastMessage(''), 3500)
   }
 
+  // Initial load and background polling every 10 seconds
   useEffect(() => {
     if (!showtimeId) {
       navigate('/')
@@ -30,13 +38,17 @@ export function SeatSelectionPage() {
     }
 
     let isMounted = true
-
     ticketingService
-      .getShowtimeSeatMap(showtimeId)
+      .getShowtimeSeatMap(showtimeId, clientToken)
       .then((data) => {
-        if (isMounted) {
-          setSeatMap(data)
-          setIsLoading(false)
+        if (!isMounted) return
+        setSeatMap(data)
+        setIsLoading(false)
+        if (data?.seats) {
+          const serverHeldByMe = data.seats.filter((s) => s.status === 'SELECTED')
+          if (serverHeldByMe.length > 0) {
+            setSelectedSeats(serverHeldByMe)
+          }
         }
       })
       .catch((err) => {
@@ -44,29 +56,134 @@ export function SeatSelectionPage() {
         if (isMounted) setIsLoading(false)
       })
 
+    const interval = setInterval(() => {
+      ticketingService
+        .getShowtimeSeatMap(showtimeId, clientToken)
+        .then((data) => {
+          if (isMounted) setSeatMap(data)
+        })
+        .catch(() => {})
+    }, 10000)
+
     return () => {
       isMounted = false
+      clearInterval(interval)
     }
-  }, [showtimeId, navigate])
+  }, [showtimeId, clientToken, navigate])
 
-  const handleToggleSeat = (seat) => {
+  // Countdown timer logic based on lockExpiresAt
+  useEffect(() => {
+    if (!lockExpiresAt || selectedSeats.length === 0) {
+      return
+    }
+
+    const updateTimer = () => {
+      const now = Date.now()
+      const diffSeconds = Math.max(0, Math.floor((lockExpiresAt - now) / 1000))
+      setRemainingSeconds(diffSeconds)
+
+      if (diffSeconds <= 0) {
+        setIsTimeoutModalOpen(true)
+      }
+    }
+
+    updateTimer()
+    const timerInterval = setInterval(updateTimer, 1000)
+
+    return () => clearInterval(timerInterval)
+  }, [lockExpiresAt, selectedSeats.length])
+
+  // Toggle seat selection with Redis Lock API
+  const handleToggleSeat = async (seat) => {
     if (seat.status === 'BOOKED' || seat.status === 'BLOCKED') return
+    if (seat.status === 'HELD') {
+      showToast(`Ghế ${seat.seatCode} đang có khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.`)
+      return
+    }
 
     const isAlreadySelected = selectedSeats.some((s) => s.id === seat.id)
 
     if (isAlreadySelected) {
+      // Bỏ chọn ghế -> Gọi Unlock API
       setSelectedSeats((prev) => prev.filter((s) => s.id !== seat.id))
+      try {
+        await ticketingService.unlockSeats(showtimeId, [seat.id], clientToken)
+        if (selectedSeats.length === 1) {
+          setLockExpiresAt(null)
+        }
+      } catch (err) {
+        console.warn('Unlock API warning:', err.message)
+      }
     } else {
+      // Chọn ghế mới -> Gọi Lock API
       if (selectedSeats.length >= MAX_SEATS) {
         showToast(`Bạn chỉ có thể chọn tối đa ${MAX_SEATS} ghế trong một lần đặt.`)
         return
       }
-      setSelectedSeats((prev) => [...prev, seat])
+
+      setLockingSeatId(seat.id)
+      try {
+        const lockRes = await ticketingService.lockSeats(showtimeId, [seat.id], clientToken)
+        setSelectedSeats((prev) => [...prev, seat])
+
+        const expireTime = lockRes.expiresAt ? new Date(lockRes.expiresAt).getTime() : null
+        if (expireTime) {
+          setLockExpiresAt(expireTime)
+        }
+        setRemainingSeconds(lockRes.remainingSeconds || 300)
+      } catch (err) {
+        const errorMsg =
+          err.response?.data?.message || `Ghế ${seat.seatCode} đang được người khác giữ chỗ. Vui lòng chọn ghế khác.`
+        showToast(errorMsg)
+        // Cập nhật trạng thái ghế trên giao diện thành HELD
+        setSeatMap((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            seats: prev.seats.map((s) => (s.id === seat.id ? { ...s, status: 'HELD' } : s))
+          }
+        })
+      } finally {
+        setLockingSeatId(null)
+      }
     }
+  }
+
+  // Handle timeout modal confirmation
+  const handleResetAfterTimeout = async () => {
+    setIsTimeoutModalOpen(false)
+    setSelectedSeats([])
+    setLockExpiresAt(null)
+    setRemainingSeconds(300)
+    try {
+      const data = await ticketingService.getShowtimeSeatMap(showtimeId, clientToken)
+      setSeatMap(data)
+    } catch (e) {
+      console.warn(e)
+    }
+  }
+
+  // Handle leaving page
+  const handleBack = async () => {
+    if (selectedSeats.length > 0) {
+      try {
+        await ticketingService.unlockSeats(showtimeId, null, clientToken)
+      } catch (e) {
+        console.warn(e)
+      }
+    }
+    navigate('/')
   }
 
   // Calculate total seat cost
   const totalSeatAmount = selectedSeats.reduce((sum, s) => sum + (s.price || 0), 0)
+
+  // Format seconds to mm:ss
+  const formatTimer = (totalSeconds) => {
+    const mins = Math.floor(totalSeconds / 60)
+    const secs = totalSeconds % 60
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
 
   // Group seats by row for grid rendering
   const seatsByRow = seatMap?.seats
@@ -90,10 +207,14 @@ export function SeatSelectionPage() {
         showtimeId,
         seatMap,
         selectedSeats,
-        totalSeatAmount
+        totalSeatAmount,
+        clientToken,
+        lockExpiresAt
       }
     })
   }
+
+  const isWarningTime = remainingSeconds <= 60 && selectedSeats.length > 0
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg, #0b0d13)', color: 'var(--text)', display: 'flex', flexDirection: 'column' }}>
@@ -115,7 +236,7 @@ export function SeatSelectionPage() {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => navigate('/')}
+              onClick={handleBack}
               style={{ gap: 6, color: 'var(--muted)' }}
             >
               <Icon name="chevron-left" />
@@ -157,35 +278,58 @@ export function SeatSelectionPage() {
             </div>
           </div>
 
-          {/* Stepper Navigation */}
-          <div className="hide-m" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
-            <span style={{ color: 'var(--gold)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
-                1
-              </span>
-              Chọn ghế
-            </span>
-            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
-            <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
-                2
-              </span>
-              Bắp nước
-            </span>
-            <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
-            <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
-                3
-              </span>
-              Thanh toán
-            </span>
-          </div>
+          {/* Stepper Navigation & Countdown Timer */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+            {selectedSeats.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '6px 14px',
+                  borderRadius: 20,
+                  background: isWarningTime ? 'rgba(239, 68, 68, 0.18)' : 'rgba(229, 169, 60, 0.12)',
+                  border: `1.5px solid ${isWarningTime ? '#ef4444' : 'var(--gold)'}`,
+                  color: isWarningTime ? '#f87171' : 'var(--gold)',
+                  fontWeight: 800,
+                  fontSize: 14,
+                  animation: isWarningTime ? 'pulse 1s infinite' : 'none'
+                }}
+              >
+                <Icon name="clock" style={{ width: 16, height: 16 }} />
+                <span>Giữ chỗ: {formatTimer(remainingSeconds)}</span>
+              </div>
+            )}
 
-          <div className="hide-m">
-            <Link to="/" className="logo" style={{ fontSize: 20 }}>
-              <span className="logo-mark" aria-hidden="true" />
-              Cinem
-            </Link>
+            <div className="hide-m" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
+              <span style={{ color: 'var(--gold)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
+                  1
+                </span>
+                Chọn ghế
+              </span>
+              <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+              <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                  2
+                </span>
+                Bắp nước
+              </span>
+              <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
+              <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                  3
+                </span>
+                Thanh toán
+              </span>
+            </div>
+
+            <div className="hide-m">
+              <Link to="/" className="logo" style={{ fontSize: 20 }}>
+                <span className="logo-mark" aria-hidden="true" />
+                Cinem
+              </Link>
+            </div>
           </div>
         </div>
       </header>
@@ -196,7 +340,7 @@ export function SeatSelectionPage() {
           {isLoading ? (
             <div style={{ padding: '80px 0', color: 'var(--muted)', fontSize: 15 }}>
               <Icon name="clock" style={{ width: 28, height: 28, marginBottom: 12, animation: 'spin 2s linear infinite' }} />
-              <div>Đang tải sơ đồ phòng chiếu & ma trận ghế thời gian thực...</div>
+              <div>Đang tải sơ đồ phòng chiếu & ma trận ghế thời gian thực từ Redis...</div>
             </div>
           ) : (
             <>
@@ -261,6 +405,8 @@ export function SeatSelectionPage() {
                         {rowSeats.map((seat) => {
                           const isSelected = selectedSeats.some((s) => s.id === seat.id)
                           const isBooked = seat.status === 'BOOKED'
+                          const isHeld = seat.status === 'HELD' && !isSelected
+                          const isLocking = lockingSeatId === seat.id
                           const isVip = seat.seatType === 'VIP'
                           const isSweetbox = seat.seatType === 'SWEETBOX'
 
@@ -275,6 +421,11 @@ export function SeatSelectionPage() {
                             bgColor = 'rgba(255, 255, 255, 0.02)'
                             borderColor = 'rgba(255, 255, 255, 0.04)'
                             textColor = 'rgba(255, 255, 255, 0.2)'
+                            cursor = 'not-allowed'
+                          } else if (isHeld) {
+                            bgColor = 'rgba(245, 158, 11, 0.12)'
+                            borderColor = 'rgba(245, 158, 11, 0.55)'
+                            textColor = '#f59e0b'
                             cursor = 'not-allowed'
                           } else if (isSelected) {
                             bgColor = 'var(--gold)'
@@ -291,19 +442,24 @@ export function SeatSelectionPage() {
                             textColor = 'var(--gold)'
                           }
 
+                          let titleText = `${seat.seatCode} • ${seat.seatType} • ${vnd(seat.price)}`
+                          if (isBooked) titleText = `${seat.seatCode} • Đã bán`
+                          if (isHeld) titleText = `${seat.seatCode} • Đang có người giữ chỗ (Redis Lock)`
+
                           return (
                             <button
                               key={seat.id}
                               type="button"
                               onClick={() => handleToggleSeat(seat)}
-                              disabled={isBooked}
-                              title={`${seat.seatCode} • ${seat.seatType} • ${vnd(seat.price)}`}
+                              disabled={isBooked || isHeld || isLocking}
+                              title={titleText}
                               aria-label={`Ghế ${seat.seatCode}, loại ${seat.seatType}, giá ${seat.price} đồng`}
                               style={{
                                 width: isSweetbox ? 60 : 38,
                                 height: 36,
                                 borderRadius: isSweetbox ? '10px 10px 6px 6px' : '8px 8px 5px 5px',
                                 border: `1.5px solid ${borderColor}`,
+                                borderStyle: isHeld ? 'dashed' : 'solid',
                                 background: bgColor,
                                 color: textColor,
                                 fontSize: 11,
@@ -315,10 +471,11 @@ export function SeatSelectionPage() {
                                 justifyContent: 'center',
                                 transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
                                 transform: isSelected ? 'scale(1.08)' : 'scale(1)',
-                                padding: 0
+                                padding: 0,
+                                opacity: isLocking ? 0.6 : 1
                               }}
                             >
-                              {isBooked ? '✕' : seat.seatCode}
+                              {isBooked ? '✕' : isHeld ? '🔒' : seat.seatCode}
                             </button>
                           )
                         })}
@@ -356,7 +513,7 @@ export function SeatSelectionPage() {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ width: 18, height: 18, borderRadius: 4, background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.16)' }} />
-                  <span>Ghế thường (Standard)</span>
+                  <span>Ghế thường</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -372,6 +529,13 @@ export function SeatSelectionPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ width: 18, height: 18, borderRadius: 4, background: 'var(--gold)', border: '1px solid var(--gold)' }} />
                   <span style={{ color: 'var(--text)', fontWeight: 600 }}>Đang chọn</span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ width: 18, height: 18, borderRadius: 4, background: 'rgba(245, 158, 11, 0.15)', border: '1.5px dashed rgba(245, 158, 11, 0.6)', color: '#f59e0b', fontSize: 10, display: 'grid', placeItems: 'center' }}>
+                    🔒
+                  </div>
+                  <span style={{ color: '#f59e0b' }}>Đang giữ chỗ (Redis)</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -424,8 +588,17 @@ export function SeatSelectionPage() {
             </div>
           </div>
 
-          {/* Price & Action button */}
+          {/* Price & Action button & Timer */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            {selectedSeats.length > 0 && (
+              <div style={{ textAlign: 'right', marginRight: 8 }}>
+                <div style={{ fontSize: 11, color: isWarningTime ? '#f87171' : 'var(--muted)' }}>Thời gian giữ ghế:</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: isWarningTime ? '#f87171' : 'var(--gold)' }}>
+                  {formatTimer(remainingSeconds)}
+                </div>
+              </div>
+            )}
+
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>Tổng tạm tính vé:</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--gold)', fontFeatureSettings: "'tnum' on" }}>
@@ -454,6 +627,52 @@ export function SeatSelectionPage() {
           </div>
         </div>
       </footer>
+
+      {/* Timeout Modal */}
+      {isTimeoutModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0, 0, 0, 0.8)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20
+          }}
+        >
+          <div
+            style={{
+              background: '#161f30',
+              border: '1px solid var(--line)',
+              borderRadius: 20,
+              padding: 32,
+              maxWidth: 420,
+              width: '100%',
+              textAlign: 'center',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6)'
+            }}
+          >
+            <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
+              <Icon name="clock" style={{ width: 28, height: 28 }} />
+            </div>
+            <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 10 }}>Hết thời gian giữ chỗ!</h3>
+            <p style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 24 }}>
+              Thời gian giữ ghế 5 phút của bạn đã kết thúc. Các ghế bạn chọn đã được mở lại cho khách hàng khác trên hệ thống.
+            </p>
+            <button
+              type="button"
+              className="btn btn-gold"
+              onClick={handleResetAfterTimeout}
+              style={{ width: '100%', height: 46, fontSize: 15, fontWeight: 700, borderRadius: 12 }}
+            >
+              Chọn lại ghế
+            </button>
+          </div>
+        </div>
+      )}
 
       <Toast message={toastMessage} />
     </div>
