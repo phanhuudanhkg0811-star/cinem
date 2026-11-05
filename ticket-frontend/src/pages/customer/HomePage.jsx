@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Lenis from 'lenis'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -22,6 +23,7 @@ import { CINEMAS, MOVIES } from '../../services/mockData'
 gsap.registerPlugin(ScrollTrigger)
 
 export function HomePage() {
+  const navigate = useNavigate()
   const [activeModal, setActiveModal] = useState(null) // 'search' | 'trailer' | 'fnb' | null
   const [trailerYt, setTrailerYt] = useState('')
   const [toastMessage, setToastMessage] = useState('')
@@ -176,7 +178,11 @@ export function HomePage() {
           }
           onGoBooking={() => {
             const mv = MOVIES.find((x) => x.id === bookingState.movie)
+            const showtimeId = bookingState.movie || 1
             showToast(`Đang mở sơ đồ ghế cho "${mv?.title}" suất ${bookingState.time}...`)
+            setTimeout(() => {
+              navigate(`/booking/${showtimeId}`)
+            }, 300)
           }}
         />
 
