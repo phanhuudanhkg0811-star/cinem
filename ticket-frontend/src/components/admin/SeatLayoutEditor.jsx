@@ -262,8 +262,9 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
           <div
             className="seat-screen"
             style={{
+              width: '100%',
+              margin: '0 auto 16px auto',
               position: 'relative',
-              boxShadow: '0 4px 16px rgba(229, 169, 60, 0.15)',
               fontWeight: 700
             }}
             aria-hidden="true"
@@ -273,8 +274,18 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
 
           {/* Rows & Columns */}
           {rows.map((r) => (
-            <div className="seat-row" key={r.row}>
-              {/* Row Header Button: Clicking paints or cycles entire row */}
+            <div
+              className="seat-row"
+              key={r.row}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                width: '100%'
+              }}
+            >
+              {/* Row Header Button: Left */}
               <button
                 type="button"
                 className="seat-row-label"
@@ -332,6 +343,34 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
                   )
                 })}
               </div>
+
+              {/* Row Header Button: Right */}
+              <button
+                type="button"
+                className="seat-row-label"
+                onClick={() => handlePaintRow(r)}
+                title={`Bấm để ${mode === 'brush' ? `tô cả hàng ${r.label} thành ${brush}` : `xoay vòng loại ghế hàng ${r.label}`}`}
+                style={{
+                  background: 'color-mix(in srgb, var(--gold) 12%, var(--surface))',
+                  border: '1px solid var(--line)',
+                  borderRadius: 6,
+                  padding: '2px 0',
+                  cursor: 'pointer',
+                  color: 'var(--gold)',
+                  fontWeight: 700,
+                  transition: 'all 0.15s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'color-mix(in srgb, var(--gold) 25%, var(--surface))'
+                  e.currentTarget.style.borderColor = 'var(--gold)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'color-mix(in srgb, var(--gold) 12%, var(--surface))'
+                  e.currentTarget.style.borderColor = 'var(--line)'
+                }}
+              >
+                {r.label}
+              </button>
             </div>
           ))}
         </div>

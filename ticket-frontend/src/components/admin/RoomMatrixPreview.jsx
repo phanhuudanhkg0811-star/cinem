@@ -105,16 +105,25 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
 
           {/* Matrix Visualizer Box */}
           <div className="matrix-preview-canvas">
-            <div style={{ display: 'grid', gap: 6, width: 'max-content', minWidth: '100%' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 6,
+                margin: '0 auto',
+                minWidth: 'max-content'
+              }}
+            >
               {/* Screen */}
               <div
                 className="seat-screen"
                 style={{
-                  margin: '0 0 16px 28px',
+                  width: '100%',
+                  margin: '0 auto 16px auto',
                   fontWeight: 700,
                   fontSize: 11,
-                  letterSpacing: '3px',
-                  boxShadow: '0 4px 16px rgba(229, 169, 60, 0.15)'
+                  letterSpacing: '3px'
                 }}
               >
                 MÀN HÌNH CHIẾU
@@ -122,19 +131,40 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
 
               {/* Rows */}
               {rows.map((r) => (
-                <div className="seat-row" key={r.row} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div
+                  className="seat-row"
+                  key={r.row}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    width: '100%'
+                  }}
+                >
+                  {/* Left row indicator */}
                   <span
                     style={{
                       width: 22,
                       textAlign: 'center',
                       fontSize: 12,
                       fontWeight: 800,
-                      color: 'var(--gold)'
+                      color: 'var(--gold)',
+                      userSelect: 'none'
                     }}
                   >
                     {r.label}
                   </span>
-                  <div className="seat-cells" style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, 28px)`, gap: 4 }}>
+
+                  {/* Seat cells */}
+                  <div
+                    className="seat-cells"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${columns}, 28px)`,
+                      gap: 4
+                    }}
+                  >
                     {r.seats.map((seat) => {
                       const type = SEAT_TYPES.find((t) => t.value === seat.seatType)
                       return (
@@ -156,6 +186,20 @@ export function RoomMatrixPreview({ room, onEditLayout, onClose }) {
                       )
                     })}
                   </div>
+
+                  {/* Right row indicator */}
+                  <span
+                    style={{
+                      width: 22,
+                      textAlign: 'center',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: 'var(--gold)',
+                      userSelect: 'none'
+                    }}
+                  >
+                    {r.label}
+                  </span>
                 </div>
               ))}
             </div>
