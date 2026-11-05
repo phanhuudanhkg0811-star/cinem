@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import { Toast } from '../../components/common/Toast'
 import { ErrorState } from '../../components/common/StateViews'
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog'
 import { RoomFormModal, RoomLayoutModal } from '../../components/admin/RoomFormModal'
+import { RoomMatrixPreview } from '../../components/admin/RoomMatrixPreview'
 import { useQuery } from '../../hooks/useQuery'
 import { useToast } from '../../hooks/useToast'
 import { changeRoomStatus, getRooms } from '../../services/catalogService'
@@ -13,6 +14,7 @@ export function AdminRoomsPage() {
   const [toastMessage, showToast] = useToast()
   const [editing, setEditing] = useState(null) // null | 'new' | room
   const [layoutRoom, setLayoutRoom] = useState(null)
+  const [previewRoom, setPreviewRoom] = useState(null)
   const [maintenanceRoom, setMaintenanceRoom] = useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -51,11 +53,13 @@ export function AdminRoomsPage() {
     <div>
       <div className="admin-title-row">
         <div>
-          <h1>Phòng chiếu</h1>
-          <p className="admin-muted">Tạo phòng, thiết kế sơ đồ ghế và đặt phòng vào chế độ bảo trì.</p>
+          <h1>Phòng chiếu & Sơ đồ ghế</h1>
+          <p className="admin-muted">
+            Tạo phòng, thiết kế trực quan sơ đồ ma trận ghế (Standard, VIP, Sweetbox, lối đi) và quản lý bảo trì.
+          </p>
         </div>
         <button type="button" className="btn btn-gold btn-sm" onClick={() => setEditing('new')}>
-          Thêm phòng
+          + Thêm phòng chiếu
         </button>
       </div>
 
@@ -84,7 +88,7 @@ export function AdminRoomsPage() {
               {loading && (
                 <tr>
                   <td colSpan={6} className="table-note">
-                    Đang tải...
+                    Đang tải danh sách phòng chiếu...
                   </td>
                 </tr>
               )}
@@ -97,44 +101,94 @@ export function AdminRoomsPage() {
               )}
               {!loading &&
                 rooms.map((room) => (
-                  <tr key={room.id}>
-                    <td className="cell-title">{room.name}</td>
-                    <td>{ROOM_TYPE_LABELS[room.roomType] ?? room.roomType}</td>
-                    <td>{room.format}</td>
-                    <td>{room.totalSeats}</td>
-                    <td>
-                      <span className={`status-badge status-${room.status}`}>
-                        {ROOM_STATUS_LABELS[room.status] ?? room.status}
-                      </span>
-                    </td>
-                    <td className="col-actions">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(room)}>
-                        Sửa
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLayoutRoom(room)}>
-                        Sửa sơ đồ ghế
-                      </button>
-                      {room.status === 'MAINTENANCE' ? (
+                  <Fragment key={room.id}>
+                    <tr style={previewRoom?.id === room.id ? { background: 'rgba(229, 169, 60, 0.04)' } : undefined}>
+                      <td className="cell-title">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRoom((prev) => (prev?.id === room.id ? null : room))}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: previewRoom?.id === room.id ? 'var(--gold)' : 'var(--text)',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                            padding: 0,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            fontSize: 14
+                          }}
+                          title="Bấm để xem nhanh sơ đồ ghế"
+                        >
+                          <span>{room.name}</span>
+                          <span style={{ fontSize: 10, color: 'var(--gold)', opacity: 0.8 }}>
+                            {previewRoom?.id === room.id ? '▲' : '▼'}
+                          </span>
+                        </button>
+                      </td>
+                      <td>{ROOM_TYPE_LABELS[room.roomType] ?? room.roomType}</td>
+                      <td>{room.format}</td>
+                      <td>{room.totalSeats}</td>
+                      <td>
+                        <span className={`status-badge status-${room.status}`}>
+                          {ROOM_STATUS_LABELS[room.status] ?? room.status}
+                        </span>
+                      </td>
+                      <td className="col-actions">
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${previewRoom?.id === room.id ? 'btn-gold' : 'btn-ghost'}`}
+                          onClick={() => setPreviewRoom((prev) => (prev?.id === room.id ? null : room))}
+                          title="Xem nhanh sơ đồ ghế thực tế của phòng này"
+                        >
+                          {previewRoom?.id === room.id ? 'Ẩn sơ đồ' : '👁️ Xem sơ đồ'}
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(room)}>
+                          Sửa tên/loại
+                        </button>
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          onClick={() => setStatus(room, 'ACTIVE')}
-                          disabled={busy}
+                          style={{ color: 'var(--gold)', borderColor: 'rgba(229, 169, 60, 0.3)' }}
+                          onClick={() => setLayoutRoom(room)}
                         >
-                          Kích hoạt
+                          🎨 Thiết kế ghế
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm danger"
-                          onClick={() => setMaintenanceRoom(room)}
-                          disabled={busy}
-                        >
-                          Đặt bảo trì
-                        </button>
-                      )}
-                    </td>
-                  </tr>
+                        {room.status === 'MAINTENANCE' ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setStatus(room, 'ACTIVE')}
+                            disabled={busy}
+                          >
+                            Kích hoạt
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm danger"
+                            onClick={() => setMaintenanceRoom(room)}
+                            disabled={busy}
+                          >
+                            Đặt bảo trì
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {previewRoom?.id === room.id && (
+                      <tr>
+                        <td colSpan={6} style={{ padding: '0 12px 16px', background: 'transparent' }}>
+                          <RoomMatrixPreview
+                            room={room}
+                            onEditLayout={(r) => setLayoutRoom(r)}
+                            onClose={() => setPreviewRoom(null)}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
             </tbody>
           </table>

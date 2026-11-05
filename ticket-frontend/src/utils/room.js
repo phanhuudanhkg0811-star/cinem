@@ -41,6 +41,16 @@ export function buildGrid(rows, columns) {
   return seats
 }
 
+export const CYCLE_SEAT_TYPES = ['STANDARD', 'VIP', 'SWEETBOX', 'BLOCKED']
+
+export function getNextSeatType(currentType) {
+  const index = CYCLE_SEAT_TYPES.indexOf(currentType)
+  if (index === -1 || index === CYCLE_SEAT_TYPES.length - 1) {
+    return CYCLE_SEAT_TYPES[0]
+  }
+  return CYCLE_SEAT_TYPES[index + 1]
+}
+
 export function countByType(seats) {
   const counts = { STANDARD: 0, VIP: 0, SWEETBOX: 0, BLOCKED: 0 }
   seats.forEach((s) => {
