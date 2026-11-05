@@ -434,7 +434,7 @@ export function RegisterPage() {
 
             {/* CustomSelect for Rạp yêu thích */}
             <div className="form-group">
-              <label htmlFor="regCinema">Rạp Cinem gần bạn nhất</label>
+              <label htmlFor="regCinema">Rạp thành viên Cinem</label>
               <CustomSelect
                 id="regCinema"
                 value={formData.preferredCinemaId}

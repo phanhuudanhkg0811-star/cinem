@@ -4,13 +4,13 @@ import { CINEMAS, MOVIES, ROOMS, TODAY, fmtDate } from '../../services/mockData'
 
 export function QuickBooking({
   bookingState,
-  onChangeCinema,
   onChangeMovie,
   onChangeDate,
   onSelectTime,
   onGoBooking
 }) {
-  const { cinema, movie, date, time, fmt } = bookingState
+  const { movie, date, time, fmt } = bookingState
+  const currentCinema = CINEMAS[0]
   const nowShowing = MOVIES.filter((m) => m.status === 'NOW_SHOWING')
 
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -18,12 +18,6 @@ export function QuickBooking({
     d.setDate(d.getDate() + i)
     return d
   })
-
-  const cinemaOptions = CINEMAS.map((c) => ({
-    value: c.id,
-    label: c.name,
-    sublabel: c.addr
-  }))
 
   const movieOptions = nowShowing.map((m) => ({
     value: m.id,
@@ -44,8 +38,8 @@ export function QuickBooking({
   })
 
   const getShowtimes = (cId, mId, dIdx) => {
-    if (!cId || !mId || dIdx == null) return []
-    const seed = cId * 31 + mId * 17 + dIdx * 7
+    if (!mId || dIdx == null) return []
+    const seed = (cId || 1) * 31 + mId * 17 + dIdx * 7
     const base = [9, 11, 13.5, 15.5, 18, 19.5, 21, 22.5]
     const mv = MOVIES.find((x) => x.id === mId)
 
@@ -64,41 +58,52 @@ export function QuickBooking({
       })
   }
 
-  const availableShowtimes = getShowtimes(cinema, movie, date)
+  const availableShowtimes = getShowtimes(currentCinema.id, movie, date)
   const selectedMovie = MOVIES.find((x) => x.id === movie)
-  const selectedCinema = CINEMAS.find((x) => x.id === cinema)
 
   return (
     <section className="qb" id="dat-ve" aria-labelledby="qbTitle">
       <div className="wrap">
         <div className="ticket">
           <div className="ticket-main">
-            <h2 id="qbTitle">Đặt vé nhanh</h2>
-
-            <div className="qb-steps">
-              {/* 1. Rạp */}
-              <div className={`qb-field ${cinema ? 'done' : ''}`} data-step="cinema">
-                <label htmlFor="qbCinema">
-                  <b>1</b>Rạp
-                </label>
-                <CustomSelect
-                  id="qbCinema"
-                  value={cinema}
-                  onChange={(val) => onChangeCinema(val ? +val : null)}
-                  placeholder="Chọn rạp"
-                  options={cinemaOptions}
-                  showSublabelInTrigger={false}
-                />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+                marginBottom: 20
+              }}
+            >
+              <h2 id="qbTitle" style={{ margin: 0 }}>Đặt vé nhanh</h2>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '6px 14px',
+                  borderRadius: 99,
+                  background: 'rgba(229, 169, 60, 0.1)',
+                  border: '1px solid rgba(229, 169, 60, 0.3)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--gold)'
+                }}
+              >
+                <Icon name="pin" style={{ width: 14, height: 14 }} />
+                <span>Rạp {currentCinema.name} &bull; {currentCinema.addr}</span>
               </div>
+            </div>
 
-              {/* 2. Phim */}
+            <div className="qb-steps" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              {/* 1. Phim */}
               <div className={`qb-field ${movie ? 'done' : ''}`} data-step="movie">
                 <label htmlFor="qbMovie">
-                  <b>2</b>Phim
+                  <b>1</b>Phim
                 </label>
                 <CustomSelect
                   id="qbMovie"
-                  disabled={!cinema}
                   value={movie}
                   onChange={(val) => onChangeMovie(val ? +val : null)}
                   placeholder="Chọn phim"
@@ -107,10 +112,10 @@ export function QuickBooking({
                 />
               </div>
 
-              {/* 3. Ngày */}
+              {/* 2. Ngày */}
               <div className={`qb-field ${date != null ? 'done' : ''}`} data-step="date">
                 <label htmlFor="qbDate">
-                  <b>3</b>Ngày
+                  <b>2</b>Ngày
                 </label>
                 <CustomSelect
                   id="qbDate"
@@ -123,10 +128,10 @@ export function QuickBooking({
                 />
               </div>
 
-              {/* 4. Suất chiếu label */}
+              {/* 3. Suất chiếu label */}
               <div className={`qb-field ${time ? 'done' : ''}`} data-step="time">
                 <label>
-                  <b>4</b>Suất chiếu
+                  <b>3</b>Suất chiếu
                 </label>
                 <div className="stub-line" id="qbTimeLabel">
                   {time ? time : 'Chọn ở bên dưới'}
@@ -136,10 +141,10 @@ export function QuickBooking({
 
             {/* Suất chiếu chips */}
             <div className="qb-times" id="qbTimes" role="group" aria-label="Suất chiếu">
-              {!(cinema && movie && date != null) ? (
-                <span className="hint">Chọn rạp, phim và ngày để xem các suất còn ghế.</span>
+              {!(movie && date != null) ? (
+                <span className="hint">Chọn phim và ngày để xem các suất còn ghế.</span>
               ) : availableShowtimes.length === 0 ? (
-                <span className="hint">Hôm nay không còn suất chiếu phù hợp tại rạp này.</span>
+                <span className="hint">Hôm nay không còn suất chiếu phù hợp cho phim này.</span>
               ) : (
                 availableShowtimes.map((s) => (
                   <button
@@ -165,7 +170,7 @@ export function QuickBooking({
                 <>
                   <div className="stub-movie">{selectedMovie.title}</div>
                   <div className="stub-line" style={{ marginTop: 10 }}>
-                    {selectedCinema ? selectedCinema.name : ''}
+                    {currentCinema.name}
                   </div>
                   <div className="stub-line">
                     {date != null
@@ -195,4 +200,3 @@ export function QuickBooking({
     </section>
   )
 }
-

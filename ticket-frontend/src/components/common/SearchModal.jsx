@@ -69,7 +69,7 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
       className="overlay open"
       role="dialog"
       aria-modal="true"
-      aria-label="Tìm kiếm"
+      aria-label="Tìm kiếm phim"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose()
       }}
@@ -85,7 +85,7 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
               setKbIdx(-1)
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Nhập tên phim hoặc rạp..."
+            placeholder="Tìm tên phim, thể loại (VD: Dune, Conan, 2D, IMAX)..."
             autoComplete="off"
           />
           <button className="icon-btn" onClick={handleClose} aria-label="Đóng">
@@ -96,7 +96,7 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
         <div className="search-results">
           {allItems.length === 0 ? (
             <div className="sr-empty">
-              Không tìm thấy phim hay rạp khớp với &ldquo;{query}&rdquo;. Thử từ khóa ngắn hơn, ví dụ &ldquo;dune&rdquo;.
+              Không tìm thấy kết quả khớp với &ldquo;{query}&rdquo;. Thử từ khóa ngắn hơn, ví dụ &ldquo;dune&rdquo;.
             </div>
           ) : (
             <>
@@ -130,7 +130,7 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
 
               {matchedCinemas.length > 0 && (
                 <>
-                  <div className="sr-group">Rạp</div>
+                  <div className="sr-group">Địa điểm rạp</div>
                   {matchedCinemas.map((c, i) => {
                     const itemIndex = matchedMovies.length + i
                     return (

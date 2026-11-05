@@ -1,6 +1,8 @@
 import { CINEMAS } from '../../services/mockData'
 
 export function Footer() {
+  const currentCinema = CINEMAS[0]
+
   return (
     <footer>
       <div className="wrap">
@@ -27,11 +29,13 @@ export function Footer() {
           </div>
 
           <div>
-            <h4>Hệ thống rạp</h4>
+            <h4>Địa điểm rạp</h4>
             <ul id="footCinemas">
-              {CINEMAS.map((c) => (
-                <li key={c.id}>{c.name}</li>
-              ))}
+              <li style={{ color: 'var(--text)', fontWeight: 600 }}>{currentCinema.name}</li>
+              <li>{currentCinema.addr}</li>
+              <li>Hotline: {currentCinema.phone || '1900-CINEM'}</li>
+              <li>Mở cửa: {currentCinema.hours || '08:00 – 24:00 (Hàng ngày)'}</li>
+              <li>Phòng chiếu: 2D, 3D, IMAX Laser, VIP</li>
             </ul>
           </div>
 
@@ -56,4 +60,3 @@ export function Footer() {
     </footer>
   )
 }
-

@@ -69,10 +69,10 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
             type="button"
             className="search-trigger"
             onClick={onOpenSearch}
-            aria-label="Tìm phim hoặc rạp"
+            aria-label="Tìm phim"
           >
             <Icon name="search" />
-            <span>Tìm phim, rạp gần bạn</span>
+            <span>Tìm phim, suất chiếu...</span>
             <kbd>Ctrl K</kbd>
           </button>
 
@@ -340,7 +340,7 @@ export function Navbar({ onOpenSearch, onOpenFnb }) {
           }}
         >
           <Icon name="search" />
-          <span>Tìm phim, rạp</span>
+          <span>Tìm phim</span>
         </button>
 
         <a

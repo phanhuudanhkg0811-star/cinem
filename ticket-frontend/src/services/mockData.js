@@ -124,10 +124,13 @@ export const MOVIES = [
 ];
 
 export const CINEMAS = [
-  { id: 1, name: "Cinem Quận 1", addr: "72 Lê Thánh Tôn, Q.1, TP.HCM" },
-  { id: 2, name: "Cinem Thủ Đức", addr: "216 Võ Văn Ngân, TP. Thủ Đức" },
-  { id: 3, name: "Cinem Gò Vấp", addr: "242 Nguyễn Văn Lượng, Gò Vấp" },
-  { id: 4, name: "Cinem Hà Nội Center", addr: "191 Bà Triệu, Hai Bà Trưng, Hà Nội" }
+  {
+    id: 1,
+    name: "Cinem Cineplex",
+    addr: "72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+    phone: "1900-CINEM",
+    hours: "08:00 - 24:00"
+  }
 ];
 
 export const ROOMS = [
@@ -200,4 +203,3 @@ TODAY.setHours(0, 0, 0, 0);
 export const dayDiff = (iso) => Math.round((new Date(iso + "T00:00:00") - TODAY) / 864e5);
 
 export const fmtDate = (d, opt) => d.toLocaleDateString("vi-VN", opt);
-

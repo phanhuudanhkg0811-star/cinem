@@ -28,9 +28,9 @@ export function HomePage() {
   const toastTimeoutRef = useRef(null)
   const lenisRef = useRef(null)
 
-  // Booking state
+  // Booking state - single cinema default
   const [bookingState, setBookingState] = useState({
-    cinema: null,
+    cinema: CINEMAS[0].id,
     movie: null,
     date: null,
     time: null,
@@ -121,7 +121,7 @@ export function HomePage() {
     setBookingState((prev) => ({
       ...prev,
       movie: movieId,
-      cinema: prev.cinema || CINEMAS[0].id,
+      cinema: CINEMAS[0].id,
       date: prev.date != null ? prev.date : 0,
       time: null,
       fmt: null,
@@ -130,10 +130,10 @@ export function HomePage() {
     scrollTo('#dat-ve')
   }
 
-  const handleSelectCinemaFromSearch = (cinemaObj) => {
+  const handleSelectCinemaFromSearch = () => {
     setBookingState((prev) => ({
       ...prev,
-      cinema: cinemaObj.id,
+      cinema: CINEMAS[0].id,
       time: null,
       fmt: null,
       room: null
@@ -165,9 +165,6 @@ export function HomePage() {
 
         <QuickBooking
           bookingState={bookingState}
-          onChangeCinema={(cId) =>
-            setBookingState((prev) => ({ ...prev, cinema: cId, time: null, fmt: null, room: null }))
-          }
           onChangeMovie={(mId) =>
             setBookingState((prev) => ({ ...prev, movie: mId, time: null, fmt: null, room: null }))
           }
