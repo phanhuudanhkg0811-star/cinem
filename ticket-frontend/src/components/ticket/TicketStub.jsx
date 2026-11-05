@@ -84,67 +84,40 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
     setIsExporting(true)
     try {
       const element = stubRef.current
+
+      // Capture at high resolution (scale 2.5) for crisp rendering
       const canvas = await html2canvas(element, {
-        scale: 3, // High resolution for vector-like clarity
+        scale: 2.5,
         useCORS: true,
         backgroundColor: '#14161d',
-        logging: false
+        logging: false,
+        onclone: (clonedDoc) => {
+          const el = clonedDoc.querySelector('.cinema-ticket-stub')
+          if (el) {
+            el.style.boxShadow = 'none'
+            el.style.transform = 'none'
+          }
+        }
       })
 
       const imgData = canvas.toDataURL('image/png')
 
-      // Use standard A5 landscape (210mm x 148mm)
+      // Convert CSS px to mm (1 px ≈ 0.264583 mm at 96 DPI)
+      // Generates exact 1:1 page dimensions for the ticket card with ZERO borders
+      const pdfW = element.offsetWidth * 0.264583
+      const pdfH = element.offsetHeight * 0.264583
+
       const pdf = new jsPDF({
-        orientation: 'landscape',
+        orientation: pdfW > pdfH ? 'landscape' : 'portrait',
         unit: 'mm',
-        format: 'a5'
+        format: [pdfW, pdfH]
       })
 
-      const pageWidth = pdf.internal.pageSize.getWidth() // ~210 mm
-      const pageHeight = pdf.internal.pageSize.getHeight() // ~148 mm
-
-      // 1. Fill luxury cinema background
-      pdf.setFillColor(18, 20, 26) // #12141a
-      pdf.rect(0, 0, pageWidth, pageHeight, 'F')
-
-      // 2. Add top branding
-      pdf.setFont('helvetica', 'bold')
-      pdf.setFontSize(9)
-      pdf.setTextColor(229, 169, 60) // Gold
-      pdf.text('★  C I N E M   L U X E  •  V É   Đ I Ệ N   T Ử   C H Í N H   T H Ứ C', pageWidth / 2, 14, { align: 'center' })
-
-      // 3. Proportional ticket stub sizing & placement
-      const marginX = 14
-      const maxW = pageWidth - marginX * 2 // 182 mm
-      const maxH = pageHeight - 34 // 114 mm
-      const imgAspect = canvas.width / canvas.height
-
-      let ticketW = maxW
-      let ticketH = ticketW / imgAspect
-      if (ticketH > maxH) {
-        ticketH = maxH
-        ticketW = ticketH * imgAspect
-      }
-
-      const posX = (pageWidth - ticketW) / 2
-      const posY = 19 + (maxH - ticketH) / 2
-
-      pdf.addImage(imgData, 'PNG', posX, posY, ticketW, ticketH, undefined, 'FAST')
-
-      // 4. Add bottom verification notice
-      pdf.setFont('helvetica', 'normal')
-      pdf.setFontSize(7.5)
-      pdf.setTextColor(148, 163, 184) // Muted slate
-      pdf.text(
-        'Vui lòng xuất trình mã QR tại cổng kiểm soát vé vào rạp  •  Hotline hỗ trợ: 1900-CINEM  •  www.cinem.vn',
-        pageWidth / 2,
-        pageHeight - 6,
-        { align: 'center' }
-      )
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfW, pdfH, undefined, 'FAST')
 
       const code = activeTicket?.ticketCode || 'cinem-ticket'
       pdf.save(`Cinem-Ticket-${code}.pdf`)
-      toast.success('Đã xuất vé PDF chuẩn A5 thành công!')
+      toast.success('Đã tải cuống vé PDF thành công!')
     } catch (err) {
       console.error('Failed to export PDF:', err)
       toast.error('Không thể xuất file PDF. Vui lòng thử lại.')
@@ -225,7 +198,7 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
           <div className="ticket-main">
             <div className="ticket-top-banner">
               <div className="ticket-cinema-brand">
-                <span style={{ fontSize: '1.3rem' }}>★</span>
+                <span style={{ fontSize: '1.25rem' }}>★</span>
                 CINEM LUXE
               </div>
               <div className="ticket-top-meta">
@@ -357,9 +330,10 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
             type="button"
             className="ticket-tool-btn"
             onClick={handlePrint}
+            title="Mở hộp thoại In / Lưu thành file PDF chuẩn vector không vỡ hạt"
           >
             <Printer size={18} />
-            <span>In vé</span>
+            <span>In vé / Lưu PDF (Vector)</span>
           </button>
         </div>
       </div>
