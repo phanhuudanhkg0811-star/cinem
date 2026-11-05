@@ -219,6 +219,15 @@ export function Icon({ name, className = "ico", ...props }) {
           <polyline points="9 12 11 14 15 10" />
         </svg>
       );
+    case "dashboard":
+      return (
+        <svg className={className} viewBox="0 0 24 24" {...props}>
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+        </svg>
+      );
     default:
       return null;
   }

@@ -44,7 +44,7 @@ export function AdminLayout() {
   return (
     <div className="admin-shell">
       <aside className="admin-side">
-        <Link to="/admin/movies" className="logo" aria-label="Cinem Admin">
+        <Link to="/" className="logo" aria-label="Cinem Admin">
           <span className="logo-mark" aria-hidden="true" />
           Cinem
         </Link>

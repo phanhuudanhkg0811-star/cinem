@@ -57,11 +57,11 @@ RESTART IDENTITY CASCADE;
 -- Default password: password123 (BCrypt hash)
 -- --------------------------------------------------------------------
 INSERT INTO users (id, email, password_hash, full_name, phone_number, role, status, auth_provider) VALUES
-    (1, 'admin@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'System Administrator', '0901234567', 'ROLE_ADMIN', 'ACTIVE', 'LOCAL'),
-    (2, 'manager@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Quản Lý Cụm Rạp Cinem', '0902345678', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
-    (3, 'staff@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Nhân Viên Soát Vé & Quầy', '0903456789', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
-    (4, 'customer@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Phan Hữu Danh (Gold Member)', '0909876543', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
-    (5, 'customer2@cinem.vn', '$2a$10$X7vQ4Jd11q9lH4tZ.4cXeO0P6kHlW7Zz1V6f5D4E3C2B1A0/98765', 'Nguyễn Thị Mai', '0918765432', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL');
+    (1, 'admin@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'System Administrator', '0901234567', 'ROLE_ADMIN', 'ACTIVE', 'LOCAL'),
+    (2, 'manager@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Quản Lý Cụm Rạp Cinem', '0902345678', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
+    (3, 'staff@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Nhân Viên Soát Vé & Quầy', '0903456789', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
+    (4, 'customer@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Phan Hữu Danh (Gold Member)', '0909876543', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
+    (5, 'customer2@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Nguyễn Thị Mai', '0918765432', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL');
 
 SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
 

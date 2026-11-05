@@ -14,6 +14,20 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
+      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+        try {
+          localStorage.setItem(
+            'cinem_admin_session',
+            JSON.stringify({
+              accessToken: data.accessToken,
+              refreshToken: data.refreshToken,
+              user: data.user
+            })
+          )
+        } catch {
+          // ignore
+        }
+      }
     }
     return data
   },
@@ -38,6 +52,20 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
+      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+        try {
+          localStorage.setItem(
+            'cinem_admin_session',
+            JSON.stringify({
+              accessToken: data.accessToken,
+              refreshToken: data.refreshToken,
+              user: data.user
+            })
+          )
+        } catch {
+          // ignore
+        }
+      }
     }
     return data
   },
@@ -52,6 +80,20 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
+      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+        try {
+          localStorage.setItem(
+            'cinem_admin_session',
+            JSON.stringify({
+              accessToken: data.accessToken,
+              refreshToken: data.refreshToken,
+              user: data.user
+            })
+          )
+        } catch {
+          // ignore
+        }
+      }
     }
     return data
   },
@@ -81,6 +123,20 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
+      if (['ROLE_ADMIN', 'ROLE_STAFF'].includes(data.user?.role)) {
+        try {
+          localStorage.setItem(
+            'cinem_admin_session',
+            JSON.stringify({
+              accessToken: data.accessToken,
+              refreshToken: data.refreshToken,
+              user: data.user
+            })
+          )
+        } catch {
+          // ignore
+        }
+      }
     }
     return data
   },
@@ -95,6 +151,11 @@ export const authService = {
       console.warn('Lỗi khi gọi logout server, tiếp tục xóa client:', err)
     } finally {
       clearAuthTokens()
+      try {
+        localStorage.removeItem('cinem_admin_session')
+      } catch {
+        // ignore
+      }
     }
   }
 }

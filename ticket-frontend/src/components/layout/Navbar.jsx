@@ -242,10 +242,62 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                           fontSize: 11
                         }}
                       >
-                        <span style={{ color: 'var(--gold)', fontWeight: 600 }}>Cinem Member</span>
+                        <span style={{ color: 'var(--gold)', fontWeight: 600 }}>
+                          {user?.role === 'ROLE_ADMIN' ? 'Quản trị viên (Admin)' : user?.role === 'ROLE_STAFF' ? 'Nhân viên (Staff)' : 'Cinem Member'}
+                        </span>
                         <span style={{ color: 'var(--muted)' }}>{user?.loyalty?.points || 0} điểm</span>
                       </div>
                     </div>
+
+                    {/* Admin / Staff Dashboard Link */}
+                    {(user?.role === 'ROLE_ADMIN' || user?.role === 'ROLE_STAFF') && (
+                      <Link
+                        to="/admin/movies"
+                        onClick={() => setIsDropdownOpen(false)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          width: '100%',
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(229, 169, 60, 0.4)',
+                          background: 'rgba(229, 169, 60, 0.12)',
+                          color: 'var(--gold, #e5a93c)',
+                          fontSize: 13,
+                          fontWeight: 600,
+                          textDecoration: 'none',
+                          marginBottom: 4,
+                          boxSizing: 'border-box',
+                          transition: 'all 0.15s ease'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = 'rgba(229, 169, 60, 0.22)'
+                          e.currentTarget.style.borderColor = 'var(--gold, #e5a93c)'
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = 'rgba(229, 169, 60, 0.12)'
+                          e.currentTarget.style.borderColor = 'rgba(229, 169, 60, 0.4)'
+                        }}
+                      >
+                        <Icon name="dashboard" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
+                        <span>Trang Quản trị Admin</span>
+                        <span
+                          style={{
+                            marginLeft: 'auto',
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 6px',
+                            borderRadius: 4,
+                            background: 'var(--gold, #e5a93c)',
+                            color: '#121316',
+                            letterSpacing: '0.5px'
+                          }}
+                        >
+                          {user.role === 'ROLE_ADMIN' ? 'ADMIN' : 'STAFF'}
+                        </span>
+                      </Link>
+                    )}
 
                     {/* Chỉnh sửa hồ sơ item */}
                     <button
@@ -389,7 +441,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                 {user?.fullName || 'Thành viên'}
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                {user?.email} • <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{user?.loyalty?.points || 0} PTS</span>
+                {user?.email} • <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{user?.role === 'ROLE_ADMIN' ? 'Admin' : user?.role === 'ROLE_STAFF' ? 'Staff' : `${user?.loyalty?.points || 0} PTS`}</span>
               </div>
             </div>
 
