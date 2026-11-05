@@ -74,6 +74,7 @@ ON CONFLICT (name) DO NOTHING;
 DO $$
 DECLARE
     room1_id BIGINT;
+    room2_id BIGINT;
     r TEXT;
     c INT;
     stype TEXT;
@@ -94,6 +95,18 @@ BEGIN
                 
                 INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
                 VALUES (room1_id, r, c, scode, stype, TRUE)
+                ON CONFLICT (room_id, seat_row, seat_column) DO NOTHING;
+            END LOOP;
+        END LOOP;
+    END IF;
+
+    -- Room 02: 3 rows x 10 columns of standard seats (30 seats), matching total_seats.
+    SELECT id INTO room2_id FROM screening_rooms WHERE name = 'Phòng Chiếu 02 (Standard 2D)' LIMIT 1;
+    IF room2_id IS NOT NULL THEN
+        FOREACH r IN ARRAY ARRAY['A', 'B', 'C'] LOOP
+            FOR c IN 1..10 LOOP
+                INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+                VALUES (room2_id, r, c, r || LPAD(c::text, 2, '0'), 'STANDARD', TRUE)
                 ON CONFLICT (room_id, seat_row, seat_column) DO NOTHING;
             END LOOP;
         END LOOP;

@@ -57,6 +57,14 @@ export function AdminLayout() {
             <Icon name="sparkles" />
             <span>Thể loại</span>
           </NavLink>
+          <NavLink to="/admin/rooms">
+            <Icon name="pin" />
+            <span>Phòng chiếu</span>
+          </NavLink>
+          <NavLink to="/admin/showtimes">
+            <Icon name="calendar" />
+            <span>Lịch chiếu</span>
+          </NavLink>
         </nav>
         <Link to="/" className="admin-back">
           Về trang khách hàng

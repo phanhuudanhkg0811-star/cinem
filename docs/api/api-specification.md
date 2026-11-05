@@ -70,11 +70,17 @@ Accept: application/json
 
 | Method | Endpoint | Description | Role / Auth |
 |---|---|---|---|
-| `GET` | `/showtimes` | Get showtimes filtered by movie & date | Public |
+| `GET` | `/showtimes?movieId&date` | Upcoming showtimes of a movie on a day (`Asia/Ho_Chi_Minh`) | Public |
 | `GET` | `/showtimes/{id}/seats` | Get seat map and live seat statuses | Public |
-| `POST` | `/showtimes` | Schedule new showtime with conflict detection | `CINEMA_MANAGER`, `ADMIN` |
-| `GET` | `/rooms` | List cinema auditoriums | `STAFF`, `CINEMA_MANAGER` |
-| `POST` | `/rooms` | Create room with seat layout grid | `CINEMA_MANAGER`, `ADMIN` |
+| `GET` | `/showtimes/schedule?date` | All showtimes starting on a day, including cancelled | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/showtimes` | Schedule a showtime. A room conflict returns 409 with the earliest free time | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PATCH` | `/showtimes/{id}/cancel` | Cancel a showtime with no tickets that has not started | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `GET` | `/rooms` | List rooms | Public |
+| `GET` | `/rooms/{id}/matrix` | Room seat grid with stable seat ids, for layout editing and customer seat maps | Public |
+| `POST` | `/rooms` | Create a room and its seats | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/rooms/{id}` | Update room name and type | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/rooms/{id}/layout` | Change seat types | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PATCH` | `/rooms/{id}/status` | Set `ACTIVE` or `MAINTENANCE` | `ROLE_STAFF`, `ROLE_ADMIN` |
 
 ### 2.4 💺 Real-time Seat Locking & Booking (`/bookings`)
 

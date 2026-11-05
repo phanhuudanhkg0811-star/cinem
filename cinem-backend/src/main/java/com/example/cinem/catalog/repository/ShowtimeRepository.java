@@ -29,4 +29,40 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
     List<Showtime> findForMovieBetween(@Param("movieId") Long movieId,
                                        @Param("from") Instant from,
                                        @Param("to") Instant to);
+
+    /** Showtimes of a room that have not finished yet. */
+    @Query("""
+            select count(s) from Showtime s
+            where s.room.id = :roomId
+              and s.status in ('SCHEDULED', 'OPEN_BOOKING')
+              and s.endTime > :now
+            """)
+    long countUpcomingByRoomId(@Param("roomId") Long roomId, @Param("now") Instant now);
+
+    /** Active showtimes of a room whose end time is after {@code from}, earliest first. */
+    @Query("""
+            select s from Showtime s
+            where s.room.id = :roomId
+              and s.status in ('SCHEDULED', 'OPEN_BOOKING')
+              and s.endTime > :from
+            order by s.startTime asc, s.id asc
+            """)
+    List<Showtime> findActiveInRoomEndingAfter(@Param("roomId") Long roomId, @Param("from") Instant from);
+
+    /** Every showtime (any status) starting in [from, to), all rooms. */
+    @Query("""
+            select s from Showtime s join fetch s.room
+            where s.startTime >= :from
+              and s.startTime < :to
+            order by s.startTime asc, s.id asc
+            """)
+    List<Showtime> findStartingBetween(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** Tickets that still hold a seat for the showtime. */
+    @Query(value = """
+            select count(*) from tickets t
+            where t.showtime_id = :showtimeId
+              and t.status in ('ISSUED', 'CHECKED_IN')
+            """, nativeQuery = true)
+    long countActiveTickets(@Param("showtimeId") Long showtimeId);
 }

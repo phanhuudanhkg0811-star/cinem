@@ -34,7 +34,8 @@ Covers **UC02: Search & View Movies**, **UC11: Manage Movie Catalog**, **UC12: M
 
 ## ✅ Implementation status
 
-* **Done:** UC02 and UC11 (`MovieCatalogController`, `MovieCatalogService`). `ShowtimeController` is read-only for now.
-* **Not started:** UC12 room and seat management, UC14 showtime scheduling.
+* **Done:** UC02, UC11, and the manager side of UC12 and UC14 (`ScreeningRoomController`, `ShowtimeSchedulingController`).
+* **Not started:** recurring showtimes, editing a showtime, emergency cancellation, clone layout.
 * `MovieChangedEvent` is published for Component 4.5. It has no listener yet.
 * Search needs migration `20261105000000_extend_movie_catalog.sql`. Existing Docker volumes do not re-run migrations, so apply it manually or recreate the volume.
+* Customer seat maps can read `GET /v1/rooms/{id}/matrix`. Seat ids are stable across layout edits.

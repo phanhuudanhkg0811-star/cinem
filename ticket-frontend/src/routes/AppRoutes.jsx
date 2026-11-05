@@ -7,6 +7,8 @@ import { AdminLayout } from '../components/admin/AdminLayout'
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage'
 import { AdminMoviesPage } from '../pages/admin/AdminMoviesPage'
 import { AdminGenresPage } from '../pages/admin/AdminGenresPage'
+import { AdminRoomsPage } from '../pages/admin/AdminRoomsPage'
+import { AdminShowtimesPage } from '../pages/admin/AdminShowtimesPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
@@ -26,6 +28,8 @@ export function AppRoutes() {
           <Route index element={<Navigate to="movies" replace />} />
           <Route path="movies" element={<AdminMoviesPage />} />
           <Route path="genres" element={<AdminGenresPage />} />
+          <Route path="rooms" element={<AdminRoomsPage />} />
+          <Route path="showtimes" element={<AdminShowtimesPage />} />
         </Route>
       </Route>
       {/* Fallback route */}
