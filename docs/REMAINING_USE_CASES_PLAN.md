@@ -1,347 +1,296 @@
-# 📋 KẾ HOẠCH TRIỂN KHAI CÁC USE CASE CÒN LẠI (UC02 – UC18)
-### Hệ thống Đặt vé Xem phim & Quản lý Rạp chiếu Cinem (SDP v2.0 & SAD v2.0)
-
-> **Mục tiêu:** Tài liệu phân rã chi tiết toàn bộ các tính năng chưa làm của hệ thống **Cinem**, làm căn cứ phân chia công việc (Task Allocation) rõ ràng cho từng thành viên trong team theo từng Sprint (Sprint 2 -> Sprint 4).
+# 📋 KẾ HOẠCH TRIỂN KHAI CÁC TÍNH NĂNG CÒN LẠI (UC01 – UC18)
+### Hệ thống Đặt vé Xem phim & Quản lý Cụm rạp Cinem (SDP v2.0 & SAD v2.0)
+> **Cập nhật ngày:** 05/11/2026  
+> **Mục tiêu:** Tổng hợp hiện trạng toàn bộ hệ thống sau Sprint 2, phân tích chi tiết các tính năng còn thiếu và phân công nhiệm vụ cụ thể cho từng thành viên trong nhóm cho Sprint 3 (Thanh toán & AI) và Sprint 4 (Vận hành & Tối ưu doanh thu).
 
 ---
 
-## 📊 1. BẢNG TỔNG QUAN 18 USE CASE & TRẠNG THÁI HIỆN TẠI
+## 📊 1. BẢNG TỔNG QUAN TIẾN ĐỘ 18 USE CASE
 
-| UC ID | Tên Use Case | Phân hệ / Bounded Context | Actor chính | Ưu tiên | Sprint mục tiêu | Trạng thái hiện tại |
+| UC ID | Tên Use Case | Phân hệ (Bounded Context) | Actor chính | Ưu tiên | Trạng thái hiện tại | Tiến độ |
 |:---:|---|---|:---:|:---:|:---:|:---:|
-| **UC01** | User Authentication & Registration | `IdentityAccess` | Guest / Customer | High | Sprint 2 (R0.1) | 🟡 **Backend Xong 100%**, cần nối Frontend |
-| **UC02** | Search & View Movies | `TheaterCatalog` | Guest / Customer | High | Sprint 2 (R0.1) | ⚪ Chưa làm |
-| **UC03** | Book Ticket & Select Seats | `TicketingReservation` | Customer / Guest | **Critical** | Sprint 2–3 (R0.1/R0.5) | ⚪ Chưa làm |
-| **UC04** | Process Payment & F&B | `TicketingReservation` | Customer / Guest | **Critical** | Sprint 3 (R0.5) | ⚪ Chưa làm |
-| **UC05** | View E-ticket & History | `TicketingReservation` | Customer | Medium | Sprint 3 (R0.5) | ⚪ Chưa làm |
-| **UC06** | Chat with CinemBot (RAG Chatbot) | `CustomerEngagement` | Customer / Guest | High | Sprint 3 (R0.5) | ⚪ Chưa làm |
-| **UC07** | Read AI Review Summary | `CustomerEngagement` | Customer / Guest | Medium | Sprint 3 (R0.5) | ⚪ Chưa làm |
-| **UC08** | Group Booking (Contiguous Allocation) | `TicketingReservation` | Customer / Guest | High | Sprint 4 (R0.9) | ⚪ Chưa làm |
-| **UC09** | Write Verified Review | `CustomerEngagement` | Customer (Đã xem) | Medium | Sprint 4 (R0.9) | ⚪ Chưa làm |
-| **UC10** | Manage Membership & Points | `CustomerEngagement` | Customer (Member) | Medium | Sprint 4 (R0.9) | ⚪ Chưa làm |
-| **UC11** | Manage Movie Catalog | `TheaterCatalog` | Cinema Manager | High | Sprint 2 (R0.1) | ⚪ Chưa làm |
-| **UC12** | Manage Rooms & Seats | `TheaterCatalog` | Cinema Manager | High | Sprint 2 (R0.1) | ⚪ Chưa làm |
-| **UC13** | Manage Flexible Pricing | `RevenueOptimization` | Cinema Manager | Medium | Sprint 4 (R0.9) | ⚪ Chưa làm |
-| **UC14** | Schedule Showtimes | `TheaterCatalog` | Cinema Manager | **Critical** | Sprint 2 (R0.1) | ⚪ Chưa làm |
-| **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | Sprint 4 (R0.9) | ⚪ Chưa làm |
-| **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | Sprint 4 (R0.9) | ⚪ Chưa làm |
-| **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | Sprint 4 (R0.9) | ⚪ Chưa làm |
-| **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | Sprint 4 (R0.9) | ⚪ Chưa làm |
+| **UC01** | User Authentication & Profile | `IdentityAccess` | Guest / Customer | High |  **HOÀN THÀNH 100%** (JWT, Google OAuth, Profile) | 100% |
+| **UC02** | Search & View Movies | `TheaterCatalog` | Guest / Customer | High |  **HOÀN THÀNH 100%** (Unaccent Search, Catalog, Movie Detail) | 100% |
+| **UC03** | Book Ticket & Select Seats | `TicketingReservation` | Customer / Guest | **Critical** |  **HOÀN THÀNH 100%** (Sơ đồ ghế, Redis Lock 5m, Chống đặt trùng) | 100% |
+| **UC04** | Process Payment & F&B | `TicketingReservation` & `POS` | Customer / Guest | **Critical** | 🟡 **Đang dở dang** (Đã có F&B Menu & Order; **Thiếu Cổng thanh toán VNPAY/MoMo/VietQR**) | 60% |
+| **UC05** | View E-ticket & History | `TicketingReservation` | Customer | High | ⚪ **Chưa làm** (Vé điện tử QR HMAC, Lịch sử đặt vé, Xuất PDF) | 0% |
+| **UC06** | Chat with CinemBot (RAG Chatbot) | `CustomerEngagement` | Customer / Guest | High | ⚪ **Chưa làm** (Gemini 1.5 Flash + pgvector RAG, Chat Widget) | 0% |
+| **UC07** | Read AI Review Summary | `CustomerEngagement` | Customer / Guest | Medium | ⚪ **Chưa làm** (Gemini AI tóm tắt Pros/Cons đánh giá phim) | 0% |
+| **UC08** | Group Booking (Contiguous Allocation) | `TicketingReservation` | Customer / Guest | High | ⚪ **Chưa làm** (Thuật toán tìm cụm ghế liền kề thông minh) | 0% |
+| **UC09** | Write Verified Review | `CustomerEngagement` | Customer (Đã xem) | Medium | ⚪ **Chưa làm** (Đánh giá chỉ dành cho người đã qua soát vé) | 0% |
+| **UC10** | Manage Membership & Points | `CustomerEngagement` | Customer (Member) | Medium | 🟡 **Đang dở dang** (Đã có schema & seed; **Thiếu logic tích 5% điểm & Trang thành viên**) | 20% |
+| **UC11** | Manage Movie Catalog | `TheaterCatalog` | Cinema Manager / Admin | High |  **HOÀN THÀNH 100%** (Admin CRUD Phim, Thể loại, Định dạng) | 100% |
+| **UC12** | Manage Rooms & Seats | `TheaterCatalog` | Cinema Manager / Admin | High | 🟢 **Hoàn thành 85%** (Admin CRUD Phòng chiếu, Ma trận ghế vật lý) | 85% |
+| **UC13** | Manage Flexible Pricing | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Bảng giá động: Giờ vàng, Cuối tuần, Phòng IMAX/3D) | 0% |
+| **UC14** | Schedule Showtimes | `TheaterCatalog` | Cinema Manager | **Critical** |  **HOÀN THÀNH 100%** (Xếp lịch chống xung đột + 15m cleaning buffer) | 100% |
+| **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | ⚪ **Chưa làm** (Nhân viên dùng camera quét vé QR vào cửa) | 0% |
+| **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | 🟡 **Đang dở dang** (Đã có API tạo đơn & tra cứu; **Thiếu Màn hình POS Staff**) | 40% |
+| **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Dự báo tỷ lệ lấp đầy & Gợi ý lịch chiếu bằng ML/AI) | 0% |
+| **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | ⚪ **Chưa làm** (Dashboard báo cáo doanh thu & Phân quyền Admin) | 0% |
 
 ---
 
-## 👥 2. ĐỀ XUẤT PHÂN CHIA NHÂN SỰ THEO ROLE (Dành cho nhóm 4 – 5 thành viên)
+## 🎯 2. TỔNG HỢP CHI TIẾT CÁC TÍNH NĂNG CÒN THIẾU & CẦN LÀM
 
-| Thành viên | Role đề xuất | Phạm vi Bounded Context phụ trách chính | Các Use Case đảm nhiệm |
-|:---|:---|:---|:---:|
-| **Member 1** | **Backend / Fullstack Lead** | `TheaterCatalog` (Phim, Rạp, Suất chiếu) | **UC02, UC11, UC12, UC14** |
-| **Member 2** | **Core Backend Engineer** | `TicketingReservation` (Ghế, Lock, Thanh toán) | **UC03, UC04, UC05, UC08** |
-| **Member 3** | **Frontend / UI-UX Lead** | Khách hàng & Vận hành (Staff / POS / Admin UI) | **Nối FE UC01, UC15, UC16, UC18** |
-| **Member 4** | **AI & Engagement Engineer** | `CustomerEngagement` & `RevenueOptimization` | **UC06, UC07, UC09, UC10, UC13, UC17** |
-| *(Member 5 nếu có)* | **QA / Fullstack Support** | Hỗ trợ E2E Testing, Mock Gateway, API Polish | Phối hợp kiểm thử chéo & hỗ trợ UC03, UC04 |
+Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn thiếu hoặc chưa hoàn thiện, được sắp xếp theo mức độ ưu tiên và lộ trình Sprint:
 
 ---
 
-## 🛠️ 3. CHI TIẾT PHÂN RÃ NHIỆM VỤ TỪNG USE CASE CHƯA LÀM
+### NHÓM I: THANH TOÁN, VÉ ĐIỆN TỬ & DỊCH VỤ KHÁCH HÀNG (Sprint 3 - Ưu tiên cao nhất)
+
+#### 1. 🔹 Hoàn thiện UC04: Cổng Thanh Toán Trực Tuyến & Trang Checkout (Critical)
+* **Hiện trạng:** Đã xong chọn bắp nước (`FnbSelectionPage.jsx`), áp mã giảm giá (`coupons`), tạo `booking_orders` với trạng thái `PENDING_PAYMENT`.
+* **Phần còn thiếu cần làm:**
+  1. **Backend (`cinem-backend`):**
+     - Xây dựng module `payment` (`com.example.cinem.payment`):
+       - Tích hợp cổng thanh toán **VNPAY Sandbox** (sinh URL thanh toán với HMAC-SHA512 checksum).
+       - Tích hợp cổng thanh toán **MoMo Sandbox / VietQR** (sinh mã QR thanh toán động kèm mã đơn hàng).
+       - Xây dựng **Mock Payment Sandbox** (để ban giám khảo / giảng viên chấm bài hoặc test offline nội bộ chỉ bằng 1 cú click "Thanh toán giả lập thành công").
+     - Endpoint xử lý IPN / Webhook callback (`GET/POST /api/v1/payment/callback/{provider}`):
+       - Kiểm tra chữ ký an toàn, cập nhật `booking_orders` sang `PAID`.
+       - Sinh mã vé `tickets` chính thức và giải phóng Redis lock của suất chiếu.
+       - Tự động cộng 5% điểm thưởng tích lũy vào `loyalty_accounts` nếu là khách hàng thành viên (UC10).
+       - Gửi email xác nhận đặt vé thành công kèm mã vé qua Spring Mail (SMTP/SendGrid).
+  2. **Frontend (`ticket-frontend`):**
+     - Xây dựng trang thanh toán chính thức **`CheckoutPage.jsx`** (`/checkout/:orderCode`):
+       - Tóm tắt hóa đơn: Danh sách vé (Phim, phòng, ghế), danh sách bắp nước, giảm giá coupon, tổng tiền.
+       - Lựa chọn phương thức thanh toán: VNPAY (Thẻ ATM/Visa), Ví MoMo, Quét mã VietQR, hoặc Nút "Thanh toán Thử nghiệm (Mock Success)".
+       - Màn hình kết quả thanh toán `BookingSuccessPage.jsx` hiển thị nút xem vé ngay.
+* **Người phụ trách:** **Member 2** (Core Backend) + **Member 3** (Frontend).
 
 ---
 
-### GIAI ĐOẠN 1: CÁC USE CASE CẦN LÀM NGAY (Sprint 2 - Release R0.1 Alpha)
-
-#### 🔹 [Hoàn tất] Nối Frontend cho UC01: Authentication & User Profile
-* **Độ phức tạp:** 3 Story Points
-* **Mô tả:** Backend đã xong (JWT Token Pair, Token Rotation, Google OpenID, `@PreAuth`). Cần tích hợp vào giao diện React hiện có.
-* **Frontend:**
-  - Viết `src/services/authService.js` gọi các endpoint: `/api/v1/auth/login`, `/register`, `/google`, `/refresh`, `/logout`, `/me`.
-  - Cấu hình Axios Interceptor tự động gắn `Authorization: Bearer <accessToken>` và tự động gọi `/refresh` khi gặp lỗi 401.
-  - Lưu Access Token trong memory/state (hoặc cookie/localStorage theo chính sách bảo mật).
-  - Tích hợp Google OAuth Client ID trên nút bấm Google ở `LoginPage.jsx` & `RegisterPage.jsx`.
-* **Người phụ trách:** **Member 3** (Frontend Lead).
-
----
-
-#### 🔹 UC02: Search & View Movies (Tìm kiếm & Xem chi tiết phim)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Cho phép khách hàng tìm kiếm phim mờ (fuzzy search), lọc theo thể loại, định dạng (2D/3D/IMAX), độ tuổi, xem lịch chiếu dạng Film Strip.
-* **Database Tables:** `movies`, `genres`, `movie_genres`, `showtimes`, `screening_rooms`.
-* **Backend (`com.cinem.catalog`):**
-  - Entity: `Movie`, `Genre`.
-  - Repository: `MovieRepository` sử dụng PostgreSQL `pg_trgm` GIN index (`idx_movies_title_trgm`) để tìm kiếm tiếng Việt không dấu/có dấu hiệu quả.
-  - Service: `MovieCatalogService` (tìm kiếm, phân trang, lấy chi tiết phim kèm trailer, diễn viên, đạo diễn).
-  - Controller: `MovieController` (`GET /api/v1/movies`, `GET /api/v1/movies/{id}`, `GET /api/v1/movies/{id}/showtimes`).
-* **Frontend:**
-  - Component `SearchModal.jsx` gọi API search thực tế thay vì mock data.
-  - Trang chi tiết phim `MovieDetailPage.jsx`: Banner backdrop, trailer modal, thanh lịch chiếu cuộn ngang (Film Strip) theo ngày, chọn rạp và suất chiếu.
-* **Người phụ trách:** **Member 1**.
+#### 2. 🔹 UC05: Quản Lý Vé Điện Tử & Lịch Sử Đặt Vé (E-ticket & Booking History)
+* **Hiện trạng:** Chưa làm. Cơ sở dữ liệu đã có sẵn bảng `tickets` với `ticket_uuid`, `ticket_code`, `qr_payload`, `hmac_signature`.
+* **Phần còn thiếu cần làm:**
+  1. **Backend:**
+     - Endpoint `GET /api/v1/bookings/my-orders`: Lấy toàn bộ lịch sử mua vé của tài khoản đăng nhập (phân trang, lọc theo trạng thái `PAID`, `CANCELLED`).
+     - Endpoint `GET /api/v1/tickets/{ticketUuid}`: Chi tiết vé phục vụ khách xem hoặc nhân viên kiểm tra.
+     - Thuật toán sinh QR Payload có chữ ký số bí mật (Secret Key) để chống chỉnh sửa làm giả vé:
+       `Payload = Base64(ticketUuid + "|" + showtimeId + "|" + seatCode + "|" + HMAC_SHA256(secretKey))`.
+  2. **Frontend:**
+     - Trang **Lịch sử đặt vé (`BookingHistoryPage.jsx`)** trong tài khoản khách hàng: Danh sách các đơn vé, trạng thái ("Chưa xem", "Đã xem", "Đã hủy").
+     - Component **Cuống vé điện tử (`TicketStub.jsx`)**:
+       - Thiết kế phong cách cuống vé rạp chiếu sang trọng (Cinema Ticket Stub), hiển thị tên phim, phòng chiếu, giờ chiếu, số ghế, combo bắp nước đi kèm.
+       - Render mã QR động bằng thư viện `qrcode.react`.
+       - Nút bấm **"Tải vé PDF / Ảnh"** sử dụng thư viện `jspdf` và `html2canvas` để khách hàng lưu vào điện thoại offline.
+* **Người phụ trách:** **Member 2** (Backend) + **Member 3** (Frontend).
 
 ---
 
-#### 🔹 UC11: Manage Movie Catalog (Quản lý Danh mục Phim - Admin/Manager)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Dành cho Cinema Manager thêm mới, chỉnh sửa, lưu trữ (soft delete/archive) phim, gắn thể loại, cập nhật trạng thái (`NOW_SHOWING`, `COMING_SOON`, `END_OF_SHOWING`).
-* **Backend (`com.cinem.catalog`):**
-  - Phân quyền: `@PreAuthAdmin` hoặc `@PreAuthStaff`.
-  - CRUD DTO: `CreateMovieRequest`, `UpdateMovieRequest`, `MovieResponse`.
-  - Hỗ trợ upload ảnh Poster/Backdrop lên Supabase Storage hoặc lưu URL ảnh.
-* **Frontend:**
-  - Trang quản trị phim `AdminMoviesPage.jsx`: Bảng danh sách phim, tìm kiếm, bộ lọc trạng thái, form modal thêm/sửa phim có preview ảnh và chọn tags thể loại.
-* **Người phụ trách:** **Member 1**.
+#### 3. 🔹 UC06: Trợ Lý Ảo CinemBot RAG (Google Gemini + PostgreSQL pgvector)
+* **Hiện trạng:** Chưa làm. Đã có bảng `knowledge_documents` chứa chính sách rạp, quy định độ tuổi, tích điểm.
+* **Phần còn thiếu cần làm:**
+  1. **Backend (`com.example.cinem.engagement`):**
+     - Kích hoạt extension `vector` trong PostgreSQL.
+     - Viết Job mã hóa tài liệu: Đọc các văn bản trong `knowledge_documents`, chia chunk, gọi Google Gemini Embedding API (`text-embedding-004`) để lưu vector 768 chiều vào `knowledge_embeddings`.
+     - Viết RAG Service:
+       - Khi khách hàng nhắn tin: Tạo embedding cho câu hỏi của khách ➔ Query top 3 chunks có khoảng cách Cosine gần nhất (`ORDER BY embedding <=> query_vector LIMIT 3`).
+       - Ghép chunks thành ngữ cảnh (Context) kèm System Prompt chống bịa đặt (Anti-Hallucination) gửi tới mô hình **Gemini 1.5 Flash**.
+       - Endpoint SSE / Streaming: `POST /api/v1/chat/message` trả về từng từ (stream token) theo thời gian thực.
+  2. **Frontend:**
+     - Widget nổi **`CinemBotWidget.jsx`** đặt cố định ở góc dưới cùng bên phải màn hình:
+       - Nút bấm biểu tượng CinemBot có hiệu ứng phát sáng.
+       - Cửa sổ chat hỗ trợ streaming chữ mượt mà, bong bóng chat, gợi ý câu hỏi nhanh (Prompt chips: *"Quy định đổi vé thế nào?"*, *"Rạp có ưu đãi gì cho thành viên?"*).
+* **Người phụ trách:** **Member 4** (AI Engineer).
 
 ---
 
-#### 🔹 UC12: Manage Rooms & Seats (Quản lý Phòng chiếu & Ma trận Ghế)
-* **Độ phức tạp:** 8 Story Points (Lớn)
-* **Mô tả:** Quản trị phòng chiếu (2D, 3D, IMAX), thiết kế sơ đồ ma trận ghế vật lý (Standard, VIP, Couple/Sweetbox, lối đi).
-* **Database Tables:** `screening_rooms`, `physical_seats`.
-* **Backend (`com.cinem.catalog`):**
-  - CRUD `screening_rooms` (`name`, `room_type`, `total_seats`, `status`).
-  - Batch insert / update `physical_seats` theo sơ đồ tọa độ dòng/cột (`row_index`, `col_index`, `seat_code`, `seat_type`).
-* **Frontend:**
-  - Trang `AdminRoomsPage.jsx` & Trình thiết kế sơ đồ ghế trực quan (`SeatLayoutEditor.jsx`): Click chuột đổi loại ghế (Standard -> VIP -> Sweetbox -> lối đi), tự động tính tổng số ghế.
-* **Người phụ trách:** **Member 1**.
+#### 4. 🔹 UC07: Tóm Tắt Đánh Giá Phim Bằng AI (AI Review Summary)
+* **Hiện trạng:** Đã có bảng `review_ai_summaries` và `movie_reviews`.
+* **Phần còn thiếu cần làm:**
+  1. **Backend:**
+     - Viết service gọi Gemini 1.5 Flash phân tích tổng hợp các nhận xét của khán giả đã xem phim.
+     - Trả về cấu trúc JSON:
+       ```json
+       {
+         "pros": ["Hình ảnh IMAX choáng ngợp", "Âm thanh sống động"],
+         "cons": ["Thời lượng phim hơi dài"],
+         "consensus": "94% khán giả đánh giá tích cực, đáng xem ngoài rạp.",
+         "sentimentScore": 0.92
+       }
+       ```
+     - Endpoint `GET /api/v1/movies/{id}/ai-summary`.
+  2. **Frontend:**
+     - Nhúng thẻ **`AiReviewSummary.jsx`** vào trang chi tiết phim `MovieDetailPage.jsx`:
+       - Huy hiệu *"Tổng hợp bởi Gemini AI"*.
+       - Hai cột Ưu điểm (xanh lá) và Nhược điểm (đỏ) dạng bullet points.
+* **Người phụ trách:** **Member 4** (AI Engineer).
 
 ---
 
-#### 🔹 UC14: Schedule Showtimes (Xếp lịch chiếu Phim - Chống xung đột)
-* **Độ phức tạp:** 8 Story Points (**Critical**)
-* **Mô tả:** Lên lịch chiếu theo phòng và khung giờ. Bắt buộc có thuật toán kiểm tra xung đột phòng chiếu (< 300ms) kèm 15 phút dọn dẹp vệ sinh phòng (`cleaning_buffer = 15m`).
-* **Database Tables:** `showtimes`.
-* **Backend (`com.cinem.catalog`):**
-  - Endpoint: `POST /api/v1/showtimes`, `GET /api/v1/showtimes/calendar`.
-  - Thuật toán kiểm tra xung đột: `SELECT count(*) FROM showtimes WHERE room_id = :roomId AND NOT (end_time + interval '15 min' <= :newStart OR start_time >= :newEnd + interval '15 min')`.
-  - Báo lỗi rõ ràng nếu bị trùng suất chiếu và gợi ý mốc thời gian trống gần nhất.
-* **Frontend:**
-  - Giao diện lịch biểu `AdminShowtimesCalendar.jsx`: Xem theo ngày/tuần dạng Timeline trực quan, kéo thả hoặc chọn slot giờ, hiển thị khối màu theo phòng.
-* **Người phụ trách:** **Member 1** (phối hợp cùng Member 2).
+#### 5. 🔹 Hoàn thiện UC10: Quản Lý Thành Viên & Tích Lũy Điểm Thưởng (Customer Loyalty)
+* **Hiện trạng:** Đã có bảng `loyalty_accounts` và `loyalty_transactions`.
+* **Phần còn thiếu cần làm:**
+  1. **Backend:**
+     - Tự động tích lũy: Cứ mỗi đơn hàng thành công, cộng 5% tổng giá trị (1.000đ = 1 điểm).
+     - Nâng hạng tự động: Silver (< 150 điểm), Gold (150 – 500 điểm), Platinum (> 500 điểm).
+     - Endpoint `GET /api/v1/loyalty/me`: Xem điểm hiện tại, hạng thành viên, lịch sử biến động điểm.
+     - Endpoint `POST /api/v1/loyalty/redeem`: Đổi điểm lấy mã giảm giá vé hoặc bắp nước.
+  2. **Frontend:**
+     - Xây dựng trang cá nhân **`MemberProfilePage.jsx`**:
+       - Hiển thị thẻ thành viên kim loại sang trọng theo hạng (Silver, Gold, Platinum).
+       - Thanh tiến trình (Progress bar) điểm tích lũy nâng hạng tiếp theo.
+       - Danh sách lịch sử tích/tiêu điểm và danh mục voucher có thể đổi.
+* **Người phụ trách:** **Member 4** (Backend) + **Member 3** (Frontend).
 
 ---
 
-#### 🔹 UC03: Book Ticket & Select Seats (Chọn Ghế & Khóa Ghế Redis 5 Phút)
-* **Độ phức tạp:** 8 Story Points (**Critical**)
-* **Mô tả:** Khách hàng click chọn ghế theo thời gian thực. Hệ thống sử dụng Redis Distributed Lock (`SET lock:showtime:{id}:seat:{id} {sessionId} NX EX 300`) để giữ ghế tối đa 5 phút, tránh 2 người cùng đặt 1 ghế.
-* **Database & Cache:** `showtimes`, `physical_seats`, `tickets`, Redis Server.
-* **Backend (`com.cinem.ticketing`):**
-  - Cấu hình Spring Data Redis.
-  - Service: `SeatReservationService`:
-    - `holdSeat(showtimeId, seatId, userId/sessionId)`: Gọi Redis atomic lock.
-    - `releaseSeat(...)`: Xóa lock khi khách bỏ chọn hoặc hết giờ.
-    - `getSeatMapStatus(showtimeId)`: Tổng hợp trạng thái: Đã bán (DB), Đang giữ (Redis), Trống.
-  - Fallback: Pessimistic locking trong PostgreSQL (`SELECT ... FOR UPDATE`) nếu Redis gặp sự cố.
-* **Frontend:**
-  - Trang chọn ghế `SeatBookingPage.jsx`: Màn hình cong 3D, sơ đồ ghế SVG/Grid, màu ghế thời gian thực (Trắng: trống, Vàng: đang giữ bởi người khác, Xanh lá: bạn đang chọn, Đỏ: đã bán).
-  - Đồng hồ đếm ngược 5:00 phút ở thanh dưới (Sticky bar), tự động thông báo khi hết hạn giữ ghế.
-* **Người phụ trách:** **Member 2**.
+### NHÓM II: NÂNG CAO TRẢI NGHIỆM ĐẶT VÉ & VẬN HÀNH RẠP (Sprint 4)
+
+#### 6. 🔹 UC08: Đặt Vé Nhóm Tự Động Tìm Ghế Liền Kề (Group Booking - Contiguous Allocation)
+* **Hiện trạng:** Chưa làm. Khách mua vé nhóm đang phải tự tìm và bấm từng ghế.
+* **Phần còn thiếu cần làm:**
+  1. **Backend:**
+     - Viết thuật toán `findContiguousSeats(showtimeId, groupSize)`:
+       - Duyệt qua ma trận ghế từ hàng trung tâm (hàng C/D/E) ra ngoài.
+       - Tìm dãy N ghế trống liên tiếp (`is_active = true`, chưa bị bán và chưa bị khóa trên Redis).
+       - Tính khoảng cách Manhattan nhỏ nhất tới tâm màn hình.
+     - Endpoint: `POST /api/v1/showtimes/{id}/seats/auto-allocate` trả về danh sách seatIds tối ưu nhất và khóa ngay vào Redis.
+  2. **Frontend:**
+     - Thêm thanh công cụ "Đặt vé nhóm" tại `SeatSelectionPage.jsx`: Khách chọn số người (3, 4, 5, 6) ➔ Bấm "Tìm ghế đẹp nhất" ➔ Hệ thống tự động highlight chùm ghế liền nhau.
+* **Người phụ trách:** **Member 2** (Core Backend).
 
 ---
 
-### GIAI ĐOẠN 2: THANH TOÁN, VÉ ĐIỆN TỬ & TÍNH NĂNG AI (Sprint 3 - Release R0.5 Beta)
-
-#### 🔹 UC04: Process Payment & F&B (Thanh toán Vé & Bắp Nước)
-* **Độ phức tạp:** 8 Story Points (**Critical**)
-* **Mô tả:** Khách hàng chọn thêm Combo Bắp nước (F&B), nhập thông tin và thanh toán qua Cổng VNPAY / MoMo / VietQR hoặc Mock Sandbox.
-* **Database Tables:** `booking_orders`, `tickets`, `fnb_items`, `fnb_orders`, `fnb_order_lines`, `payment_transactions`.
-* **Backend (`com.cinem.ticketing` & `com.cinem.pos`):**
-  - Service xử lý giao dịch `@Transactional` nghiêm ngặt:
-    - Kiểm tra TTL khóa ghế còn ít nhất 60s.
-    - Trừ tồn kho bắp nước atomic (`stock_quantity >= qty`).
-    - Tạo `payment_transactions` và sinh URL chuyển hướng sang cổng thanh toán (VNPAY IPN hash HMAC-SHA512).
-    - Tạo `MockPaymentEngine` để test demo không cần mạng sandbox.
-    - Xử lý Webhook / IPN: Đổi trạng thái order sang `PAID`, sinh vé `tickets`, giải phóng Redis lock, gửi email xác nhận.
-* **Frontend:**
-  - Drawer chọn bắp nước `FnbDrawer.jsx` (đã có khung mẫu, cần kết nối API).
-  - Trang Checkout `CheckoutPage.jsx`: Chọn phương thức thanh toán, quét mã QR VietQR / redirect VNPAY, màn hình chờ phản hồi IPN.
-* **Người phụ trách:** **Member 2** (phối hợp Member 3).
-
----
-
-#### 🔹 UC05: View E-ticket & Booking History (Vé Điện Tử Chữ Ký Số & Lịch Sử)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Khách hàng xem lại các vé đã mua, xuất vé điện tử dạng cuống vé có mã QR động được ký bằng chữ ký số HMAC-SHA256 để chống làm giả, hỗ trợ tải file PDF / hình ảnh vé.
-* **Backend (`com.cinem.ticketing`):**
-  - Thuật toán sinh QR payload: `ticket_uuid + "|" + booking_id + "|" + showtime_id + "|" + HMAC_SHA256(secretKey)`.
-  - API: `GET /api/v1/bookings/my-orders`, `GET /api/v1/tickets/{ticketUuid}`.
-* **Frontend:**
-  - Trang lịch sử đặt vé `BookingHistoryPage.jsx`.
-  - Component cuống vé `TicketStub.jsx`: Hiển thị chi tiết rạp, phim, ghế, combo bắp nước, render QR code (`qrcode.react`), nút bấm xuất file PDF (`jspdf`, `html2canvas`).
-* **Người phụ trách:** **Member 2**.
-
----
-
-#### 🔹 UC06: Chat with CinemBot (RAG Chatbot Hỗ Trợ Khách Hàng)
-* **Độ phức tạp:** 8 Story Points (High-tech)
-* **Mô tả:** Chatbot thông minh giải đáp chính sách rạp, giá vé, lịch chiếu, phim hot bằng kỹ thuật RAG (Retrieval-Augmented Generation) kết hợp Google Gemini 1.5 Flash và PostgreSQL `pgvector`.
-* **Database Tables:** `knowledge_documents`, `knowledge_embeddings` (vector 768 chiều, HNSW index).
-* **Backend (`com.cinem.engagement`):**
-  - Tích hợp Gemini Embedding API (`text-embedding-004`) để mã hóa tài liệu chính sách/FAQ.
-  - Tìm kiếm tương đồng vector Cosine trong PostgreSQL: `ORDER BY embedding <=> query_vector LIMIT 3`.
-  - Xây dựng Anti-hallucination Prompt kết hợp ngữ cảnh retrieved chunks gửi qua Gemini 1.5 Flash Chat API.
-  - Streaming SSE / Webhook phản hồi câu trả lời cho khách hàng.
-* **Frontend:**
-  - Widget nổi `CinemBotWidget.jsx` ở góc màn hình: Chat bubble, typing indicator, streaming text effect, gợi ý câu hỏi nhanh (Prompt chips).
-* **Người phụ trách:** **Member 4**.
-
----
-
-#### 🔹 UC07: Read AI Review Summary (Tóm Tắt Đánh Giá Phim Bằng AI)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Hệ thống tự động tổng hợp toàn bộ đánh giá của những người đã thực sự xem phim để rút ra Ưu điểm (Pros), Nhược điểm (Cons) và Đánh giá đồng thuận (Consensus) bằng AI.
-* **Database Tables:** `movie_ai_summaries`, `movie_reviews`.
-* **Backend (`com.cinem.engagement`):**
-  - Scheduled Job (cron chạy lúc 02:00 AM hoặc trigger on-demand khi có > 10 reviews mới).
-  - Thu thập reviews của phim, prompt Gemini trả về JSON có cấu trúc: `{ pros: [], cons: [], consensus: "", score: 8.5 }`.
-  - Lưu vào bảng `movie_ai_summaries`.
-* **Frontend:**
-  - Widget `AiReviewSummary.jsx` trong trang chi tiết phim: Huy hiệu Gemini AI, 2 cột Ưu/Nhược điểm dạng bullet point màu xanh/đỏ sang trọng.
-* **Người phụ trách:** **Member 4**.
-
----
-
-### GIAI ĐOẠN 3: NÂNG CAO, VẬN HÀNH RẠP & TỐI ƯU DOANH THU (Sprint 4 - Release R0.9 RC)
-
-#### 🔹 UC08: Group Booking - Contiguous Allocation (Đặt Vé Nhóm Tự Động Tìm Ghế Liền Nhau)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Cho phép khách hàng đi theo nhóm (3–6 người) tự động tìm và giữ các cụm ghế liền kề nhau gần trung tâm màn hình nhất chỉ với 1 click.
-* **Backend (`com.cinem.ticketing`):**
-  - Thuật toán Center-Seeking Contiguous Seat Allocation: Duyệt qua từng hàng ghế từ hàng trung tâm, tìm chuỗi ghế trống liên tiếp có độ dài N, tính khoảng cách Manhattan đến tọa độ vàng trung tâm phòng.
-  - Khóa toàn bộ cụm ghế bằng Redis Lua Script (All-or-Nothing).
-* **Frontend:**
-  - Nút bấm toggle "Đặt vé nhóm", chọn số lượng người (3, 4, 5, 6), tự động highlight chùm ghế tối ưu trên sơ đồ ghế.
-* **Người phụ trách:** **Member 2**.
-
----
-
-#### 🔹 UC09: Write Verified Review (Đánh Giá Phim Dành Riêng Cho Người Đã Mua Vé)
-* **Độ phức tạp:** 3 Story Points
-* **Mô tả:** Chỉ những tài khoản đã mua vé và đã check-in vào rạp xem phim mới được phép chấm điểm (1–10 sao) và viết nhận xét; tích hợp bộ lọc từ ngữ thô tục.
-* **Database Tables:** `movie_reviews`, `tickets`, `booking_orders`.
-* **Backend (`com.cinem.engagement`):**
-  - Kiểm tra điều kiện: Tồn tại `tickets` với `status = 'CHECKED_IN'` của `user_id` tương ứng với `movie_id`.
-  - Bộ lọc Regex / từ điển cấm từ ngữ nhạy cảm.
-* **Frontend:**
-  - Modal viết review, hiển thị badge "Khán giả đã xem" màu xanh ngọc bên cạnh tên người đánh giá.
-* **Người phụ trách:** **Member 4**.
-
----
-
-#### 🔹 UC10: Manage Membership & Points (Quản lý Điểm Thưởng & Hạng Thành Viên)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Tích lũy 5% giá trị đơn hàng thành điểm thưởng, phân cấp hạng thành viên (Silver, Gold, Platinum), đổi điểm lấy voucher bắp nước hoặc giảm giá vé.
-* **Database Tables:** `loyalty_accounts`, `loyalty_transactions`.
-* **Backend (`com.cinem.engagement`):**
-  - Tự động cộng điểm sau khi thanh toán thành công (UC04).
-  - API xem điểm, lịch sử biến động điểm, API áp dụng mã giảm giá / đổi voucher.
-* **Frontend:**
-  - Trang cá nhân `MemberProfilePage.jsx`: Thẻ thành viên điện tử (hạng Silver/Gold/Platinum), thanh tiến trình nâng hạng, danh sách voucher khả dụng.
-* **Người phụ trách:** **Member 4**.
-
----
-
-#### 🔹 UC13: Manage Flexible Pricing (Bảng Giá Động & Quy Tắc Phụ Thu)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Quản lý quy tắc giá vé linh hoạt: Giá gốc + Phụ thu phòng (IMAX, 3D) + Phụ thu loại ghế (VIP, Sweetbox) + Khung giờ vàng (18h-22h) + Cuối tuần (T7, CN) - Giảm giá ngày hội thành viên.
-* **Database Tables:** `pricing_rules`.
-* **Backend (`com.cinem.revenue`):**
-  - Rule Engine tính giá vé theo showtime & seat: `PriceCalculationService.calculateTicketPrice(showtime, seat)`.
-  - API CRUD quy tắc giá cho Manager (`@PreAuthAdmin`).
-* **Frontend:**
-  - Giao diện quản lý bảng giá `AdminPricingRulesPage.jsx`: Bảng cấu hình mức phụ thu và giảm giá theo từng điều kiện.
+#### 7. 🔹 UC09: Đánh Giá Phim Dành Riêng Cho Người Mua Vé Thực (Verified Reviews)
+* **Hiện trạng:** Chưa có API gửi đánh giá và chưa có UI nhập review.
+* **Phần còn thiếu cần làm:**
+  1. **Backend:**
+     - Endpoint `POST /api/v1/movies/{id}/reviews`:
+       - Điều kiện bắt buộc: `user_id` phải có vé xem phim đó với trạng thái `CHECKED_IN` (chống review rác, seeding ảo).
+       - Kiểm duyệt từ ngữ nhạy cảm qua regex/bộ lọc từ điển tiếng Việt.
+       - Cập nhật điểm rating trung bình vào bảng `movies`.
+  2. **Frontend:**
+     - Form viết đánh giá tại `MovieDetailPage.jsx`: Chọn số sao (1–5 sao), nhập cảm nghĩ.
+     - Hiển thị danh sách đánh giá kèm huy hiệu xanh ngọc *" Khán giả đã xem tại rạp"*.
 * **Người phụ trách:** **Member 4** (phối hợp Member 1).
 
 ---
 
-#### 🔹 UC15: Scan QR Check-in (Nhân Viên Quét Mã QR Soát Vé Tại Cửa)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Nhân viên rạp dùng camera điện thoại / webcam quét mã QR vé điện tử của khách; hệ thống xác thực chữ ký số HMAC-SHA256 và kiểm tra khung giờ vào cửa (-30 phút đến +20 phút sau giờ chiếu) trong dưới 1 giây.
-* **Backend (`com.cinem.ticketing`):**
-  - Endpoint: `POST /api/v1/tickets/checkin` (yêu cầu role `ROLE_STAFF`).
-  - Kiểm tra chữ ký HMAC, trạng thái vé `ISSUED` ➔ đổi thành `CHECKED_IN`, lưu nhân viên soát và thời gian.
-  - Báo lỗi ngay lập tức nếu vé đã qua sử dụng (chống gian lận quét trùng).
-* **Frontend:**
-  - Trang quét vé dành cho nhân viên `StaffCheckinPage.jsx` tích hợp thư viện camera `@yudiel/react-qr-scanner`.
-  - Phản hồi thị giác tức thì: Khung xanh + âm thanh Ting (Hợp lệ) / Khung đỏ rung + âm cảnh báo (Không hợp lệ / Đã dùng). Hiển thị kèm danh sách bắp nước khách cần nhận.
+#### 8. 🔹 UC13: Bảng Giá Động & Quy Tắc Phụ Thu Linh Hoạt (Flexible Pricing Engine)
+* **Hiện trạng:** Đã có bảng `pricing_rules`. Suất chiếu đang tính giá cố định `base_price`.
+* **Phần còn thiếu cần làm:**
+  1. **Backend (`com.example.cinem.revenue`):**
+     - Xây dựng `PricingCalculationService`:
+       $$\text{Giá vé} = \text{Base Price} + \text{Phụ thu loại phòng (IMAX/3D)} + \text{Phụ thu loại ghế (VIP/Sweetbox)} + \text{Phụ thu Giờ vàng (18h–22h)} + \text{Phụ thu Cuối tuần}$$
+     - Endpoint CRUD quy tắc giá cho Manager: `GET/POST/PUT/DELETE /api/v1/pricing/rules`.
+  2. **Frontend:**
+     - Trang quản trị bảng giá **`AdminPricingRulesPage.jsx`**: Bảng danh sách quy tắc giá, cấu hình mức phụ thu theo từng loại phòng/ghế/khung giờ.
+* **Người phụ trách:** **Member 4** (Backend) + **Member 3** (Frontend).
+
+---
+
+#### 9. 🔹 UC15: Ứng Dụng Quét Mã QR Soát Vé Tại Rạp (Staff QR Check-in)
+* **Hiện trạng:** Chưa làm.
+* **Phần còn thiếu cần làm:**
+  1. **Backend (`com.example.cinem.ticketing`):**
+     - Endpoint `POST /api/v1/tickets/checkin` (yêu cầu quyền `ROLE_STAFF`):
+       - Nhận payload mã QR từ camera ➔ Giải mã và đối chiếu chữ ký HMAC-SHA256.
+       - Kiểm tra thời gian: Chỉ cho phép check-in trước giờ chiếu tối đa 30 phút và sau giờ chiếu tối đa 20 phút.
+       - Đổi trạng thái vé từ `ISSUED` sang `CHECKED_IN`, ghi nhận `checked_in_by` và `checked_in_at`.
+       - Ngăn chặn quét trùng (trả về lỗi ngay nếu vé đã check-in trước đó).
+  2. **Frontend:**
+     - Xây dựng trang chuyên dụng cho nhân viên **`StaffCheckinPage.jsx`** (`/staff/checkin`):
+       - Tích hợp camera quét mã QR tự động qua thư viện `@yudiel/react-qr-scanner`.
+       - Giao diện phản hồi trực quan tức thì:
+         - **Hợp lệ:** Màn hình viền xanh + Âm thanh "Ting" + Hiển thị số ghế và danh sách bắp nước khách cần nhận.
+         - **Không hợp lệ / Đã dùng:** Màn hình rung viền đỏ + Âm thanh cảnh báo.
 * **Người phụ trách:** **Member 3** (Frontend Lead) + **Member 2** (Backend).
 
 ---
 
-#### 🔹 UC16: Manage F&B POS (Hệ Thống Bán Bắp Nước Tại Quầy Dành Cho Nhân Viên)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Màn hình POS cảm ứng trực quan cho nhân viên bán bắp nước tại quầy hoặc trả combo mà khách đã đặt trước online.
-* **Database Tables:** `fnb_items`, `fnb_orders`, `fnb_order_lines`.
-* **Backend (`com.cinem.pos`):**
-  - API tạo đơn hàng F&B tại quầy, xuất biên lai, trừ tồn kho tức thời.
-  - API tìm kiếm đơn pre-order của khách qua mã đơn hàng / số điện thoại và đánh dấu "Đã giao hàng".
-* **Frontend:**
-  - Màn hình POS `StaffPosPage.jsx`: Các ô sản phẩm lớn dễ chạm cảm ứng, thanh giỏ hàng bên phải, hỗ trợ in hóa đơn nhanh và chuyển tab "Trả đơn online".
+#### 10. 🔹 Hoàn thiện UC16: Màn Hình Bán Bắp Nước POS Tại Quầy (Staff F&B POS)
+* **Hiện trạng:** Đã có backend API `POST /api/v1/fnb/orders` và `GET /api/v1/fnb/orders/{receiptCode}`.
+* **Phần còn thiếu cần làm:**
+  1. **Frontend:**
+     - Xây dựng giao diện POS cảm ứng cho nhân viên **`StaffPosPage.jsx`** (`/staff/pos`):
+       - Các nút bấm sản phẩm bắp nước kích thước lớn, dễ chạm trên màn hình cảm ứng hoặc máy tính bảng POS.
+       - Giỏ hàng bên phải, tính tiền nhanh, chọn hình thức thanh toán (Tiền mặt / Thẻ / Quét QR).
+       - Tab **"Trả đơn Pre-order"**: Nhập số điện thoại hoặc mã biên nhận để tìm đơn bắp nước khách đã đặt trước và bấm nút "Đã giao hàng".
+       - Hỗ trợ in phiếu biên lai giao hàng nhanh.
 * **Người phụ trách:** **Member 3** (Frontend Lead).
 
 ---
 
-#### 🔹 UC17: AI Showtime Optimization (Tối Ưu Hóa Suất Chiếu Bằng Machine Learning)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Phân tích dữ liệu lịch sử đặt vé, thể loại phim và tỷ lệ lấp đầy rạp để đưa ra dự đoán và gợi ý khung giờ vàng cho các phim ăn khách nhằm tối đa hóa doanh thu.
-* **Backend (`com.cinem.revenue`):**
-  - Service thống kê occupancy rate theo từng thể loại phim và khung giờ trong 30 ngày gần nhất.
-  - Sử dụng Gemini API phân tích và xuất đề xuất lịch chiếu tối ưu cho tuần tiếp theo.
-* **Frontend:**
-  - Tab "Gợi ý AI" trong trang Xếp lịch chiếu của Manager, hiển thị biểu đồ nhiệt (Heatmap) dự báo nhu cầu khán giả.
-* **Người phụ trách:** **Member 4**.
+#### 11. 🔹 UC17: AI Showtime Optimization (Tối Ưu Hóa Suất Chiếu Bằng AI)
+* **Hiện trạng:** Chưa làm.
+* **Phần còn thiếu cần làm:**
+  1. **Backend:**
+     - Service phân tích tỷ lệ lấp đầy (Occupancy Rate) theo thể loại phim, ngày trong tuần và khung giờ.
+     - Prompt Gemini phân tích và đưa ra khuyến nghị lịch chiếu tối ưu cho tuần tới.
+  2. **Frontend:**
+     - Tab "Gợi ý AI" trong trang Xếp lịch chiếu `AdminShowtimesPage.jsx`: Hiển thị biểu đồ nhiệt (Heatmap) và các gợi ý thông minh từ AI (ví dụ: *"Nên tăng thêm 2 suất IMAX cho phim Dune vào tối Thứ 6"*).
+* **Người phụ trách:** **Member 4** (AI Engineer).
 
 ---
 
-#### 🔹 UC18: Executive Dashboard & RBAC (Báo Cáo Doanh Thu & Quản Trị Người Dùng)
-* **Độ phức tạp:** 5 Story Points
-* **Mô tả:** Dashboard phân tích kinh doanh thời gian thực (Doanh thu vé, bắp nước, tỷ lệ lấp đầy phòng, top phim doanh thu cao nhất) và quản lý phân quyền nhân viên / khách hàng.
-* **Database Tables:** `revenue_reports`, `users`, `booking_orders`.
-* **Backend (`com.cinem.revenue` & `com.cinem.identity`):**
-  - API tổng hợp KPIs theo ngày/tuần/tháng: `GET /api/v1/admin/analytics/dashboard`.
-  - API quản lý tài khoản người dùng: Khóa/mở khóa tài khoản, đổi role (`ROLE_CUSTOMER`, `ROLE_STAFF`, `ROLE_ADMIN`).
-* **Frontend:**
-  - Trang Dashboard `AdminDashboardPage.jsx`: Các thẻ chỉ số (KPI cards), biểu đồ đường doanh thu (`recharts`), biểu đồ tròn thể loại phim, bảng quản lý người dùng với phân quyền nhanh.
-* **Người phụ trách:** **Member 3** (phối hợp Member 4).
+#### 12. 🔹 UC18: Executive Dashboard & Quản Trị Người Dùng (Admin Analytics & RBAC)
+* **Hiện trạng:** Chưa làm.
+* **Phần còn thiếu cần làm:**
+  1. **Backend:**
+     - Endpoint `GET /api/v1/admin/analytics/dashboard`: Thống kê tổng doanh thu vé, doanh thu F&B, tỷ lệ lấp đầy rạp, biểu đồ doanh thu theo 7 ngày gần nhất, top 5 phim ăn khách nhất.
+     - Module quản lý người dùng: `GET /api/v1/admin/users`, `PUT /api/v1/admin/users/{id}/role` (phân quyền `ROLE_STAFF`, `ROLE_ADMIN`), `PUT /api/v1/admin/users/{id}/status` (Khóa/Mở khóa tài khoản).
+  2. **Frontend:**
+     - Trang tổng quan **`AdminDashboardPage.jsx`** (`/admin/dashboard`):
+       - Các thẻ KPI (Tổng doanh thu, Số vé đã bán, Tỷ lệ lấp đầy rạp, Đơn bắp nước).
+       - Biểu đồ đường doanh thu và biểu đồ tròn tỷ trọng thể loại phim sử dụng thư viện `recharts`.
+     - Trang quản lý người dùng **`AdminUsersPage.jsx`** (`/admin/users`): Bảng danh sách tài khoản, bộ lọc role, modal đổi quyền và nút khóa tài khoản nhanh.
+* **Người phụ trách:** **Member 3** (Frontend) + **Member 4** (Backend).
 
 ---
 
-## 🗓️ 4. BẢNG PHÂN CÔNG THEO TUẦN (SPRINT TIMELINE)
+#### 13. 🔹 Nâng cấp nhỏ cho UC12: Trình Thiết Kế Ma Trận Ghế Trực Quan (Seat Matrix Visualizer)
+* **Hiện trạng:** Đã có danh sách phòng và bảng ghế; chưa có giao diện chỉnh sửa từng ghế trực quan.
+* **Phần cần làm:** Bổ sung giao diện chỉnh sửa sơ đồ ghế vật lý trực quan trong `AdminRoomsPage.jsx` (cho phép click vào ô ghế để đổi loại Standard <-> VIP <-> Sweetbox hoặc lối đi).
+* **Người phụ trách:** **Member 1**.
+
+---
+
+## 👥 3. BẢNG PHÂN CHIA NHIỆM VỤ THEO THÀNH VIÊN (TEAM ALLOCATION)
+
+| Thành viên | Role chính | Use Cases đã hoàn thành | Use Cases phụ trách tiếp theo | Nhiệm vụ trọng tâm Sprint 3 & Sprint 4 |
+|:---|:---|:---:|:---:|:---|
+| **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC14`, `UC12 (85%)` | **Hỗ trợ UC09, Nâng cấp UC12** | Hoàn thiện trình thiết kế sơ đồ ghế trực quan; tối ưu API Catalog; hỗ trợ review code. |
+| **Member 2** | **Core Backend Engineer** | `UC03` (Redis Lock & Seat Map) | **UC04 (Core), UC05, UC08, UC15 (BE)** | Tích hợp cổng thanh toán VNPAY/MoMo + Mock Gateway; Thuật toán vé nhóm; Ký chữ ký số HMAC cho vé QR. |
+| **Member 3** | **Frontend / UI-UX Lead** | `UC01` (Auth UI), `UC02, UC03 (FE)` | **UC04 (Checkout UI), UC05 (Stub), UC15 (Scan), UC16, UC18** | Xây dựng CheckoutPage, BookingHistory & TicketStub, StaffCheckinPage (quét camera), StaffPosPage, AdminDashboard. |
+| **Member 4** | **AI & Business Logic Engineer** | Đã tạo Schema & Mock Seeds | **UC06, UC07, UC09, UC10, UC13, UC17, UC18 (BE)** | Tích hợp Gemini 1.5 Flash + pgvector RAG cho CinemBot; AI Review Summary; Tích lũy điểm thành viên; Bảng giá động; Dashboard APIs. |
+
+---
+
+## 🗓️ 4. TIMELINE TRIỂN KHAI CHI TIẾT (SPRINT 3 & SPRINT 4)
 
 ```mermaid
 gantt
-    title KẾ HOẠCH TRIỂN KHAI THEO SPRINT CHO TEAM
+    title LỘ TRÌNH TRIỂN KHAI CÁC TÍNH NĂNG CÒN LẠI
     dateFormat  YYYY-MM-DD
-    section Sprint 2 (Đến 07/11)
-    Nối Frontend Auth (UC01)              :active, sp2_1, 2026-11-04, 2026-11-07
-    UC02 Tìm kiếm & Chi tiết Phim         :active, sp2_2, 2026-11-04, 2026-11-07
-    UC11 Quản lý Phim (Admin)             :sp2_3, 2026-11-04, 2026-11-07
-    UC12 Quản lý Phòng & Ghế              :sp2_4, 2026-11-04, 2026-11-07
-    UC14 Xếp lịch chiếu chống xung đột    :sp2_5, 2026-11-05, 2026-11-07
-    UC03 Prototype Khóa ghế Redis         :sp2_6, 2026-11-05, 2026-11-07
-    section Sprint 3 (08/11 – 21/11)
-    UC03 Hoàn thiện Chọn ghế thời gian thực :sp3_1, 2026-11-08, 2026-11-13
-    UC04 Cổng thanh toán & Bắp nước       :sp3_2, 2026-11-10, 2026-11-18
-    UC05 Vé điện tử QR & Xuất PDF         :sp3_3, 2026-11-14, 2026-11-19
-    UC06 CinemBot RAG (Gemini + pgvector) :sp3_4, 2026-11-08, 2026-11-17
-    UC07 Tóm tắt Review bằng AI           :sp3_5, 2026-11-16, 2026-11-21
-    section Sprint 4 (22/11 – 05/12)
-    UC08 Đặt vé nhóm ghế liền nhau        :sp4_1, 2026-11-22, 2026-11-27
-    UC09 Đánh giá người mua vé thực       :sp4_2, 2026-11-24, 2026-11-29
-    UC10 Điểm thưởng thành viên           :sp4_3, 2026-11-25, 2026-11-30
-    UC13 Bảng giá động & Phụ thu          :sp4_4, 2026-11-27, 2026-12-02
-    UC15 Camera Quét mã QR vào cửa        :sp4_5, 2026-11-22, 2026-11-28
-    UC16 Màn hình POS Bắp nước            :sp4_6, 2026-11-25, 2026-12-01
-    UC17 Gợi ý lịch chiếu tối ưu AI       :sp4_7, 2026-11-29, 2026-12-04
-    UC18 Dashboard KPI & RBAC             :sp4_8, 2026-11-28, 2026-12-05
+    
+    section Sprint 3 (Thanh Toán & AI)
+    UC04 Tích hợp Cổng VNPAY / MoMo / Mock Gateway  :active, p1, 2026-11-06, 2026-11-13
+    UC04 Xây dựng Trang Checkout & Thanh toán FE   :active, p2, 2026-11-08, 2026-11-14
+    UC05 Vé điện tử QR HMAC & Lịch sử đặt vé       :p3, 2026-11-12, 2026-11-17
+    UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-07, 2026-11-16
+    UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-14, 2026-11-18
+    UC10 Tích điểm thành viên & Trang Profile      :p6, 2026-11-15, 2026-11-20
+    
+    section Sprint 4 (Vận Hành & Tối Ưu Doanh Thu)
+    UC08 Đặt vé nhóm ghế liền nhau                :p7, 2026-11-21, 2026-11-26
+    UC15 Camera quét QR soát vé vào cửa (Staff)    :p8, 2026-11-22, 2026-11-28
+    UC16 Màn hình POS Bắp nước tại quầy (Staff)    :p9, 2026-11-24, 2026-11-30
+    UC09 Đánh giá phim người mua vé thực           :p10, 2026-11-25, 2026-11-29
+    UC13 Bảng giá động & Phụ thu linh hoạt         :p11, 2026-11-27, 2026-12-02
+    UC17 Gợi ý lịch chiếu tối ưu AI                :p12, 2026-11-29, 2026-12-03
+    UC18 Dashboard Báo cáo Doanh thu & Quản lý User:p13, 2026-11-28, 2026-12-05
+    Nâng cấp Sơ đồ ma trận ghế UC12               :p14, 2026-11-26, 2026-11-30
 ```
 
 ---
 
-## 📌 5. QUY TẮC PHỐI HỢP KHI LÀM VIỆC NHÓM (Bắt buộc)
+## 📌 5. QUY TẮC PHỐI HỢP & DEFINITION OF DONE (DoD)
 
-1. **Đặt tên nhánh:** Phải theo định dạng: `<type>/<scope>-<short-description>`
-   - Ví dụ: `feat/be-movie-catalog`, `feat/fe-seat-selection`, `feat/ai-cinembot-rag`
-2. **Quy tắc Commit:** Luôn dùng tiếng Anh chuẩn Conventional Commits: `<type>(<scope>): <message>`
-   - Ví dụ: `feat(be): add redis distributed lock for seat holding`, `feat(fe): add 3d seat map grid`
-3. **Tiêu chuẩn hoàn thành PR (Definition of Done):**
-   - Không được push thẳng lên `main` hoặc `dev`.
-   - Tất cả PR vào `dev` phải vượt qua tự động 2 bước CI:
-     1. Frontend: `npm run lint` & `npm run build`
-     2. Backend: `./mvnw compile test-compile -B`
-
+1. **Git Branching:** Luôn rẽ nhánh từ `dev`: `<type>/<scope>-<tên-ngắn-gọn>` (ví dụ: `feat/be-vnpay-payment`, `feat/fe-checkout-page`, `feat/ai-cinembot-rag`).
+2. **Conventional Commits:** Bắt buộc tuân thủ `<type>(<scope>): <mô tả>` bằng tiếng Anh (ví dụ: `feat(be): integrate vnpay sandbox payment url generator`).
+3. **CI/CD Quality Gate:** Mỗi PR trước khi merge vào `dev` bắt buộc phải tự động pass:
+   - Frontend: `npm run lint` & `npm run build` không lỗi.
+   - Backend: `./mvnw compile test-compile` không lỗi.
+   - Tuyệt đối không commit file `.env` hoặc secret key của dịch vụ thanh toán lên GitHub.
