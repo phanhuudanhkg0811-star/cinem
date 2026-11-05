@@ -6,6 +6,7 @@
 -- ====================================================================
 
 SET client_encoding = 'UTF8';
+SET TIME ZONE 'Asia/Ho_Chi_Minh';
 
 -- --------------------------------------------------------------------
 -- 0. CLEAN RESET (TRUNCATE ALL EXISTING DATA SAFELY)
@@ -315,6 +316,15 @@ INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, 
     (15, 3, 2, CURRENT_DATE + INTERVAL '2 days' + TIME '20:30:00', CURRENT_DATE + INTERVAL '2 days' + TIME '22:41:00', 90000, 'OPEN_BOOKING');
 
 SELECT setval('showtimes_id_seq', (SELECT MAX(id) FROM showtimes));
+
+-- Movie formats: every movie has 2D, plus the formats of the rooms that show it.
+INSERT INTO movie_formats (movie_id, format)
+SELECT id, '2D' FROM movies
+UNION
+SELECT DISTINCT s.movie_id,
+       CASE r.room_type WHEN 'ROOM_3D' THEN '3D' WHEN 'ROOM_IMAX' THEN 'IMAX' ELSE '2D' END
+FROM showtimes s JOIN screening_rooms r ON r.id = s.room_id
+ON CONFLICT DO NOTHING;
 
 -- --------------------------------------------------------------------
 -- 9. F&B ITEMS & CONCESSIONS (PointOfSale)

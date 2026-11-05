@@ -1,9 +1,22 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Icon } from './Icons'
-import { MOVIES, CINEMAS, fmtDate } from '../../services/mockData'
+import { CINEMAS } from '../../services/mockData'
+import { useQuery } from '../../hooks/useQuery'
+import { searchMovies } from '../../services/catalogService'
+import { formatReleaseDate, posterOf } from '../../utils/movie'
 
-export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) {
+const norm = (s) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+
+export function SearchModal({ isOpen, onClose, onSelectCinema }) {
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
+  const [debounced, setDebounced] = useState('')
   const [kbIdx, setKbIdx] = useState(-1)
   const inputRef = useRef(null)
 
@@ -13,20 +26,22 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
     }
   }, [isOpen])
 
+  // 250 ms debounce before hitting the API.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(query.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  const fetcher = useCallback(
+    () => searchMovies({ query: debounced, limit: 6 }),
+    [debounced]
+  )
+  const { data, error, loading } = useQuery(fetcher, { enabled: isOpen })
+
   if (!isOpen) return null
 
-  const norm = (s) =>
-    s
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
-
   const q = norm(query.trim())
-
-  const matchedMovies = MOVIES.filter(
-    (m) => !q || norm(m.title).includes(q) || m.genres.some((g) => norm(g).includes(q))
-  )
+  const matchedMovies = data?.items ?? []
 
   const matchedCinemas = CINEMAS.filter(
     (c) => !q || norm(c.name + ' ' + c.addr).includes(q)
@@ -36,6 +51,8 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
     ...matchedMovies.map((m) => ({ type: 'movie', data: m })),
     ...matchedCinemas.map((c) => ({ type: 'cinema', data: c }))
   ]
+
+  const openMovie = (m) => navigate(`/movies/${m.id}`)
 
   const handleClose = () => {
     setQuery('')
@@ -56,7 +73,7 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
       e.preventDefault()
       const item = allItems[kbIdx]
       if (item.type === 'movie') {
-        onSelectMovie(item.data)
+        openMovie(item.data)
       } else {
         onSelectCinema(item.data)
       }
@@ -94,7 +111,15 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
         </div>
 
         <div className="search-results">
-          {allItems.length === 0 ? (
+          {error && (
+            <div className="sr-empty" role="alert">
+              Không tải được danh sách phim: {error.message}
+            </div>
+          )}
+          {!error && loading && matchedMovies.length === 0 && (
+            <div className="sr-empty">Đang tìm phim...</div>
+          )}
+          {!error && !loading && allItems.length === 0 ? (
             <div className="sr-empty">
               Không tìm thấy kết quả khớp với &ldquo;{query}&rdquo;. Thử từ khóa ngắn hơn, ví dụ &ldquo;dune&rdquo;.
             </div>
@@ -109,18 +134,18 @@ export function SearchModal({ isOpen, onClose, onSelectMovie, onSelectCinema }) 
                       type="button"
                       className={`sr-item ${kbIdx === i ? 'kb' : ''}`}
                       onClick={() => {
-                        onSelectMovie(m)
+                        openMovie(m)
                         handleClose()
                       }}
                     >
-                      <img src={m.poster.replace('w=600', 'w=120')} alt="" />
+                      <img src={posterOf(m)} alt="" />
                       <span>
                         <strong>{m.title}</strong>
                         <small>
                           {m.status === 'NOW_SHOWING'
                             ? 'Đang chiếu'
-                            : `Khởi chiếu ${fmtDate(new Date(m.release), { day: '2-digit', month: '2-digit' })}`}
-                          , {m.duration} phút
+                            : `Khởi chiếu ${formatReleaseDate(m.releaseDate)}`}
+                          , {m.durationMinutes} phút
                         </small>
                       </span>
                     </button>
