@@ -7,7 +7,9 @@ import { CustomerLayout } from '../../components/layout/CustomerLayout'
 import { TrailerModal } from '../../components/common/TrailerModal'
 import { ErrorState, EmptyState } from '../../components/common/StateViews'
 import { FilmStrip } from '../../components/movie/FilmStrip'
+import { MovieReviewsSection } from '../../components/movie/MovieReviewsSection'
 import { useQuery } from '../../hooks/useQuery'
+import { useAuth } from '../../hooks/useAuth'
 import { getMovie, getShowtimes } from '../../services/catalogService'
 import {
   buildDays,
@@ -88,14 +90,18 @@ export function MovieDetailPage() {
   const { id } = useParams()
   const validId = /^\d+$/.test(id ?? '')
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [toastMessage, showToast] = useToast()
   const [trailerOpen, setTrailerOpen] = useState(false)
   const [days] = useState(() => buildDays(7))
+  const [liveRating, setLiveRating] = useState(null)
 
   const fetcher = useCallback(() => getMovie(id), [id])
   const { data: movie, error, loading, reload } = useQuery(fetcher, { enabled: validId })
 
   const yt = youtubeId(movie?.trailerUrl)
+
+  const displayRating = liveRating != null ? liveRating : movie?.averageRating
 
   let body
   if (!validId || error?.status === 404) {
@@ -130,10 +136,10 @@ export function MovieDetailPage() {
               <h1 className="detail-title">{movie.title}</h1>
 
               <div className="detail-meta">
-                {movie.averageRating != null && (
+                {displayRating != null && (
                   <span className="rate">
                     <Icon name="star" />
-                    {Number(movie.averageRating).toFixed(1)}
+                    {Number(displayRating).toFixed(1)}
                   </span>
                 )}
                 <span>
@@ -204,6 +210,12 @@ export function MovieDetailPage() {
             movieId={movie.id}
             days={days}
             onPick={(showtime) => navigate(`/booking/${showtime.id}`)}
+          />
+
+          <MovieReviewsSection
+            movieId={movie.id}
+            user={user}
+            onRatingUpdated={setLiveRating}
           />
         </div>
 

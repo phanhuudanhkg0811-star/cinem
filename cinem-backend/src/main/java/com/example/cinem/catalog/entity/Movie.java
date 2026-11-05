@@ -71,6 +71,14 @@ public class Movie {
     @Column(name = "created_by")
     private Long createdBy;
 
+    @Column(name = "rating_average")
+    @Builder.Default
+    private Double ratingAverage = 0.0;
+
+    @Column(name = "review_count")
+    @Builder.Default
+    private Integer reviewCount = 0;
+
     @ManyToMany
     @JoinTable(
             name = "movie_genres",

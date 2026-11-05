@@ -12,4 +12,19 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
 
     @Query("SELECT t.seat.id FROM Ticket t WHERE t.showtime.id = :showtimeId AND t.status IN ('ISSUED', 'CHECKED_IN')")
     Set<Long> findBookedSeatIdsByShowtimeId(@Param("showtimeId") Long showtimeId);
+
+    /**
+     * Checks if a user has at least one ticket with status CHECKED_IN for a given movie.
+     * Essential for UC09 Verified Reviews gating.
+     */
+    @Query(value = """
+        SELECT COUNT(*) > 0
+        FROM tickets t
+        JOIN booking_orders bo ON t.booking_order_id = bo.id
+        JOIN showtimes s ON t.showtime_id = s.id
+        WHERE bo.user_id = :userId
+          AND s.movie_id = :movieId
+          AND t.status = 'CHECKED_IN'
+    """, nativeQuery = true)
+    boolean hasCheckedInTicketForMovie(@Param("userId") Long userId, @Param("movieId") Long movieId);
 }

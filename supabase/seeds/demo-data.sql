@@ -423,3 +423,23 @@ Nhân viên soát vé có quyền kiểm tra giấy tờ tùy thân (CCCD, thẻ
     );
 
 SELECT setval('knowledge_documents_id_seq', (SELECT MAX(id) FROM knowledge_documents));
+
+
+-- --------------------------------------------------------------------
+-- 13. SEED BOOKING ORDERS & CHECKED-IN TICKETS (FOR UC09 VERIFIED REVIEWS TESTING)
+-- --------------------------------------------------------------------
+INSERT INTO booking_orders (id, order_code, user_id, showtime_id, seat_subtotal, fnb_subtotal, discount_amount, total_amount, status, created_at)
+VALUES
+    (1, 'ORD-DEMO-CHECKEDIN-001', 4, 1, 120000, 0, 0, 120000, 'PAID', NOW() - INTERVAL '2 hours'),
+    (2, 'ORD-DEMO-CHECKEDIN-002', 4, 6, 90000, 0, 0, 90000, 'PAID', NOW() - INTERVAL '1 day'),
+    (3, 'ORD-DEMO-CHECKEDIN-003', 5, 1, 120000, 0, 0, 120000, 'PAID', NOW() - INTERVAL '3 hours')
+ON CONFLICT (id) DO NOTHING;
+
+SELECT setval('booking_orders_id_seq', (SELECT MAX(id) FROM booking_orders));
+
+INSERT INTO tickets (ticket_uuid, ticket_code, booking_order_id, showtime_id, seat_id, seat_code, unit_price, qr_payload, hmac_signature, status, checked_in_at, checked_in_by)
+VALUES
+    ('a0000000-0000-0000-0000-000000000001', 'TCK-DEMO-001', 1, 1, 1, 'A1', 120000, 'QR-PAYLOAD-001', 'HMAC-SIG-001', 'CHECKED_IN', NOW() - INTERVAL '90 minutes', 3),
+    ('a0000000-0000-0000-0000-000000000002', 'TCK-DEMO-002', 2, 6, 41, 'A1', 90000, 'QR-PAYLOAD-002', 'HMAC-SIG-002', 'CHECKED_IN', NOW() - INTERVAL '23 hours', 3),
+    ('a0000000-0000-0000-0000-000000000003', 'TCK-DEMO-003', 3, 1, 2, 'A2', 120000, 'QR-PAYLOAD-003', 'HMAC-SIG-003', 'CHECKED_IN', NOW() - INTERVAL '2 hours', 3)
+ON CONFLICT (ticket_code) DO NOTHING;

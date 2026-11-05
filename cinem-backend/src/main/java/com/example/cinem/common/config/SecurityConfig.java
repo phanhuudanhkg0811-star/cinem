@@ -60,6 +60,11 @@ public class SecurityConfig {
                                 "/api/v1/auth/me"
                         ).authenticated()
                         .requestMatchers(
+                                HttpMethod.POST,
+                                "/v1/movies/*/reviews",
+                                "/api/v1/movies/*/reviews"
+                        ).authenticated()
+                        .requestMatchers(
                                 "/v1/auth/**",
                                 "/api/v1/auth/**",
                                 "/v1/fnb/**",
@@ -103,11 +108,13 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         List<String> origins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
                 .toList();
 
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin"));
+        configuration.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
