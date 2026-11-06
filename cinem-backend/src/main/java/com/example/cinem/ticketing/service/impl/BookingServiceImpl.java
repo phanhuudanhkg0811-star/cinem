@@ -13,6 +13,7 @@ import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
+import com.example.cinem.notification.service.EmailService;
 import com.example.cinem.pos.entity.Coupon;
 import com.example.cinem.pos.entity.FnbItem;
 import com.example.cinem.pos.entity.FnbOrder;
@@ -64,6 +65,7 @@ public class BookingServiceImpl implements BookingService {
     private final LoyaltyService loyaltyService;
     private final CouponRepository couponRepository;
     private final PricingCalculationService pricingCalculationService;
+    private final EmailService emailService;
 
     @Override
     @Transactional
@@ -294,6 +296,13 @@ public class BookingServiceImpl implements BookingService {
             } catch (Exception ex) {
                 log.warn("Failed to accumulate loyalty points for user {}: {}", userId, ex.getMessage());
             }
+        }
+
+        // 11. Gửi email xác nhận đặt vé điện tử kèm mã QR và hướng dẫn (Async)
+        try {
+            emailService.sendBookingTicketEmail(bookingOrder, bookingOrder.getTickets());
+        } catch (Exception ex) {
+            log.warn("Failed to dispatch booking ticket email for order #{}: {}", orderCode, ex.getMessage());
         }
 
         log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode, totalAmount);

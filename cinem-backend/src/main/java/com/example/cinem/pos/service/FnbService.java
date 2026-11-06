@@ -15,5 +15,11 @@ public interface FnbService {
     FnbOrderResponse createFnbOrder(CreateFnbOrderRequest request, Long currentUserId);
 
     FnbOrderResponse getOrderByCode(String posReceiptCode);
+
+    List<FnbOrderResponse> getMyOrders(Long userId, String fulfillmentStatus);
+
+    FnbOrderResponse lookupGuestOrder(String receiptCode, String guestEmail);
+
+    FnbOrderResponse fulfillOrder(String receiptCode, Long staffId);
 }
 

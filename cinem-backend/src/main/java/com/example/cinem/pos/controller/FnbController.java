@@ -53,5 +53,31 @@ public class FnbController {
             @PathVariable String receiptCode) {
         return ResponseEntity.ok(ApiResponse.ok("Lấy chi tiết đơn bắp nước thành công.", fnbService.getOrderByCode(receiptCode)));
     }
+
+    @GetMapping("/my-orders")
+    public ResponseEntity<ApiResponse<List<FnbOrderResponse>>> getMyOrders(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String status) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Vui lòng đăng nhập để xem lịch sử đơn hàng bắp nước"));
+        }
+        return ResponseEntity.ok(ApiResponse.ok("Lấy lịch sử đơn bắp nước thành công.", fnbService.getMyOrders(principal.getId(), status)));
+    }
+
+    @GetMapping("/lookup")
+    public ResponseEntity<ApiResponse<FnbOrderResponse>> lookupGuestOrder(
+            @RequestParam String code,
+            @RequestParam String email) {
+        return ResponseEntity.ok(ApiResponse.ok("Tra cứu đơn hàng bắp nước thành công.", fnbService.lookupGuestOrder(code, email)));
+    }
+
+    @PutMapping("/orders/{receiptCode}/fulfill")
+    public ResponseEntity<ApiResponse<FnbOrderResponse>> fulfillOrder(
+            @PathVariable String receiptCode,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        Long staffId = principal != null ? principal.getId() : null;
+        return ResponseEntity.ok(ApiResponse.ok("Xác nhận trả món thành công.", fnbService.fulfillOrder(receiptCode, staffId)));
+    }
 }
 

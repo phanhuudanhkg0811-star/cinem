@@ -42,5 +42,33 @@ export const fnbService = {
   async getOrderByReceipt(receiptCode) {
     const response = await apiClient.get(`/v1/fnb/orders/${receiptCode}`)
     return response.data.data
+  },
+
+  /**
+   * Lấy lịch sử đơn bắp nước của thành viên đăng nhập
+   */
+  async getMyOrders(status) {
+    const response = await apiClient.get('/v1/fnb/my-orders', {
+      params: status ? { status } : {}
+    })
+    return response.data.data
+  },
+
+  /**
+   * Tra cứu đơn bắp nước cho khách vãng lai
+   */
+  async lookupGuestOrder(code, email) {
+    const response = await apiClient.get('/v1/fnb/lookup', {
+      params: { code, email }
+    })
+    return response.data.data
+  },
+
+  /**
+   * Nhân viên xác nhận hoàn thành nhận món tại quầy
+   */
+  async fulfillOrder(receiptCode) {
+    const response = await apiClient.put(`/v1/fnb/orders/${receiptCode}/fulfill`)
+    return response.data.data
   }
 }

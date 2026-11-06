@@ -377,6 +377,34 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       <span>Vé của tôi & Lịch sử</span>
                     </Link>
 
+                    {/* Đơn bắp nước của tôi */}
+                    <Link
+                      to="/my-tickets?tab=fnb"
+                      onClick={() => setIsDropdownOpen(false)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        background: 'transparent',
+                        color: 'var(--text)',
+                        fontSize: 13,
+                        fontWeight: 500,
+                        textDecoration: 'none',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        boxSizing: 'border-box',
+                        transition: 'background 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      <Icon name="popcorn" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
+                      <span>Đơn bắp nước của tôi</span>
+                    </Link>
+
                     {/* Thành viên & Điểm thưởng (UC10) */}
                     <Link
                       to="/member"
@@ -573,6 +601,15 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
             >
               <Icon name="ticket" />
               <span>Vé của tôi & Lịch sử</span>
+            </Link>
+
+            <Link
+              to="/my-tickets?tab=fnb"
+              className="btn btn-ghost"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <Icon name="popcorn" />
+              <span>Đơn bắp nước của tôi</span>
             </Link>
 
             <button

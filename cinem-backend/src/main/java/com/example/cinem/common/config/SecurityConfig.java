@@ -60,6 +60,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/me",
                                 "/v1/bookings/my-orders",
                                 "/api/v1/bookings/my-orders",
+                                "/v1/fnb/my-orders",
+                                "/api/v1/fnb/my-orders",
                                 "/v1/tickets/**",
                                 "/api/v1/tickets/**",
                                 "/v1/loyalty/**",

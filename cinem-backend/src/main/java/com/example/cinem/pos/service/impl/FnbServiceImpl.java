@@ -4,6 +4,7 @@ import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
+import com.example.cinem.notification.service.EmailService;
 import com.example.cinem.pos.dto.*;
 import com.example.cinem.pos.entity.Coupon;
 import com.example.cinem.pos.entity.FnbItem;
@@ -35,6 +36,7 @@ public class FnbServiceImpl implements FnbService {
     private final FnbOrderRepository fnbOrderRepository;
     private final CouponRepository couponRepository;
     private final UserRepository userRepository;
+    private final EmailService emailService;
 
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -212,6 +214,12 @@ public class FnbServiceImpl implements FnbService {
         FnbOrder savedOrder = fnbOrderRepository.save(order);
         log.info("F&B Order created successfully: {} for {}", receiptCode, customerEmail);
 
+        try {
+            emailService.sendFnbOrderReceipt(savedOrder);
+        } catch (Exception ex) {
+            log.warn("Failed to dispatch F&B email receipt for #{}: {}", receiptCode, ex.getMessage());
+        }
+
         // Generate mock MoMo payment link / QR simulation
         String paymentUrl = "https://test-payment.momo.vn/v2/gateway/pay?orderId=" + receiptCode + "&amount=" + finalTotal;
 
@@ -230,6 +238,68 @@ public class FnbServiceImpl implements FnbService {
         int subtotal = order.getTotalAmount() + order.getDiscountAmount();
 
         return mapToOrderResponse(order, customerName, customerPhone, customerEmail, subtotal, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FnbOrderResponse> getMyOrders(Long userId, String fulfillmentStatus) {
+        if (userId == null) {
+            return List.of();
+        }
+
+        List<FnbOrder> orders;
+        if (fulfillmentStatus != null && !fulfillmentStatus.isBlank() && !"ALL".equalsIgnoreCase(fulfillmentStatus)) {
+            orders = fnbOrderRepository.findByUserIdAndFulfillmentStatusOrderByCreatedAtDesc(userId, fulfillmentStatus.toUpperCase());
+        } else {
+            orders = fnbOrderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        }
+
+        return orders.stream().map(order -> {
+            String customerName = order.getUser() != null ? order.getUser().getFullName() : order.getGuestName();
+            String customerPhone = order.getUser() != null ? order.getUser().getPhoneNumber() : order.getGuestPhone();
+            String customerEmail = order.getUser() != null ? order.getUser().getEmail() : order.getGuestEmail();
+            int subtotal = order.getTotalAmount() + order.getDiscountAmount();
+            return mapToOrderResponse(order, customerName, customerPhone, customerEmail, subtotal, null);
+        }).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FnbOrderResponse lookupGuestOrder(String receiptCode, String guestEmail) {
+        if (receiptCode == null || receiptCode.isBlank() || guestEmail == null || guestEmail.isBlank()) {
+            throw new BadRequestException("Vui lòng cung cấp đầy đủ mã đơn hàng và địa chỉ email.");
+        }
+
+        FnbOrder order = fnbOrderRepository.findByPosReceiptCodeAndGuestEmailIgnoreCase(receiptCode.trim(), guestEmail.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng bắp nước với mã " + receiptCode + " và email " + guestEmail));
+
+        String customerName = order.getGuestName() != null ? order.getGuestName() : (order.getUser() != null ? order.getUser().getFullName() : "Quý Khách");
+        String customerPhone = order.getGuestPhone() != null ? order.getGuestPhone() : (order.getUser() != null ? order.getUser().getPhoneNumber() : "");
+        int subtotal = order.getTotalAmount() + order.getDiscountAmount();
+
+        return mapToOrderResponse(order, customerName, customerPhone, guestEmail, subtotal, null);
+    }
+
+    @Override
+    @Transactional
+    public FnbOrderResponse fulfillOrder(String receiptCode, Long staffId) {
+        FnbOrder order = fnbOrderRepository.findByPosReceiptCode(receiptCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng bắp nước với mã: " + receiptCode));
+
+        order.setFulfillmentStatus("FULFILLED");
+        if (staffId != null) {
+            order.setStaff(userRepository.findById(staffId).orElse(null));
+        }
+
+        FnbOrder updated = fnbOrderRepository.save(order);
+        log.info("FnbOrder #{} fulfilled by staff {}", receiptCode, staffId);
+
+        String customerName = updated.getUser() != null ? updated.getUser().getFullName() : updated.getGuestName();
+        String customerPhone = updated.getUser() != null ? updated.getUser().getPhoneNumber() : updated.getGuestPhone();
+        String customerEmail = updated.getUser() != null ? updated.getUser().getEmail() : updated.getGuestEmail();
+        int subtotal = updated.getTotalAmount() + updated.getDiscountAmount();
+
+        return mapToOrderResponse(updated, customerName, customerPhone, customerEmail, subtotal, null);
     }
 
     private FnbItemResponse mapToItemResponse(FnbItem item) {
