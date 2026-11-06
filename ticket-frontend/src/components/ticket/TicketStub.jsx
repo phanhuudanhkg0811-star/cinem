@@ -54,17 +54,50 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
   const movie = ticketDetail?.movie || order?.movie || {}
   const showtime = ticketDetail?.showtime || order?.showtime || {}
 
+  // Helper capturing canvas with font-ready guarantee & Canvas fillText baseline interceptor
+  const captureTicketCanvas = async (element) => {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready
+    }
+
+    // Intercept native Canvas fillText to eliminate html2canvas's hardcoded +2px baseline bug
+    const originalFillText = CanvasRenderingContext2D.prototype.fillText
+    const BASELINE_COMPENSATION_PX = 3 // Offsets html2canvas font metrics baseline drop
+
+    try {
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxWidth) {
+        const adjustedY = y - BASELINE_COMPENSATION_PX
+        if (maxWidth !== undefined) {
+          return originalFillText.call(this, text, x, adjustedY, maxWidth)
+        }
+        return originalFillText.call(this, text, x, adjustedY)
+      }
+
+      return await html2canvas(element, {
+        scale: 3,
+        useCORS: true,
+        backgroundColor: '#14161d',
+        logging: false,
+        onclone: (clonedDoc) => {
+          const el = clonedDoc.querySelector('.cinema-ticket-stub')
+          if (el) {
+            el.style.boxShadow = 'none'
+            el.style.transform = 'none'
+          }
+        }
+      })
+    } finally {
+      // Restore standard canvas fillText immediately
+      CanvasRenderingContext2D.prototype.fillText = originalFillText
+    }
+  }
+
   const handleDownloadImage = async () => {
     if (!stubRef.current) return
     setIsExporting(true)
     try {
       const element = stubRef.current
-      const canvas = await html2canvas(element, {
-        scale: 3,
-        useCORS: true,
-        backgroundColor: '#14161d',
-        logging: false
-      })
+      const canvas = await captureTicketCanvas(element)
       const link = document.createElement('a')
       const code = activeTicket?.ticketCode || 'cinem-ticket'
       link.download = `Cinem-Ticket-${code}.png`
@@ -84,21 +117,7 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
     setIsExporting(true)
     try {
       const element = stubRef.current
-
-      // Capture at high resolution (scale 2.5) for crisp rendering
-      const canvas = await html2canvas(element, {
-        scale: 2.5,
-        useCORS: true,
-        backgroundColor: '#14161d',
-        logging: false,
-        onclone: (clonedDoc) => {
-          const el = clonedDoc.querySelector('.cinema-ticket-stub')
-          if (el) {
-            el.style.boxShadow = 'none'
-            el.style.transform = 'none'
-          }
-        }
-      })
+      const canvas = await captureTicketCanvas(element)
 
       const imgData = canvas.toDataURL('image/png')
 
@@ -127,6 +146,7 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
   }
 
   const handlePrint = () => {
+    window.focus()
     window.print()
   }
 

@@ -709,26 +709,33 @@
 }
 
 /* ==========================================================================
-   Native Print View (@media print) - Professional Vector PDF
+   Native Print View (@media print) - Strict 1-Page Constraint
    ========================================================================== */
 @media print {
   @page {
-    size: landscape;
-    margin: 10mm;
+    size: auto;
+    margin: 8mm;
   }
 
+  html,
   body {
+    height: 100% !important;
+    overflow: hidden !important;
     background: #ffffff !important;
   }
 
-  /* Hide everything except the ticket */
-  body * {
-    visibility: hidden;
-  }
-
-  .cinema-ticket-stub,
-  .cinema-ticket-stub * {
-    visibility: visible;
+  /* Hide app shell and modal chrome */
+  header,
+  footer,
+  nav,
+  .nav,
+  .history-header,
+  .history-tabs,
+  .orders-list,
+  .ticket-modal-header,
+  .stub-ticket-selector,
+  .ticket-toolbar {
+    display: none !important;
   }
 
   .ticket-modal-overlay {
@@ -736,30 +743,84 @@
     background: transparent !important;
     padding: 0 !important;
     display: block !important;
+    overflow: visible !important;
   }
 
   .ticket-modal-dialog {
     max-width: 100% !important;
-    margin: 0 !important;
+    width: 100% !important;
+    margin: 0 auto !important;
   }
 
-  .ticket-modal-header,
-  .stub-ticket-selector,
-  .ticket-toolbar {
-    display: none !important;
-  }
-
+  /* Strictly enforce 1-page horizontal ticket stub */
   .cinema-ticket-stub {
-    position: fixed !important;
-    left: 50% !important;
-    top: 50% !important;
-    transform: translate(-50%, -50%) !important;
-    width: 220mm !important;
-    max-width: 220mm !important;
+    display: flex !important;
+    flex-direction: row !important;
+    width: 100% !important;
+    max-width: 190mm !important;
+    margin: 8mm auto !important;
     box-shadow: none !important;
     border: 1px solid #ca8a04 !important;
+    background: #14161d !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    box-sizing: border-box !important;
+  }
+
+  .ticket-main {
+    flex: 1 !important;
+    padding: 16px 20px !important;
+  }
+
+  .ticket-perforation {
+    display: flex !important;
+    width: 20px !important;
+    height: auto !important;
+    flex-direction: column !important;
+    align-self: stretch !important;
+  }
+
+  .perforation-line {
+    width: 2px !important;
+    height: 82% !important;
+    border-left: 2px dashed rgba(229, 169, 60, 0.4) !important;
+    border-top: none !important;
+  }
+
+  .notch-top {
+    left: 50% !important;
+    top: 0 !important;
+    transform: translateX(-50%) !important;
+    width: 18px !important;
+    height: 9px !important;
+  }
+
+  .notch-bottom {
+    left: 50% !important;
+    bottom: 0 !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: 18px !important;
+    height: 9px !important;
+  }
+
+  .ticket-stub-side {
+    width: 210px !important;
+    min-width: 210px !important;
+    padding: 14px 10px !important;
+  }
+
+  .qr-code-wrapper {
+    padding: 8px !important;
+    margin-bottom: 6px !important;
+  }
+
+  .qr-code-wrapper svg {
+    width: 105px !important;
+    height: 105px !important;
   }
 }
