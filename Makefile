@@ -42,6 +42,9 @@ logs-frontend: ## Xem logs frontend
 db-shell: ## Kết nối vào PostgreSQL shell
 	docker compose exec postgres psql -U cinem_user -d cinem_db
 
+db-migrate: ## Chạy tuần tự tất cả migrations mới vào PostgreSQL
+	docker compose exec -T postgres sh -c 'for f in $$(ls /supabase/migrations/*.sql | sort); do echo "Applying $$f..."; psql -U cinem_user -d cinem_db -f "$$f"; done'
+
 db-seed: ## Nạp toàn bộ dữ liệu mẫu (demo seed data)
 	docker compose exec -T postgres psql -U cinem_user -d cinem_db -f /supabase/seeds/demo-data.sql
 

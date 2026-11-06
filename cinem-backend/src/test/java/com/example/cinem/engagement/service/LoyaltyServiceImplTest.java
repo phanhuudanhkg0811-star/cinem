@@ -95,3 +95,4 @@ class LoyaltyServiceImplTest {
         assertThat(accountCaptor.getValue().getMembershipTier()).isEqualTo("GOLD");
     }
 }
+
