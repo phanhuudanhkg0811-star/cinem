@@ -10,7 +10,8 @@ import {
   RULE_TYPE_LABELS,
   WEEKDAYS,
   describeAdjustment,
-  describeCondition
+  describeCondition,
+  todayInVietnam
 } from '../../utils/pricing'
 import { formatPrice } from '../../utils/movie'
 import '../../styles/admin.css'
@@ -34,7 +35,6 @@ const KNOWN_FIELDS = [
 const PRICED_SEAT_OPTIONS = SEAT_TYPES.filter((s) => PRICED_SEAT_TYPES.includes(s.value))
 const seatLabel = (value) => SEAT_TYPES.find((s) => s.value === value)?.label ?? value
 const hhmm = (t) => (t ? String(t).slice(0, 5) : '')
-const today = () => new Date().toISOString().slice(0, 10)
 
 function toForm(rule) {
   return {
@@ -49,7 +49,7 @@ function toForm(rule) {
     customerType: rule?.customerType ?? 'STUDENT',
     roomTypes: [...(rule?.roomTypes ?? [])].sort(),
     seatTypes: [...(rule?.seatTypes ?? [])].sort(),
-    effectiveFrom: rule?.effectiveFrom ?? today(),
+    effectiveFrom: rule?.effectiveFrom ?? todayInVietnam(),
     effectiveTo: rule?.effectiveTo ?? '',
     priority: rule ? String(rule.priority) : '10'
   }

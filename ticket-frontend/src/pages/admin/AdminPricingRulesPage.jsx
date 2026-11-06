@@ -14,7 +14,8 @@ import {
   describeAdjustment,
   describeCondition,
   describeEffective,
-  isDiscountRule
+  isDiscountRule,
+  todayInVietnam
 } from '../../utils/pricing'
 import { formatPrice } from '../../utils/movie'
 import '../../styles/admin.css'
@@ -327,7 +328,7 @@ function EstimatorSection() {
   const [form, setForm] = useState({
     roomType: ROOM_TYPES[0],
     seatType: 'STANDARD',
-    date: new Date().toISOString().slice(0, 10),
+    date: todayInVietnam(),
     time: '19:00',
     customerType: ''
   })

@@ -61,3 +61,7 @@ export function describeAdjustment(rule, formatPrice) {
 export function describeEffective(rule) {
   return rule.effectiveTo ? `${rule.effectiveFrom} → ${rule.effectiveTo}` : `Từ ${rule.effectiveFrom}`
 }
+
+// Today's date (YYYY-MM-DD) in Vietnam, regardless of the browser time zone.
+export const todayInVietnam = () =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
