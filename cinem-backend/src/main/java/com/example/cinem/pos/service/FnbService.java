@@ -10,6 +10,8 @@ public interface FnbService {
 
     ApplyCouponResponse validateCoupon(ApplyCouponRequest request);
 
+    List<CouponResponse> getAvailableCoupons(Long userId);
+
     FnbOrderResponse createFnbOrder(CreateFnbOrderRequest request, Long currentUserId);
 
     FnbOrderResponse getOrderByCode(String posReceiptCode);

@@ -86,6 +86,30 @@ public class FnbServiceImpl implements FnbService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<CouponResponse> getAvailableCoupons(Long userId) {
+        Instant now = Instant.now();
+        List<Coupon> allCoupons = couponRepository.findByIsActiveTrueOrderByCreatedAtDesc();
+
+        return allCoupons.stream()
+                .filter(c -> c.getExpiresAt() == null || c.getExpiresAt().isAfter(now))
+                .filter(c -> c.getUserId() == null || (userId != null && c.getUserId().equals(userId)))
+                .map(c -> new CouponResponse(
+                        c.getId(),
+                        c.getCode(),
+                        c.getDescription(),
+                        c.getDiscountType(),
+                        c.getDiscountValue(),
+                        c.getMinOrderAmount(),
+                        c.getMaxDiscountAmount(),
+                        c.getIsActive(),
+                        c.getExpiresAt(),
+                        c.getUserId()
+                ))
+                .toList();
+    }
+
+    @Override
     @Transactional
     public FnbOrderResponse createFnbOrder(CreateFnbOrderRequest request, Long currentUserId) {
         User memberUser = null;

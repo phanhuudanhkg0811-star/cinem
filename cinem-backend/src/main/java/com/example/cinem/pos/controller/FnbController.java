@@ -25,6 +25,13 @@ public class FnbController {
         return ResponseEntity.ok(ApiResponse.ok("Lấy danh sách bắp nước thành công.", fnbService.getAvailableItems()));
     }
 
+    @GetMapping("/coupons")
+    public ResponseEntity<ApiResponse<List<CouponResponse>>> getCoupons(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        Long userId = (principal != null) ? principal.getId() : null;
+        return ResponseEntity.ok(ApiResponse.ok("Lấy danh sách mã giảm giá thành công.", fnbService.getAvailableCoupons(userId)));
+    }
+
     @PostMapping("/coupons/validate")
     public ResponseEntity<ApiResponse<ApplyCouponResponse>> validateCoupon(
             @Valid @RequestBody ApplyCouponRequest request) {

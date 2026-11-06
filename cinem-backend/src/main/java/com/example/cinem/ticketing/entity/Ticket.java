@@ -5,30 +5,47 @@ import com.example.cinem.catalog.entity.Showtime;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.domain.Persistable;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(
-    name = "tickets",
-    uniqueConstraints = {
-        @UniqueConstraint(name = "uk_showtime_physical_seat", columnNames = {"showtime_id", "seat_id"})
-    }
-)
+@Table(name = "tickets", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_showtime_physical_seat", columnNames = { "showtime_id", "seat_id" })
+})
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Ticket {
+public class Ticket implements Persistable<UUID> {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "ticket_uuid", updatable = false, nullable = false)
     private UUID ticketUuid;
+
+    @Transient
+    @Builder.Default
+    private boolean isNewRecord = true;
+
+    @Override
+    public UUID getId() {
+        return ticketUuid;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNewRecord || createdAt == null;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        this.isNewRecord = false;
+    }
 
     @Column(name = "ticket_code", nullable = false, unique = true, length = 32)
     private String ticketCode;

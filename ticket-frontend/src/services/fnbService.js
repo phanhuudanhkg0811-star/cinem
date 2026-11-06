@@ -10,6 +10,14 @@ export const fnbService = {
   },
 
   /**
+   * Lấy danh sách các mã giảm giá / voucher đang hoạt động
+   */
+  async getCoupons() {
+    const response = await apiClient.get('/v1/fnb/coupons')
+    return response.data.data
+  },
+
+  /**
    * Kiểm tra và tính toán số tiền giảm giá từ mã coupon
    */
   async validateCoupon(code, orderAmount) {

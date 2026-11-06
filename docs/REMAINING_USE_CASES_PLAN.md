@@ -1,7 +1,7 @@
 # 📋 KẾ HOẠCH TRIỂN KHAI CÁC TÍNH NĂNG CÒN LẠI (UC01 – UC18)
 ### Hệ thống Đặt vé Xem phim & Quản lý Cụm rạp Cinem (SDP v2.0 & SAD v2.0)
-> **Cập nhật ngày:** 05/11/2026  
-> **Mục tiêu:** Tổng hợp hiện trạng toàn bộ hệ thống sau Sprint 2, phân tích chi tiết các tính năng còn thiếu và phân công nhiệm vụ cụ thể cho từng thành viên trong nhóm cho Sprint 3 (Thanh toán & AI) và Sprint 4 (Vận hành & Tối ưu doanh thu).
+> **Cập nhật ngày:** 06/11/2026  
+> **Mục tiêu:** Tổng hợp hiện trạng toàn bộ hệ thống sau khi hoàn thành UC05 (Vé điện tử & Lịch sử) và UC09 (Đánh giá bảo chứng), phân tích chi tiết các tính năng còn thiếu và phân công nhiệm vụ cụ thể cho từng thành viên trong nhóm cho các hạng mục tiếp theo (Thanh toán, AI CinemBot, Soát vé QR và Báo cáo điều hành).
 
 ---
 
@@ -12,13 +12,13 @@
 | **UC01** | User Authentication & Profile | `IdentityAccess` | Guest / Customer | High |  **HOÀN THÀNH 100%** (JWT, Google OAuth, Profile) | 100% |
 | **UC02** | Search & View Movies | `TheaterCatalog` | Guest / Customer | High |  **HOÀN THÀNH 100%** (Unaccent Search, Catalog, Movie Detail) | 100% |
 | **UC03** | Book Ticket & Select Seats | `TicketingReservation` | Customer / Guest | **Critical** |  **HOÀN THÀNH 100%** (Sơ đồ ghế, Redis Lock 5m, Chống đặt trùng) | 100% |
-| **UC04** | Process Payment & F&B | `TicketingReservation` & `POS` | Customer / Guest | **Critical** | 🟡 **Đang dở dang** (Đã có F&B Menu & Order; **Thiếu Cổng thanh toán VNPAY/MoMo/VietQR**) | 60% |
-| **UC05** | View E-ticket & History | `TicketingReservation` | Customer | High | ⚪ **Chưa làm** (Vé điện tử QR HMAC, Lịch sử đặt vé, Xuất PDF) | 0% |
+| **UC04** | Process Payment & F&B | `TicketingReservation` & `POS` | Customer / Guest | **Critical** | 🟡 **Đang dở dang** (Đã có F&B Menu & Order; **Thiếu Cổng thanh toán VNPAY/MoMo/VietQR & Trang Checkout**) | 60% |
+| **UC05** | View E-ticket & History | `TicketingReservation` | Customer | High |  **HOÀN THÀNH 100%** (Vé QR chữ ký HMAC-SHA256, Lịch sử đặt vé, Cuống vé Cinema Stub, In 1 trang & Xuất PDF) | 100% |
 | **UC06** | Chat with CinemBot (RAG Chatbot) | `CustomerEngagement` | Customer / Guest | High | ⚪ **Chưa làm** (Gemini 1.5 Flash + pgvector RAG, Chat Widget) | 0% |
 | **UC07** | Read AI Review Summary | `CustomerEngagement` | Customer / Guest | Medium | ⚪ **Chưa làm** (Gemini AI tóm tắt Pros/Cons đánh giá phim) | 0% |
 | **UC08** | Group Booking (Contiguous Allocation) | `TicketingReservation` | Customer / Guest | High | ⚪ **Chưa làm** (Thuật toán tìm cụm ghế liền kề thông minh) | 0% |
-| **UC09** | Write Verified Review | `CustomerEngagement` | Customer (Đã xem) | Medium | ⚪ **Chưa làm** (Đánh giá chỉ dành cho người đã qua soát vé) | 0% |
-| **UC10** | Manage Membership & Points | `CustomerEngagement` | Customer (Member) | Medium | 🟡 **Đang dở dang** (Đã có schema & seed; **Thiếu logic tích 5% điểm & Trang thành viên**) | 20% |
+| **UC09** | Write Verified Review | `CustomerEngagement` | Customer (Đã xem) | Medium |  **HOÀN THÀNH 100%** (Gating vé CHECKED_IN, Bộ lọc từ khóa nhạy cảm, Thống kê phân bổ sao, Mock seed data) | 100% |
+| **UC10** | Manage Membership & Points | `CustomerEngagement` | Customer (Member) | Medium |  **HOÀN THÀNH 100%** (Tích lũy 5% điểm, Nâng hạng tự động, Trang MemberProfilePage thẻ kim loại, Đổi ưu đãi, Kho Voucher khả dụng & Nhập voucher thanh toán) | 100% |
 | **UC11** | Manage Movie Catalog | `TheaterCatalog` | Cinema Manager / Admin | High |  **HOÀN THÀNH 100%** (Admin CRUD Phim, Thể loại, Định dạng) | 100% |
 | **UC12** | Manage Rooms & Seats | `TheaterCatalog` | Cinema Manager / Admin | High |  **HOÀN THÀNH 100%** (Admin CRUD Phòng chiếu, Ma trận ghế vật lý & Seat Studio Visualizer) | 100% |
 | **UC13** | Manage Flexible Pricing | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Bảng giá động: Giờ vàng, Cuối tuần, Phòng IMAX/3D) | 0% |
@@ -32,7 +32,9 @@
 
 ## 🎯 2. TỔNG HỢP CHI TIẾT CÁC TÍNH NĂNG CÒN THIẾU & CẦN LÀM
 
-Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn thiếu hoặc chưa hoàn thiện, được sắp xếp theo mức độ ưu tiên và lộ trình Sprint:
+Hiện tại hệ thống đã hoàn thành **8/18 Use Cases** (~44.4%), bao gồm toàn bộ luồng cốt lõi về Danh mục phim, Phòng chiếu, Lịch chiếu, Chọn ghế khóa Redis, Vé điện tử & Lịch sử đặt vé (UC05), cùng Đánh giá bảo chứng (UC09).
+
+Dưới đây là chi tiết phân rã nhiệm vụ của **10 Use Case** còn thiếu hoặc đang dở dang:
 
 ---
 
@@ -60,21 +62,18 @@ Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn t
 
 ---
 
-#### 2. 🔹 UC05: Quản Lý Vé Điện Tử & Lịch Sử Đặt Vé (E-ticket & Booking History)
-* **Hiện trạng:** Chưa làm. Cơ sở dữ liệu đã có sẵn bảng `tickets` với `ticket_uuid`, `ticket_code`, `qr_payload`, `hmac_signature`.
-* **Phần còn thiếu cần làm:**
-  1. **Backend:**
-     - Endpoint `GET /api/v1/bookings/my-orders`: Lấy toàn bộ lịch sử mua vé của tài khoản đăng nhập (phân trang, lọc theo trạng thái `PAID`, `CANCELLED`).
-     - Endpoint `GET /api/v1/tickets/{ticketUuid}`: Chi tiết vé phục vụ khách xem hoặc nhân viên kiểm tra.
-     - Thuật toán sinh QR Payload có chữ ký số bí mật (Secret Key) để chống chỉnh sửa làm giả vé:
-       `Payload = Base64(ticketUuid + "|" + showtimeId + "|" + seatCode + "|" + HMAC_SHA256(secretKey))`.
-  2. **Frontend:**
-     - Trang **Lịch sử đặt vé (`BookingHistoryPage.jsx`)** trong tài khoản khách hàng: Danh sách các đơn vé, trạng thái ("Chưa xem", "Đã xem", "Đã hủy").
-     - Component **Cuống vé điện tử (`TicketStub.jsx`)**:
-       - Thiết kế phong cách cuống vé rạp chiếu sang trọng (Cinema Ticket Stub), hiển thị tên phim, phòng chiếu, giờ chiếu, số ghế, combo bắp nước đi kèm.
-       - Render mã QR động bằng thư viện `qrcode.react`.
-       - Nút bấm **"Tải vé PDF / Ảnh"** sử dụng thư viện `jspdf` và `html2canvas` để khách hàng lưu vào điện thoại offline.
-* **Người phụ trách:** **Member 2** (Backend) + **Member 3** (Frontend).
+#### 2. 🔹 UC05: Quản Lý Vé Điện Tử & Lịch Sử Đặt Vé (E-ticket & Booking History) —  HOÀN THÀNH 100%
+* **Trạng thái:**  **HOÀN THÀNH 100%** (Sprint 3).
+* **Đã hoàn thiện:**
+  1. **Backend (`com.example.cinem.ticketing`):**
+     - Endpoint `GET /api/v1/bookings/my-orders`: Lấy toàn bộ lịch sử mua vé của tài khoản đang đăng nhập (phân trang, lọc theo trạng thái `PAID`, `CANCELLED`).
+     - Endpoint `GET /api/v1/tickets/{ticketUuid}`: Lấy chi tiết vé điện tử kèm mã QR và chữ ký số.
+     - Dịch vụ ký và xác thực chữ ký số bí mật `TicketVerificationService` sử dụng HMAC-SHA256 (`Base64(ticketUuid + "|" + showtimeId + "|" + seatCode + "|" + HMAC_SHA256(secretKey))`) để chống làm giả hoặc chỉnh sửa vé.
+  2. **Frontend (`ticket-frontend`):**
+     - Trang **Lịch sử đặt vé (`BookingHistoryPage.jsx`)** tại đường dẫn `/customer/history`: Xem danh sách đơn vé, phân tab "Sắp chiếu", "Đã xem", "Đã hủy".
+     - Component **Cuống vé điện tử (`TicketStub.jsx`)**: Thiết kế giao diện cuống vé rạp chiếu sang trọng (Cinema Ticket Stub), render mã QR động, nhãn phòng chiếu IMAX/2D, loại ghế (Standard, VIP, Sweetbox) và combo bắp nước đi kèm.
+     - **Xuất PDF & In ấn chuyên nghiệp:** Khắc phục triệt để lỗi font tiếng Việt, cân chỉnh lệch dòng chữ của `html2canvas` (`adjustedY = y - 3`), và cấu hình `@media print` ràng buộc nghiêm ngặt trong đúng 1 trang giấy mà không bị rớt stub mã QR sang trang 2.
+* **Người phụ trách:** **Member 2** (Backend) + **Member 3** (Frontend) — *Đã hoàn thành*.
 
 ---
 
@@ -119,19 +118,23 @@ Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn t
 
 ---
 
-#### 5. 🔹 Hoàn thiện UC10: Quản Lý Thành Viên & Tích Lũy Điểm Thưởng (Customer Loyalty)
-* **Hiện trạng:** Đã có bảng `loyalty_accounts` và `loyalty_transactions`.
-* **Phần còn thiếu cần làm:**
+#### 5. 🔹 Hoàn thiện UC10: Quản Lý Thành Viên & Tích Lũy Điểm Thưởng (Customer Loyalty) —  **HOÀN THÀNH 100%**
+* **Hiện trạng:** Đã hoàn thiện toàn diện từ Backend tới Frontend.
+* **Đã thực hiện:**
   1. **Backend:**
      - Tự động tích lũy: Cứ mỗi đơn hàng thành công, cộng 5% tổng giá trị (1.000đ = 1 điểm).
      - Nâng hạng tự động: Silver (< 150 điểm), Gold (150 – 500 điểm), Platinum (> 500 điểm).
      - Endpoint `GET /api/v1/loyalty/me`: Xem điểm hiện tại, hạng thành viên, lịch sử biến động điểm.
-     - Endpoint `POST /api/v1/loyalty/redeem`: Đổi điểm lấy mã giảm giá vé hoặc bắp nước.
+     - Endpoint `POST /api/v1/loyalty/redeem`: Đổi điểm lấy mã giảm giá vé hoặc bắp nước lưu vào bảng `coupons`.
+     - Endpoint `GET /api/v1/fnb/coupons`: Liệt kê mã giảm giá khả dụng của hệ thống và người dùng.
+     - Tích hợp áp dụng giảm giá trực tiếp tại `POST /api/v1/bookings`.
   2. **Frontend:**
-     - Xây dựng trang cá nhân **`MemberProfilePage.jsx`**:
-       - Hiển thị thẻ thành viên kim loại sang trọng theo hạng (Silver, Gold, Platinum).
-       - Thanh tiến trình (Progress bar) điểm tích lũy nâng hạng tiếp theo.
-       - Danh sách lịch sử tích/tiêu điểm và danh mục voucher có thể đổi.
+     - Trang cá nhân **`MemberProfilePage.jsx`**:
+       - Thẻ thành viên kim loại (Silver, Gold, Platinum) hiệu ứng shimmer sang trọng.
+       - Thanh tiến trình điểm tích lũy nâng hạng tiếp theo.
+       - Hệ thống tab: `[🎁 Đổi ưu đãi]`, `[🎟️ Danh sách voucher / Kho voucher]`, `[📜 Lịch sử tích điểm]`.
+     - Trang thanh toán **`FnbSelectionPage.jsx`**:
+       - Tích hợp ô nhập mã voucher thủ công và tab `[Danh sách voucher]` chọn 1 chạm.
 * **Người phụ trách:** **Member 4** (Backend) + **Member 3** (Frontend).
 
 ---
@@ -153,18 +156,19 @@ Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn t
 
 ---
 
-#### 7. 🔹 UC09: Đánh Giá Phim Dành Riêng Cho Người Mua Vé Thực (Verified Reviews)
-* **Hiện trạng:** Chưa có API gửi đánh giá và chưa có UI nhập review.
-* **Phần còn thiếu cần làm:**
-  1. **Backend:**
-     - Endpoint `POST /api/v1/movies/{id}/reviews`:
-       - Điều kiện bắt buộc: `user_id` phải có vé xem phim đó với trạng thái `CHECKED_IN` (chống review rác, seeding ảo).
-       - Kiểm duyệt từ ngữ nhạy cảm qua regex/bộ lọc từ điển tiếng Việt.
-       - Cập nhật điểm rating trung bình vào bảng `movies`.
-  2. **Frontend:**
-     - Form viết đánh giá tại `MovieDetailPage.jsx`: Chọn số sao (1–5 sao), nhập cảm nghĩ.
-     - Hiển thị danh sách đánh giá kèm huy hiệu xanh ngọc *" Khán giả đã xem tại rạp"*.
-* **Người phụ trách:** **Member 4** (phối hợp Member 1).
+#### 7. 🔹 UC09: Đánh Giá Phim Dành Riêng Cho Người Mua Vé Thực (Verified Reviews) —  HOÀN THÀNH 100%
+* **Trạng thái:**  **HOÀN THÀNH 100%** (Sprint 3).
+* **Đã hoàn thiện:**
+  1. **Backend (`com.example.cinem.engagement`):**
+     - Endpoint `POST /api/v1/movies/{id}/reviews`: Gating bảo chứng bắt buộc `user_id` phải có vé xem phim đó với trạng thái `CHECKED_IN` (loại bỏ hoàn toàn review rác và seeding ảo).
+     - Bộ lọc từ ngữ nhạy cảm (Profanity Filter) với từ điển tiếng Việt tích hợp trực tiếp, ngăn chặn nhận xét thô tục hoặc spam.
+     - Endpoint `GET /api/v1/movies/{id}/reviews` và `GET /api/v1/movies/{id}/reviews/eligibility`: Kiểm tra điều kiện viết nhận xét và trả về danh sách phân trang kèm thống kê phân bổ sao.
+     - Migration `20261106000000_add_movie_rating_stats.sql`: Thêm cột `rating_average` và `review_count` vào bảng `movies`, tự động tính toán lại mỗi khi có review mới.
+  2. **Frontend (`ticket-frontend`):**
+     - Form viết nhận xét **`MovieReviewForm.jsx`**: Cho phép khán giả đủ điều kiện chọn 1–5 sao và nhập nội dung đánh giá.
+     - Component **`MovieReviewsSection.jsx`** và **`MovieReviewList.jsx`**: Hiển thị bảng tổng kết điểm số trung bình to bản, các thanh phần trăm mức sao (5★, 4★, 3★, 2★, 1★), và huy hiệu bảo chứng màu xanh ngọc `"✓ Khán giả đã xem tại rạp"`.
+     - **Mock Data & Offline Fallback:** Tích hợp bộ mock data 21 lượt đánh giá tiếng Việt chân thực cho 5 phim (`Dune 2`, `Conan`, `Mai`, `Exhuma`, `Kung Fu Panda 4`) trong `mockData.js` và `reviewService.js`, cho phép trải nghiệm UI và gửi review thử nghiệm mượt mà ngay cả khi backend offline.
+* **Người phụ trách:** **Member 4** (Backend) + **Member 1** / **Member 3** (Frontend) — *Đã hoàn thành*.
 
 ---
 
@@ -252,12 +256,12 @@ Dưới đây là chi tiết phân rã nhiệm vụ của **13 Use Case** còn t
 
 ## 👥 3. BẢNG PHÂN CHIA NHIỆM VỤ THEO THÀNH VIÊN (TEAM ALLOCATION)
 
-| Thành viên | Role chính | Use Cases đã hoàn thành | Use Cases phụ trách tiếp theo | Nhiệm vụ trọng tâm Sprint 3 & Sprint 4 |
+| Thành viên | Role chính | Use Cases đã hoàn thành | Use Cases phụ trách tiếp theo | Nhiệm vụ trọng tâm các giai đoạn tới |
 |:---|:---|:---:|:---:|:---|
-| **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC14`, `UC12` | **Hỗ trợ UC09, Code review** | Hoàn thành trình thiết kế sơ đồ ghế trực quan; tối ưu API Catalog; hỗ trợ review code. |
-| **Member 2** | **Core Backend Engineer** | `UC03` (Redis Lock & Seat Map) | **UC04 (Core), UC05, UC08, UC15 (BE)** | Tích hợp cổng thanh toán VNPAY/MoMo + Mock Gateway; Thuật toán vé nhóm; Ký chữ ký số HMAC cho vé QR. |
-| **Member 3** | **Frontend / UI-UX Lead** | `UC01` (Auth UI), `UC02, UC03 (FE)` | **UC04 (Checkout UI), UC05 (Stub), UC15 (Scan), UC16, UC18** | Xây dựng CheckoutPage, BookingHistory & TicketStub, StaffCheckinPage (quét camera), StaffPosPage, AdminDashboard. |
-| **Member 4** | **AI & Business Logic Engineer** | Đã tạo Schema & Mock Seeds | **UC06, UC07, UC09, UC10, UC13, UC17, UC18 (BE)** | Tích hợp Gemini 1.5 Flash + pgvector RAG cho CinemBot; AI Review Summary; Tích lũy điểm thành viên; Bảng giá động; Dashboard APIs. |
+| **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC14`, `UC12` | **Hỗ trợ Code review, Optimize Catalog** | Tối ưu API Catalog; hỗ trợ thiết kế database và review code hệ thống. |
+| **Member 2** | **Core Backend Engineer** | `UC03` (Redis Lock & Seat Map), `UC05` (E-ticket & History) | **UC04 (Payment Core), UC08, UC15 (BE)** | Tích hợp cổng thanh toán VNPAY/MoMo + Mock Gateway; Thuật toán tìm cụm vé nhóm; API kiểm tra soát vé camera QR. |
+| **Member 3** | **Frontend / UI-UX Lead** | `UC01` (Auth UI), `UC02, UC03 (FE)`, `UC05` (Ticket Stub & PDF) | **UC04 (Checkout UI), UC15 (Scan UI), UC16, UC18** | Xây dựng CheckoutPage & Payment Sandbox, StaffCheckinPage (quét camera), StaffPosPage, AdminDashboard. |
+| **Member 4** | **AI & Business Logic Engineer** | `UC09` (Verified Reviews & Moderation) | **UC06, UC07, UC10, UC13, UC17, UC18 (BE)** | Tích hợp Gemini 1.5 Flash + pgvector RAG cho CinemBot; AI Review Summary; Tích lũy điểm thành viên; Bảng giá động; Dashboard Analytics APIs. |
 
 ---
 
@@ -268,10 +272,14 @@ gantt
     title LỘ TRÌNH TRIỂN KHAI CÁC TÍNH NĂNG CÒN LẠI
     dateFormat  YYYY-MM-DD
     
+    section Đã hoàn thành (Done)
+    UC05 Vé điện tử QR HMAC & Lịch sử đặt vé       :done, p3, 2026-11-04, 2026-11-06
+    UC09 Đánh giá phim người mua vé thực           :done, p10, 2026-11-04, 2026-11-06
+    Nâng cấp Sơ đồ ma trận ghế UC12               :done, p14, 2026-11-04, 2026-11-05
+
     section Sprint 3 (Thanh Toán & AI)
     UC04 Tích hợp Cổng VNPAY / MoMo / Mock Gateway  :active, p1, 2026-11-06, 2026-11-13
     UC04 Xây dựng Trang Checkout & Thanh toán FE   :active, p2, 2026-11-08, 2026-11-14
-    UC05 Vé điện tử QR HMAC & Lịch sử đặt vé       :p3, 2026-11-12, 2026-11-17
     UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-07, 2026-11-16
     UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-14, 2026-11-18
     UC10 Tích điểm thành viên & Trang Profile      :p6, 2026-11-15, 2026-11-20
@@ -280,11 +288,9 @@ gantt
     UC08 Đặt vé nhóm ghế liền nhau                :p7, 2026-11-21, 2026-11-26
     UC15 Camera quét QR soát vé vào cửa (Staff)    :p8, 2026-11-22, 2026-11-28
     UC16 Màn hình POS Bắp nước tại quầy (Staff)    :p9, 2026-11-24, 2026-11-30
-    UC09 Đánh giá phim người mua vé thực           :p10, 2026-11-25, 2026-11-29
     UC13 Bảng giá động & Phụ thu linh hoạt         :p11, 2026-11-27, 2026-12-02
     UC17 Gợi ý lịch chiếu tối ưu AI                :p12, 2026-11-29, 2026-12-03
     UC18 Dashboard Báo cáo Doanh thu & Quản lý User:p13, 2026-11-28, 2026-12-05
-    Nâng cấp Sơ đồ ma trận ghế UC12               :p14, 2026-11-26, 2026-11-30
 ```
 
 ---

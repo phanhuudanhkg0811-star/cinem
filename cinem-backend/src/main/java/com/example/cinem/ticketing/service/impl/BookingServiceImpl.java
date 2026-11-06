@@ -10,11 +10,14 @@ import com.example.cinem.catalog.repository.ShowtimeRepository;
 import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ConflictException;
 import com.example.cinem.common.exception.ResourceNotFoundException;
+import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
+import com.example.cinem.pos.entity.Coupon;
 import com.example.cinem.pos.entity.FnbItem;
 import com.example.cinem.pos.entity.FnbOrder;
 import com.example.cinem.pos.entity.FnbOrderLine;
+import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
 import com.example.cinem.ticketing.dto.BookingOrderResponse;
@@ -56,6 +59,8 @@ public class BookingServiceImpl implements BookingService {
     private final FnbOrderRepository fnbOrderRepository;
     private final SeatLockService seatLockService;
     private final TicketSecurityService ticketSecurityService;
+    private final LoyaltyService loyaltyService;
+    private final CouponRepository couponRepository;
 
     @Override
     @Transactional
@@ -64,7 +69,8 @@ public class BookingServiceImpl implements BookingService {
                 request.showtimeId(), request.seatIds().size(), userId, request.clientToken());
 
         Showtime showtime = showtimeRepository.findByIdWithDetails(request.showtimeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy suất chiếu với ID: " + request.showtimeId()));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy suất chiếu với ID: " + request.showtimeId()));
 
         ScreeningRoom room = showtime.getRoom();
         int basePrice = (showtime.getBasePrice() != null) ? showtime.getBasePrice() : 90000;
@@ -82,7 +88,8 @@ public class BookingServiceImpl implements BookingService {
                 throw new BadRequestException("Ghế " + seat.getSeatCode() + " không thuộc phòng chiếu này.");
             }
             if (alreadyBookedSeatIds.contains(seat.getId())) {
-                throw new ConflictException("Ghế " + seat.getSeatCode() + " vừa được khách hàng khác đặt mua. Vui lòng chọn ghế khác.");
+                throw new ConflictException(
+                        "Ghế " + seat.getSeatCode() + " vừa được khách hàng khác đặt mua. Vui lòng chọn ghế khác.");
             }
         }
 
@@ -91,7 +98,8 @@ public class BookingServiceImpl implements BookingService {
         for (PhysicalSeat seat : seats) {
             String lockHolder = activeLocks.get(seat.getId());
             if (lockHolder != null && (request.clientToken() == null || !request.clientToken().equals(lockHolder))) {
-                throw new ConflictException("Ghế " + seat.getSeatCode() + " đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.");
+                throw new ConflictException(
+                        "Ghế " + seat.getSeatCode() + " đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.");
             }
         }
 
@@ -128,7 +136,8 @@ public class BookingServiceImpl implements BookingService {
             for (var itemReq : request.fnbItems()) {
                 if (itemReq.quantity() != null && itemReq.quantity() > 0) {
                     FnbItem fnbItem = fnbItemRepository.findById(itemReq.fnbItemId())
-                            .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy món bắp nước với ID: " + itemReq.fnbItemId()));
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    "Không tìm thấy món bắp nước với ID: " + itemReq.fnbItemId()));
                     int lineTotal = fnbItem.getUnitPrice() * itemReq.quantity();
                     fnbSubtotal += lineTotal;
                     fnbItemsToOrder.add(fnbItem);
@@ -138,13 +147,49 @@ public class BookingServiceImpl implements BookingService {
                             fnbItem.getItemName(),
                             itemReq.quantity(),
                             fnbItem.getUnitPrice(),
-                            lineTotal
-                    ));
+                            lineTotal));
                 }
             }
         }
 
-        int totalAmount = seatSubtotal + fnbSubtotal;
+        int subtotal = seatSubtotal + fnbSubtotal;
+        int discountAmount = 0;
+
+        // Apply coupon code if provided
+        if (request.couponCode() != null && !request.couponCode().isBlank()) {
+            String couponCode = request.couponCode().trim().toUpperCase();
+            Coupon coupon = couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(couponCode)
+                    .orElseThrow(() -> new BadRequestException(
+                            "Mã giảm giá '" + couponCode + "' không tồn tại hoặc đã hết hiệu lực."));
+
+            if (coupon.getExpiresAt() != null && coupon.getExpiresAt().isBefore(Instant.now())) {
+                throw new BadRequestException("Mã giảm giá '" + couponCode + "' đã hết hạn sử dụng.");
+            }
+
+            if (subtotal < coupon.getMinOrderAmount()) {
+                throw new BadRequestException(
+                        "Đơn hàng chưa đạt giá trị tối thiểu " + coupon.getMinOrderAmount() + "đ để áp dụng mã này.");
+            }
+
+            if ("FIXED_AMOUNT".equalsIgnoreCase(coupon.getDiscountType())) {
+                discountAmount = coupon.getDiscountValue();
+            } else if ("PERCENTAGE".equalsIgnoreCase(coupon.getDiscountType())) {
+                discountAmount = (subtotal * coupon.getDiscountValue()) / 100;
+                if (coupon.getMaxDiscountAmount() != null && discountAmount > coupon.getMaxDiscountAmount()) {
+                    discountAmount = coupon.getMaxDiscountAmount();
+                }
+            }
+
+            discountAmount = Math.min(discountAmount, subtotal);
+
+            // Single-use reward vouchers redeemed from loyalty points start with "CNM-"
+            if (coupon.getCode().startsWith("CNM-")) {
+                coupon.setIsActive(false);
+                couponRepository.save(coupon);
+            }
+        }
+
+        int totalAmount = Math.max(0, subtotal - discountAmount);
 
         // 5. Generate unique Order Code
         String dateStr = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
@@ -157,16 +202,17 @@ public class BookingServiceImpl implements BookingService {
                 .showtime(showtime)
                 .seatSubtotal(seatSubtotal)
                 .fnbSubtotal(fnbSubtotal)
-                .discountAmount(0)
+                .discountAmount(discountAmount)
                 .totalAmount(totalAmount)
                 .status("PAID")
                 .guestEmail(customerEmail)
                 .guestPhone(customerPhone)
                 .build();
 
-        bookingOrder = bookingOrderRepository.save(bookingOrder);
+        bookingOrder = bookingOrderRepository.saveAndFlush(bookingOrder);
 
-        // 7. Create Tickets (status = "ISSUED") with cryptographic HMAC-SHA256 signature
+        // 7. Create Tickets (status = "ISSUED") with cryptographic HMAC-SHA256
+        // signature
         List<BookingOrderResponse.TicketDetailDTO> ticketDTOs = new ArrayList<>();
 
         for (PhysicalSeat seat : seats) {
@@ -197,8 +243,7 @@ public class BookingServiceImpl implements BookingService {
                     seat.getSeatCode(),
                     seat.getSeatType(),
                     ticket.getUnitPrice(),
-                    ticket.getQrPayload()
-            ));
+                    ticket.getQrPayload()));
         }
 
         // 8. Create FnbOrder (if F&B chosen)
@@ -232,6 +277,15 @@ public class BookingServiceImpl implements BookingService {
         // 9. Giải phóng Redis Seat Lock sau khi đã phát hành vé thành công
         seatLockService.releaseLocksForBooking(showtime.getId(), request.seatIds());
 
+        // 10. Tích lũy 5% điểm thưởng thành viên Cinem Rewards (UC10)
+        if (userId != null && totalAmount > 0) {
+            try {
+                loyaltyService.accumulatePoints(userId, bookingOrder.getId(), orderCode, totalAmount);
+            } catch (Exception ex) {
+                log.warn("Failed to accumulate loyalty points for user {}: {}", userId, ex.getMessage());
+            }
+        }
+
         log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode, totalAmount);
 
         return new BookingOrderResponse(
@@ -254,8 +308,7 @@ public class BookingServiceImpl implements BookingService {
                 request.paymentMethod() != null ? request.paymentMethod() : "MOMO",
                 ticketDTOs,
                 fnbLineDTOs,
-                bookingOrder.getCreatedAt() != null ? bookingOrder.getCreatedAt() : Instant.now()
-        );
+                bookingOrder.getCreatedAt() != null ? bookingOrder.getCreatedAt() : Instant.now());
     }
 
     @Override
@@ -275,8 +328,7 @@ public class BookingServiceImpl implements BookingService {
                         t.getSeatCode(),
                         t.getSeat().getSeatType(),
                         t.getUnitPrice(),
-                        t.getQrPayload()
-                ))
+                        t.getQrPayload()))
                 .toList();
 
         return new BookingOrderResponse(
@@ -299,8 +351,7 @@ public class BookingServiceImpl implements BookingService {
                 "ONLINE",
                 ticketDTOs,
                 List.of(),
-                bookingOrder.getCreatedAt()
-        );
+                bookingOrder.getCreatedAt());
     }
 
     @Override
@@ -312,7 +363,8 @@ public class BookingServiceImpl implements BookingService {
 
         Page<BookingOrder> orderPage;
         if (status != null && !status.isBlank() && !status.equalsIgnoreCase("ALL")) {
-            orderPage = bookingOrderRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId, status.trim().toUpperCase(), pageable);
+            orderPage = bookingOrderRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId,
+                    status.trim().toUpperCase(), pageable);
         } else {
             orderPage = bookingOrderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
         }
@@ -342,8 +394,7 @@ public class BookingServiceImpl implements BookingService {
                             t.getSeat() != null ? t.getSeat().getSeatType() : "STANDARD",
                             t.getUnitPrice(),
                             t.getStatus(),
-                            t.getQrPayload()
-                    ))
+                            t.getQrPayload()))
                     .toList();
 
             String fnbSummary = fnbOrderRepository.findByBookingOrderId(order.getId())
@@ -365,16 +416,14 @@ public class BookingServiceImpl implements BookingService {
                     movie.getPosterUrl(),
                     movie.getAgeRating(),
                     movie.getDurationMinutes(),
-                    format
-            );
+                    format);
 
             MyBookingOrderSummaryDTO.ShowtimeInfo showtimeInfo = new MyBookingOrderSummaryDTO.ShowtimeInfo(
                     showtime.getId(),
                     showtime.getRoom().getName(),
                     showtime.getRoom().getRoomType(),
                     showtime.getStartTime(),
-                    showtime.getEndTime()
-            );
+                    showtime.getEndTime());
 
             return new MyBookingOrderSummaryDTO(
                     order.getId(),
@@ -386,8 +435,7 @@ public class BookingServiceImpl implements BookingService {
                     showtimeInfo,
                     ticketInfos,
                     fnbSummary,
-                    viewingStatus
-            );
+                    viewingStatus);
         }).toList();
 
         return PageResponse.of(items, orderPage);
@@ -397,20 +445,20 @@ public class BookingServiceImpl implements BookingService {
     @Transactional(readOnly = true)
     public TicketDetailResponseDTO getTicketDetail(UUID ticketUuid, Long currentUserId, String currentRole) {
         Ticket ticket = ticketRepository.findByTicketUuid(ticketUuid)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin vé với UUID: " + ticketUuid));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Không tìm thấy thông tin vé với UUID: " + ticketUuid));
 
         BookingOrder bookingOrder = bookingOrderRepository.findById(ticket.getBookingOrderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé tương ứng."));
 
-        // Authorization check: Customer can only view their own tickets. Staff/Admin/Manager can view all.
-        boolean isStaffOrAdmin = currentRole != null && (
-                currentRole.equalsIgnoreCase("ROLE_ADMIN") ||
+        // Authorization check: Customer can only view their own tickets.
+        // Staff/Admin/Manager can view all.
+        boolean isStaffOrAdmin = currentRole != null && (currentRole.equalsIgnoreCase("ROLE_ADMIN") ||
                 currentRole.equalsIgnoreCase("ADMIN") ||
                 currentRole.equalsIgnoreCase("ROLE_STAFF") ||
                 currentRole.equalsIgnoreCase("STAFF") ||
                 currentRole.equalsIgnoreCase("ROLE_MANAGER") ||
-                currentRole.equalsIgnoreCase("MANAGER")
-        );
+                currentRole.equalsIgnoreCase("MANAGER"));
 
         if (!isStaffOrAdmin) {
             if (bookingOrder.getUserId() == null || !bookingOrder.getUserId().equals(currentUserId)) {
@@ -434,24 +482,22 @@ public class BookingServiceImpl implements BookingService {
                 movie.getDurationMinutes(),
                 format,
                 movie.getLanguage(),
-                movie.getSubtitle()
-        );
+                movie.getSubtitle());
 
         TicketDetailResponseDTO.ShowtimeInfo showtimeInfo = new TicketDetailResponseDTO.ShowtimeInfo(
                 showtime.getId(),
                 showtime.getRoom().getName(),
                 showtime.getRoom().getRoomType(),
                 showtime.getStartTime(),
-                showtime.getEndTime()
-        );
+                showtime.getEndTime());
 
-        List<TicketDetailResponseDTO.FnbLineInfo> fnbLines = fnbOrderRepository.findByBookingOrderId(bookingOrder.getId())
+        List<TicketDetailResponseDTO.FnbLineInfo> fnbLines = fnbOrderRepository
+                .findByBookingOrderId(bookingOrder.getId())
                 .map(fnbOrder -> fnbOrder.getOrderLines().stream()
                         .map(line -> new TicketDetailResponseDTO.FnbLineInfo(
                                 line.getFnbItem().getItemName(),
                                 line.getQuantity(),
-                                line.getFnbItem().getUnitPrice()
-                        ))
+                                line.getFnbItem().getUnitPrice()))
                         .toList())
                 .orElse(List.of());
 
@@ -486,12 +532,12 @@ public class BookingServiceImpl implements BookingService {
                 fnbLines,
                 ticket.getCheckedInAt(),
                 ticket.getGateId(),
-                ticket.getCreatedAt()
-        );
+                ticket.getCreatedAt());
     }
 
     private int calculateRoomSurcharge(String roomType) {
-        if (roomType == null) return 0;
+        if (roomType == null)
+            return 0;
         return switch (roomType.toUpperCase()) {
             case "ROOM_IMAX" -> 30000;
             case "ROOM_3D" -> 15000;
@@ -500,11 +546,13 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private int calculateSeatSurcharge(String seatType) {
-        if (seatType == null) return 0;
+        if (seatType == null)
+            return 0;
         return switch (seatType.toUpperCase()) {
             case "VIP" -> 20000;
             case "SWEETBOX" -> 35000;
             default -> 0;
+            
         };
     }
 }

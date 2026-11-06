@@ -377,6 +377,49 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       <span>Vé của tôi & Lịch sử</span>
                     </Link>
 
+                    {/* Thành viên & Điểm thưởng (UC10) */}
+                    <Link
+                      to="/member"
+                      onClick={() => setIsDropdownOpen(false)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        background: 'transparent',
+                        color: 'var(--text)',
+                        fontSize: 13,
+                        fontWeight: 500,
+                        textDecoration: 'none',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        boxSizing: 'border-box',
+                        transition: 'background 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <Icon name="award" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
+                        <span>Thành viên & Điểm</span>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '2px 6px',
+                          borderRadius: 4,
+                          background: 'rgba(234, 179, 8, 0.2)',
+                          color: 'var(--gold)',
+                          border: '1px solid rgba(234, 179, 8, 0.3)'
+                        }}
+                      >
+                        REWARDS
+                      </span>
+                    </Link>
+
                     {/* Chỉnh sửa hồ sơ item */}
                     <button
                       type="button"

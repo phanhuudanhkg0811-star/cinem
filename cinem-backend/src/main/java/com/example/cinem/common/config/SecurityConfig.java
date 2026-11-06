@@ -61,7 +61,9 @@ public class SecurityConfig {
                                 "/v1/bookings/my-orders",
                                 "/api/v1/bookings/my-orders",
                                 "/v1/tickets/**",
-                                "/api/v1/tickets/**"
+                                "/api/v1/tickets/**",
+                                "/v1/loyalty/**",
+                                "/api/v1/loyalty/**"
                         ).authenticated()
                         .requestMatchers(
                                 HttpMethod.POST,
