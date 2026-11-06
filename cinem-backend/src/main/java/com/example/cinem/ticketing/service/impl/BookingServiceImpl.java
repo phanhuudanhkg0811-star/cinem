@@ -20,6 +20,8 @@ import com.example.cinem.pos.entity.FnbOrderLine;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
+import com.example.cinem.revenue.service.PriceQuote;
+import com.example.cinem.revenue.service.PricingCalculationService;
 import com.example.cinem.ticketing.dto.BookingOrderResponse;
 import com.example.cinem.ticketing.dto.CreateBookingRequest;
 import com.example.cinem.ticketing.dto.MyBookingOrderSummaryDTO;
@@ -61,6 +63,7 @@ public class BookingServiceImpl implements BookingService {
     private final TicketSecurityService ticketSecurityService;
     private final LoyaltyService loyaltyService;
     private final CouponRepository couponRepository;
+    private final PricingCalculationService pricingCalculationService;
 
     @Override
     @Transactional
@@ -74,7 +77,6 @@ public class BookingServiceImpl implements BookingService {
 
         ScreeningRoom room = showtime.getRoom();
         int basePrice = (showtime.getBasePrice() != null) ? showtime.getBasePrice() : 90000;
-        int roomSurcharge = calculateRoomSurcharge(room.getRoomType());
 
         // 1. Anti double-booking validation (PostgreSQL)
         Set<Long> alreadyBookedSeatIds = ticketRepository.findBookedSeatIdsByShowtimeId(showtime.getId());
@@ -105,11 +107,17 @@ public class BookingServiceImpl implements BookingService {
 
         // 2. Calculate seat total & individual prices
         int seatSubtotal = 0;
-        Map<Long, Integer> seatPrices = new HashMap<>();
+        Map<String, PriceQuote> quotes = pricingCalculationService.quoteSeatTypes(
+                room.getRoomType(),
+                basePrice,
+                showtime.getStartTime(),
+                seats.stream().map(PhysicalSeat::getSeatType).distinct().toList(),
+                null);
+        Map<Long, PriceQuote> seatQuotes = new HashMap<>();
         for (PhysicalSeat seat : seats) {
-            int seatPrice = basePrice + calculateSeatSurcharge(seat.getSeatType()) + roomSurcharge;
-            seatPrices.put(seat.getId(), seatPrice);
-            seatSubtotal += seatPrice;
+            PriceQuote quote = quotes.get(seat.getSeatType().toUpperCase(Locale.ROOT));
+            seatQuotes.put(seat.getId(), quote);
+            seatSubtotal += quote.finalPrice();
         }
 
         // 3. Customer Info (Member or Guest)
@@ -228,13 +236,15 @@ public class BookingServiceImpl implements BookingService {
                     .showtime(showtime)
                     .seat(seat)
                     .seatCode(seat.getSeatCode())
-                    .unitPrice(seatPrices.get(seat.getId()))
+                    .unitPrice(seatQuotes.get(seat.getId()).finalPrice())
+                    .priceBreakdown(seatQuotes.get(seat.getId()).snapshot())
                     .qrPayload(qrResult.qrPayload())
                     .hmacSignature(qrResult.hmacSignature())
                     .status("ISSUED")
                     .build();
 
             ticket = ticketRepository.save(ticket);
+            bookingOrder.getTickets().add(ticket);
 
             ticketDTOs.add(new BookingOrderResponse.TicketDetailDTO(
                     ticket.getTicketUuid(),
@@ -533,26 +543,5 @@ public class BookingServiceImpl implements BookingService {
                 ticket.getCheckedInAt(),
                 ticket.getGateId(),
                 ticket.getCreatedAt());
-    }
-
-    private int calculateRoomSurcharge(String roomType) {
-        if (roomType == null)
-            return 0;
-        return switch (roomType.toUpperCase()) {
-            case "ROOM_IMAX" -> 30000;
-            case "ROOM_3D" -> 15000;
-            default -> 0;
-        };
-    }
-
-    private int calculateSeatSurcharge(String seatType) {
-        if (seatType == null)
-            return 0;
-        return switch (seatType.toUpperCase()) {
-            case "VIP" -> 20000;
-            case "SWEETBOX" -> 35000;
-            default -> 0;
-            
-        };
     }
 }

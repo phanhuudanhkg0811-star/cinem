@@ -65,6 +65,10 @@ export function AdminLayout() {
             <Icon name="calendar" />
             <span>Lịch chiếu</span>
           </NavLink>
+          <NavLink to="/admin/pricing">
+            <Icon name="credit-card" />
+            <span>Bảng giá</span>
+          </NavLink>
         </nav>
         <Link to="/" className="admin-back">
           Về trang khách hàng

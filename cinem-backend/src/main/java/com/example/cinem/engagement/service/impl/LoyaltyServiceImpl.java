@@ -232,13 +232,16 @@ public class LoyaltyServiceImpl implements LoyaltyService {
         }
 
         LoyaltyAccount account = loyaltyAccountRepository.findById(userId)
-                .orElseGet(() -> LoyaltyAccount.builder()
-                        .userId(userId)
-                        .currentPoints(0)
-                        .membershipTier("SILVER")
-                        .updatedAt(Instant.now())
-                        .isNewRecord(true)
-                        .build());
+                .orElseGet(() -> {
+                    LoyaltyAccount newAcc = LoyaltyAccount.builder()
+                            .userId(userId)
+                            .currentPoints(0)
+                            .membershipTier("SILVER")
+                            .updatedAt(Instant.now())
+                            .isNewRecord(true)
+                            .build();
+                    return loyaltyAccountRepository.save(newAcc);
+                });
 
         int oldPoints = account.getCurrentPoints() != null ? account.getCurrentPoints() : 0;
         int newPoints = oldPoints + pointsEarned;
@@ -254,7 +257,7 @@ public class LoyaltyServiceImpl implements LoyaltyService {
         }
         account.setMembershipTier(evaluatedTier);
         account.setUpdatedAt(Instant.now());
-        loyaltyAccountRepository.saveAndFlush(account);
+        loyaltyAccountRepository.save(account);
 
         // Record accumulation transaction
         LoyaltyTransaction txn = LoyaltyTransaction.builder()
@@ -264,7 +267,7 @@ public class LoyaltyServiceImpl implements LoyaltyService {
                 .reason("Tích lũy 5% điểm từ đơn hàng #" + (orderCode != null ? orderCode : bookingOrderId))
                 .transactionTime(Instant.now())
                 .build();
-        loyaltyTransactionRepository.saveAndFlush(txn);
+        loyaltyTransactionRepository.save(txn);
 
         log.info("User {} accumulated {} points from order #{}. New points: {}, Tier: {}",
                 userId, pointsEarned, orderCode, newPoints, evaluatedTier);

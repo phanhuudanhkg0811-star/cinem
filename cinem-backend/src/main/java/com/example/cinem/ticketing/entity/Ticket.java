@@ -67,6 +67,9 @@ public class Ticket implements Persistable<UUID> {
     @Column(name = "unit_price", nullable = false)
     private Integer unitPrice;
 
+    @Column(name = "price_breakdown", columnDefinition = "TEXT")
+    private String priceBreakdown;
+
     @Column(name = "qr_payload", nullable = false, columnDefinition = "TEXT")
     private String qrPayload;
 

@@ -155,6 +155,7 @@ Table tickets {
   checked_in_at timestamptz
   checked_in_by bigint
   gate_id varchar(50)
+  price_breakdown text [note: 'Price quote snapshot']
   created_at timestamptz [default: `now()`]
 
   indexes {
@@ -293,15 +294,37 @@ Table knowledge_embeddings {
 Table pricing_rules {
   id bigint [pk, increment]
   rule_name varchar(100) [not null]
+  rule_type varchar(20) [not null, note: 'TIME_SLOT, DAY_OF_WEEK, HOLIDAY, CUSTOMER_TYPE']
+  adjustment_type varchar(10) [not null, note: 'FIXED, PERCENT']
+  adjustment_value int [not null, note: '>= 0']
+  start_time time
+  end_time time
+  days_of_week varchar(20) [note: 'CSV of ISO day numbers 1-7']
+  holiday_dates varchar(500) [note: 'CSV of yyyy-MM-dd']
+  customer_type varchar(20) [note: 'STUDENT, SENIOR, MEMBER']
+  room_types varchar(60) [note: 'CSV, empty = all']
+  seat_types varchar(60) [note: 'CSV, empty = all']
+  effective_from date [not null]
+  effective_to date
+  priority int [not null, default: 0]
+  is_active boolean [default: true]
+  created_by bigint
+  updated_by bigint
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+}
+
+Table pricing_base_matrix {
+  id bigint [pk, increment]
   room_type varchar(20) [not null, note: 'ROOM_2D, ROOM_3D, ROOM_IMAX']
   seat_type varchar(20) [not null, note: 'STANDARD, VIP, SWEETBOX']
-  surcharge_amount int [default: 0]
-  discount_percentage double [default: 0.0]
-  applies_on_weekend boolean [default: false]
-  peak_start_hour int [default: 18]
-  peak_end_hour int [default: 22]
-  is_active boolean [default: true]
-  created_at timestamptz [default: `now()`]
+  amount int [not null, note: 'Real price of the seat type, > 0']
+  updated_by bigint
+  updated_at timestamptz [default: `now()`]
+
+  indexes {
+    (room_type, seat_type) [unique]
+  }
 }
 
 Table revenue_reports {
@@ -400,5 +423,6 @@ TableGroup CustomerEngagement {
 
 TableGroup RevenueOptimization {
   pricing_rules
+  pricing_base_matrix
   revenue_reports
 }

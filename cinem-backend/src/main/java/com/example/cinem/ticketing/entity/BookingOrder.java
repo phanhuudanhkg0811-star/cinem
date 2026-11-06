@@ -68,7 +68,8 @@ public class BookingOrder {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    @OneToMany(mappedBy = "bookingOrderId", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(fetch = FetchType.LAZY)
+    @JoinColumn(name = "booking_order_id", insertable = false, updatable = false)
     @Builder.Default
     private List<Ticket> tickets = new ArrayList<>();
 }

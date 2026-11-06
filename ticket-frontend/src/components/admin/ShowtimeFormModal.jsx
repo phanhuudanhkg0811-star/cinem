@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../common/Icons'
 import { useQuery } from '../../hooks/useQuery'
 import { createShowtime, manageMovies } from '../../services/catalogService'
+import { getBaseMatrix } from '../../services/pricingService'
 import { formatPrice, formatTime } from '../../utils/movie'
 import { BUFFER_MINUTES, toInstantMs } from '../../utils/schedule'
 import '../../styles/admin.css'
 
+const DEFAULT_BASE_PRICE = 90000
 const KNOWN_FIELDS = ['movieId', 'roomId', 'date', 'startTime', 'basePrice']
 
 // "HH:mm" for an epoch ms in Vietnam time, marking times that fall on the next day.
@@ -20,12 +22,24 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
     date,
     roomId: activeRooms[0] ? String(activeRooms[0].id) : '',
     movieId: '',
-    startTime: '10:00',
-    basePrice: '90000'
+    startTime: '10:00'
   })
   const [fieldErrors, setFieldErrors] = useState({})
   const [generalError, setGeneralError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Null until the admin types a price; until then the price follows the selected room's base matrix.
+  const [customPrice, setCustomPrice] = useState(null)
+
+  // A matrix that fails to load is ignored: the default price stays and the form still works.
+  const matrixFetcher = useCallback(() => getBaseMatrix().catch(() => null), [])
+  const { data: matrix } = useQuery(matrixFetcher)
+
+  const standardPriceFor = (roomId) => {
+    const roomType = activeRooms.find((r) => String(r.id) === String(roomId))?.roomType
+    return matrix?.cells?.find((c) => c.roomType === roomType && c.seatType === 'STANDARD')?.amount
+  }
+
+  const basePrice = customPrice ?? String(standardPriceFor(form.roomId) ?? DEFAULT_BASE_PRICE)
 
   const moviesFetcher = useCallback(() => manageMovies({ page: 1, limit: 50 }), [])
   const { data: movieData, error: movieError } = useQuery(moviesFetcher)
@@ -60,7 +74,7 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
     if (!form.roomId) errors.roomId = 'Vui lòng chọn phòng.'
     if (!form.movieId) errors.movieId = 'Vui lòng chọn phim.'
     if (!form.startTime) errors.startTime = 'Vui lòng chọn giờ bắt đầu.'
-    if (!form.basePrice || Number(form.basePrice) <= 0) errors.basePrice = 'Giá vé phải lớn hơn 0.'
+    if (!basePrice || Number(basePrice) <= 0) errors.basePrice = 'Giá vé phải lớn hơn 0.'
     if (Object.keys(errors).length) {
       setFieldErrors(errors)
       return
@@ -72,7 +86,7 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
         roomId: Number(form.roomId),
         date: form.date,
         startTime: form.startTime,
-        basePrice: Number(form.basePrice)
+        basePrice: Number(basePrice)
       })
       onSaved(form.date)
     } catch (err) {
@@ -152,8 +166,8 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
               type="number"
               min={1000}
               step={1000}
-              value={form.basePrice}
-              onChange={(e) => set('basePrice', e.target.value)}
+              value={basePrice}
+              onChange={(e) => setCustomPrice(e.target.value)}
             />
             {err('basePrice')}
           </label>
@@ -176,7 +190,7 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
               <>
                 Kết thúc lúc <strong>{preview.end}</strong>. Phòng được giữ đến <strong>{preview.blocked}</strong> (gồm{' '}
                 {BUFFER_MINUTES} phút dọn phòng).
-                {form.basePrice ? ` Giá vé ${formatPrice(Number(form.basePrice))}.` : ''}
+                {basePrice ? ` Giá vé ${formatPrice(Number(basePrice))}.` : ''}
               </>
             ) : (
               <span className="admin-muted">Chọn phim và giờ bắt đầu để xem giờ kết thúc.</span>
