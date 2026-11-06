@@ -375,6 +375,19 @@ INSERT INTO pricing_rules (id, rule_name, rule_type, adjustment_type, adjustment
 
 SELECT setval('pricing_rules_id_seq', (SELECT MAX(id) FROM pricing_rules));
 
+-- TRUNCATE ... users CASCADE empties pricing_base_matrix (FK updated_by), so restore it.
+INSERT INTO pricing_base_matrix (room_type, seat_type, amount) VALUES
+    ('ROOM_2D', 'STANDARD', 90000),
+    ('ROOM_2D', 'VIP', 110000),
+    ('ROOM_2D', 'SWEETBOX', 125000),
+    ('ROOM_3D', 'STANDARD', 110000),
+    ('ROOM_3D', 'VIP', 130000),
+    ('ROOM_3D', 'SWEETBOX', 145000),
+    ('ROOM_IMAX', 'STANDARD', 120000),
+    ('ROOM_IMAX', 'VIP', 140000),
+    ('ROOM_IMAX', 'SWEETBOX', 155000)
+ON CONFLICT (room_type, seat_type) DO NOTHING;
+
 -- --------------------------------------------------------------------
 -- 11. COUPONS & PROMOTIONS (PointOfSale & RevenueOptimization)
 -- --------------------------------------------------------------------

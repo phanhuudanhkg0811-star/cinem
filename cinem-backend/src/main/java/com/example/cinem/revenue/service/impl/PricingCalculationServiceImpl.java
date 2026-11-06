@@ -39,7 +39,15 @@ public class PricingCalculationServiceImpl implements PricingCalculationService 
     public Map<String, PriceQuote> quoteSeatTypes(
             String roomType, int basePrice, Instant startTime, Collection<String> seatTypes, CustomerType customerType) {
         ZonedDateTime local = startTime.atZone(VN);
-        return quote(roomType, basePrice, local.toLocalDate(), local.toLocalTime(), seatTypes, customerType);
+        return quote(
+                roomType,
+                basePrice,
+                local.toLocalDate(),
+                local.toLocalTime(),
+                seatTypes,
+                customerType,
+                ruleRepository.findByActiveTrue(),
+                loadMatrix(roomType));
     }
 
     @Override
@@ -47,7 +55,15 @@ public class PricingCalculationServiceImpl implements PricingCalculationService 
             String roomType, String seatType, LocalDate date, LocalTime time, CustomerType customerType) {
         Map<String, Integer> matrix = loadMatrix(roomType);
         int basePrice = matrix.getOrDefault(STANDARD, 0);
-        return quote(roomType, basePrice, date, time, List.of(seatType), customerType)
+        return quote(
+                        roomType,
+                        basePrice,
+                        date,
+                        time,
+                        List.of(seatType),
+                        customerType,
+                        ruleRepository.findByActiveTrue(),
+                        matrix)
                 .get(seatType.toUpperCase(Locale.ROOT));
     }
 
@@ -57,9 +73,9 @@ public class PricingCalculationServiceImpl implements PricingCalculationService 
             LocalDate date,
             LocalTime time,
             Collection<String> seatTypes,
-            CustomerType customerType) {
-        List<PricingRule> rules = ruleRepository.findByActiveTrue();
-        Map<String, Integer> matrix = loadMatrix(roomType);
+            CustomerType customerType,
+            List<PricingRule> rules,
+            Map<String, Integer> matrix) {
         int standard = matrix.getOrDefault(STANDARD, 0);
 
         Map<String, PriceQuote> result = new LinkedHashMap<>();

@@ -127,4 +127,12 @@ class PricingCalculationServiceTest {
 
         assertThat(quote.finalPrice()).isEqualTo(110000);
     }
+
+    @Test
+    void estimate_queriesEachRepositoryOnce() {
+        service.estimate("ROOM_2D", "VIP", LocalDate.of(2026, 11, 2), LocalTime.of(10, 0), null);
+
+        verify(ruleRepository, times(1)).findByActiveTrue();
+        verify(matrixRepository, times(1)).findByRoomType("ROOM_2D");
+    }
 }
