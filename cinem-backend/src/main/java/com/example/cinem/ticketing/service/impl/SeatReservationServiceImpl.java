@@ -6,6 +6,8 @@ import com.example.cinem.catalog.entity.Showtime;
 import com.example.cinem.catalog.repository.PhysicalSeatRepository;
 import com.example.cinem.catalog.repository.ShowtimeRepository;
 import com.example.cinem.common.exception.ResourceNotFoundException;
+import com.example.cinem.revenue.service.PriceQuote;
+import com.example.cinem.revenue.service.PricingCalculationService;
 import com.example.cinem.ticketing.dto.SeatDTO;
 import com.example.cinem.ticketing.dto.ShowtimeSeatMapResponse;
 import com.example.cinem.ticketing.repository.TicketRepository;
@@ -18,8 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +34,7 @@ public class SeatReservationServiceImpl implements SeatReservationService {
     private final PhysicalSeatRepository physicalSeatRepository;
     private final TicketRepository ticketRepository;
     private final SeatLockService seatLockService;
+    private final PricingCalculationService pricingCalculationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -54,7 +59,12 @@ public class SeatReservationServiceImpl implements SeatReservationService {
         Map<Long, String> activeLocks = seatLockService.getActiveLocks(showtimeId);
 
         int basePrice = showtime.getBasePrice() != null ? showtime.getBasePrice() : 90000;
-        int roomSurcharge = calculateRoomSurcharge(room.getRoomType());
+        Map<String, PriceQuote> quotes = pricingCalculationService.quoteSeatTypes(
+                room.getRoomType(),
+                basePrice,
+                showtime.getStartTime(),
+                physicalSeats.stream().map(PhysicalSeat::getSeatType).distinct().collect(Collectors.toList()),
+                null);
 
         List<SeatDTO> seatDTOs = new ArrayList<>();
         int availableCount = 0;
@@ -82,8 +92,7 @@ public class SeatReservationServiceImpl implements SeatReservationService {
                 availableCount++;
             }
 
-            int seatSurcharge = calculateSeatSurcharge(seat.getSeatType());
-            int finalPrice = basePrice + seatSurcharge + roomSurcharge;
+            int finalPrice = quotes.get(seat.getSeatType().toUpperCase(Locale.ROOT)).finalPrice();
 
             seatDTOs.add(new SeatDTO(
                     seat.getId(),
@@ -114,23 +123,5 @@ public class SeatReservationServiceImpl implements SeatReservationService {
                 bookedCount,
                 seatDTOs
         );
-    }
-
-    private int calculateRoomSurcharge(String roomType) {
-        if (roomType == null) return 0;
-        return switch (roomType.toUpperCase()) {
-            case "ROOM_IMAX" -> 30000;
-            case "ROOM_3D" -> 15000;
-            default -> 0;
-        };
-    }
-
-    private int calculateSeatSurcharge(String seatType) {
-        if (seatType == null) return 0;
-        return switch (seatType.toUpperCase()) {
-            case "VIP" -> 20000;
-            case "SWEETBOX" -> 35000;
-            default -> 0;
-        };
     }
 }

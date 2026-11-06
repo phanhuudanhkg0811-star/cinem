@@ -75,7 +75,7 @@ function Showtimes({ movieId, days, onPick }) {
                 <button key={s.id} type="button" className="st-btn" onClick={() => onPick(s)}>
                   <strong>{formatTime(s.startTime)}</strong>
                   <small>{s.roomName}</small>
-                  <small>{formatPrice(s.basePrice)}</small>
+                  <small>Từ {formatPrice(s.basePrice)}</small>
                 </button>
               ))}
             </div>

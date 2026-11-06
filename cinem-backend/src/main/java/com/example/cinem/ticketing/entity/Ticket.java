@@ -26,7 +26,6 @@ import java.util.UUID;
 public class Ticket {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "ticket_uuid", updatable = false, nullable = false)
     private UUID ticketUuid;
 
@@ -49,6 +48,9 @@ public class Ticket {
 
     @Column(name = "unit_price", nullable = false)
     private Integer unitPrice;
+
+    @Column(name = "price_breakdown", columnDefinition = "TEXT")
+    private String priceBreakdown;
 
     @Column(name = "qr_payload", nullable = false, columnDefinition = "TEXT")
     private String qrPayload;
