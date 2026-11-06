@@ -37,13 +37,14 @@ class SeatMapPricingTest {
     private final TicketRepository ticketRepository = mock(TicketRepository.class);
     private final SeatLockService seatLockService = mock(SeatLockService.class);
     private final PricingCalculationService pricing = mock(PricingCalculationService.class);
+    private final ContiguousSeatAllocator allocator = mock(ContiguousSeatAllocator.class);
     private SeatReservationServiceImpl service;
     private ScreeningRoom room;
 
     @BeforeEach
     void setUp() {
         service = new SeatReservationServiceImpl(
-                showtimeRepository, physicalSeatRepository, ticketRepository, seatLockService, pricing);
+                showtimeRepository, physicalSeatRepository, ticketRepository, seatLockService, pricing, allocator);
         room = ScreeningRoom.builder().id(1L).name("R1").roomType("ROOM_2D").build();
         Movie movie = Movie.builder().id(2L).title("M").ageRating("P").durationMinutes(100).build();
         Showtime showtime = Showtime.builder()
