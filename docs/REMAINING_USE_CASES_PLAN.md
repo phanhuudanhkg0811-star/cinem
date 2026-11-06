@@ -16,7 +16,7 @@
 | **UC05** | View E-ticket & History | `TicketingReservation` | Customer / Guest | High | 🟢 **HOÀN THÀNH 100%** (Vé QR chữ ký HMAC-SHA256, Lịch sử đặt vé Chưa xem/Đã xem, Cuống vé Cinema Stub, In 1 trang & PDF, Tra cứu đơn khách vãng lai) | 100% |
 | **UC06** | Chat with CinemBot (RAG Chatbot) | `CustomerEngagement` | Customer / Guest | High | ⚪ **Chưa làm** (Gemini 1.5 Flash + PostgreSQL pgvector RAG, Chat Widget nổi) | 0% |
 | **UC07** | Read AI Review Summary | `CustomerEngagement` | Customer / Guest | Medium | ⚪ **Chưa làm** (Gemini AI tóm tắt Pros/Cons đánh giá phim) | 0% |
-| **UC08** | Group Booking (Contiguous Allocation) | `TicketingReservation` | Customer / Guest | High | ⚪ **Chưa làm** (Thuật toán tìm cụm ghế liền kề thông minh) | 0% |
+| **UC08** | Group Booking (Contiguous Allocation) | `TicketingReservation` | Customer / Guest | High | 🟢 **HOÀN THÀNH 100%** (Thuật toán sliding window quét từ tâm rạp ra ngoài, chấm điểm góc nhìn, tránh ghế lẻ, lock Redis 5 phút, UI đặt vé nhóm 2–8 người) | 100% |
 | **UC09** | Write Verified Review | `CustomerEngagement` | Customer (Đã xem) | Medium | 🟢 **HOÀN THÀNH 100%** (Gating vé CHECKED_IN, Bộ lọc từ khóa nhạy cảm tiếng Việt, Thống kê phân bổ sao, Huy hiệu bảo chứng) | 100% |
 | **UC10** | Manage Membership & Points | `CustomerEngagement` | Customer (Member) | Medium | 🟢 **HOÀN THÀNH 100%** (Tích lũy 5% điểm, Nâng hạng Silver/Gold/Platinum, Thẻ kim loại shimmer, Đổi ưu đãi, Kho Voucher cá nhân & Áp mã 1 chạm) | 100% |
 | **UC11** | Manage Movie Catalog | `TheaterCatalog` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Admin CRUD Phim, Thể loại, Định dạng 2D/3D/IMAX, Trạng thái) | 100% |
@@ -29,10 +29,10 @@
 | **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | ⚪ **Chưa làm** (Dashboard báo cáo doanh thu & Phân quyền Admin/Staff) | 0% |
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
-* **10 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14` (**55.6%** số lượng UC).
+* **11 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14` (**61.1%** số lượng UC).
 * **2 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%), `UC16` (~50%).
-* **6 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC08`, `UC15`, `UC17`, `UC18`.
-* **Ước tính tiến độ toàn dự án hiện tại:** **~64% khối lượng công việc**.
+* **5 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC15`, `UC17`, `UC18`.
+* **Ước tính tiến độ toàn dự án hiện tại:** **~71% khối lượng công việc**.
 
 ---
 
@@ -281,9 +281,10 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
 - [ ] **UC07: Tóm tắt đánh giá phim bằng AI**
   - [ ] Service phân tích Pros/Cons từ các review đã được bảo chứng
   - [ ] Thẻ tổng kết AI hiển thị trên trang chi tiết phim
-- [ ] **UC08: Đặt vé nhóm tự động tìm ghế liền kề**
-  - [ ] Thuật toán tìm dãy N ghế trống liên kề tối ưu khoảng cách tới tâm màn hình
-  - [ ] Nút chọn vé nhóm và tự động highlight cụm ghế tại sơ đồ ghế
+- [x] **UC08: Đặt vé nhóm tự động tìm ghế liền kề**
+  - [x] Thuật toán sliding window tìm dãy N ghế trống liên kề tối ưu khoảng cách tới tâm màn hình
+  - [x] Endpoint `POST /api/v1/showtimes/{id}/seats/auto-allocate` tích hợp tính giá động và Redis auto-lock
+  - [x] Bảng chọn vé nhóm 2–8 người và tự động highlight cụm ghế tại sơ đồ ghế `SeatSelectionPage.jsx`
 - [ ] **UC18: Executive Dashboard & Phân quyền Admin**
   - [ ] API thống kê doanh thu vé, F&B, tỷ lệ lấp đầy, top phim
   - [ ] Trang Dashboard trực quan hóa dữ liệu biểu đồ `recharts`

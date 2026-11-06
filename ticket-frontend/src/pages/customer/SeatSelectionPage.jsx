@@ -22,6 +22,12 @@ export function SeatSelectionPage() {
   const [lockingSeatId, setLockingSeatId] = useState(null)
   const [toastMessage, setToastMessage] = useState('')
 
+  // Group booking allocation states (UC08)
+  const [isGroupPanelOpen, setIsGroupPanelOpen] = useState(false)
+  const [groupSize, setGroupSize] = useState(4)
+  const [preferredSeatType, setPreferredSeatType] = useState('ANY')
+  const [isAllocating, setIsAllocating] = useState(false)
+
   const currentCinema = CINEMAS[0]
   const MAX_SEATS = 8
 
@@ -196,6 +202,70 @@ export function SeatSelectionPage() {
 
   const sortedRows = Object.keys(seatsByRow).sort()
 
+  // Auto-allocate contiguous seats for group (UC08)
+  const handleAutoAllocate = async () => {
+    if (isAllocating) return
+    setIsAllocating(true)
+    try {
+      const res = await ticketingService.autoAllocateSeats(showtimeId, {
+        groupSize: Number(groupSize),
+        preferredSeatType,
+        clientToken,
+        autoLock: true
+      })
+
+      if (res && res.allocatedSeats && res.allocatedSeats.length > 0) {
+        const allocatedIds = new Set(res.allocatedSeats.map((s) => s.id))
+        const seatsToRelease = selectedSeats
+          .filter((s) => !allocatedIds.has(s.id))
+          .map((s) => s.id)
+
+        if (seatsToRelease.length > 0) {
+          ticketingService.unlockSeats(showtimeId, seatsToRelease, clientToken).catch(() => {})
+        }
+
+        setSelectedSeats(res.allocatedSeats)
+
+        if (res.lockExpiresAt) {
+          setLockExpiresAt(new Date(res.lockExpiresAt).getTime())
+        }
+        if (res.remainingSeconds) {
+          setRemainingSeconds(res.remainingSeconds)
+        }
+
+        // Cập nhật lại sơ đồ ghế trên client với các ghế đã chọn
+        setSeatMap((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            seats: prev.seats.map((s) => {
+              if (allocatedIds.has(s.id)) {
+                return { ...s, status: 'SELECTED' }
+              }
+              if (s.status === 'SELECTED' && !allocatedIds.has(s.id)) {
+                return { ...s, status: 'AVAILABLE' }
+              }
+              return s
+            })
+          }
+        })
+
+        showToast(res.message || `Đã tìm và giữ thành công ${res.allocatedSeats.length} ghế liền kề tốt nhất!`)
+      } else {
+        showToast('Không tìm thấy cụm ghế liền kề phù hợp.')
+      }
+    } catch (err) {
+      console.error('Group allocation error:', err)
+      const errorMsg =
+        err.response?.data?.message ||
+        err.message ||
+        `Không thể tìm thấy ${groupSize} ghế liền kề phù hợp. Vui lòng thử chọn số lượng khác hoặc đổi loại ghế.`
+      showToast(errorMsg)
+    } finally {
+      setIsAllocating(false)
+    }
+  }
+
   const handleProceedToFnb = () => {
     if (selectedSeats.length === 0) {
       showToast('Vui lòng chọn ít nhất 1 ghế để tiếp tục.')
@@ -344,6 +414,233 @@ export function SeatSelectionPage() {
             </div>
           ) : (
             <>
+              {/* Group Booking Toolbar & Allocation Panel (UC08) */}
+              <div style={{ marginBottom: 28, display: 'flex', justifyContent: 'center' }}>
+                {!isGroupPanelOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsGroupPanelOpen(true)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 22px',
+                      borderRadius: 30,
+                      background: 'rgba(229, 169, 60, 0.08)',
+                      border: '1.5px solid rgba(229, 169, 60, 0.4)',
+                      color: 'var(--gold)',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                      boxShadow: '0 4px 18px rgba(0, 0, 0, 0.25)'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'rgba(229, 169, 60, 0.16)'
+                      e.currentTarget.style.borderColor = 'var(--gold)'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'rgba(229, 169, 60, 0.08)'
+                      e.currentTarget.style.borderColor = 'rgba(229, 169, 60, 0.4)'
+                    }}
+                  >
+                    <Icon name="users" style={{ width: 18, height: 18 }} />
+                    <span>Đặt vé nhóm (2–8 người): Tự động tìm ghế liền kề</span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        padding: '2px 8px',
+                        borderRadius: 12,
+                        background: 'var(--gold)',
+                        color: '#000',
+                        letterSpacing: '0.05em'
+                      }}
+                    >
+                      AI Tối ưu
+                    </span>
+                  </button>
+                ) : (
+                  <div
+                    style={{
+                      maxWidth: 720,
+                      width: '100%',
+                      background: 'linear-gradient(180deg, rgba(26, 32, 48, 0.95) 0%, rgba(15, 18, 26, 0.98) 100%)',
+                      border: '1.5px solid rgba(229, 169, 60, 0.45)',
+                      borderRadius: 18,
+                      padding: '20px 24px',
+                      boxShadow: '0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(229, 169, 60, 0.12)',
+                      textAlign: 'left',
+                      position: 'relative'
+                    }}
+                  >
+                    {/* Panel Header */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: '50%',
+                            background: 'rgba(229, 169, 60, 0.15)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: 'var(--gold)'
+                          }}
+                        >
+                          <Icon name="users" style={{ width: 20, height: 20 }} />
+                        </div>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+                              Đặt vé nhóm — Tự động xếp ghế liền kề
+                            </h3>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                padding: '2px 7px',
+                                borderRadius: 10,
+                                background: 'rgba(229, 169, 60, 0.2)',
+                                color: 'var(--gold)',
+                                border: '1px solid rgba(229, 169, 60, 0.35)'
+                              }}
+                            >
+                              UC08
+                            </span>
+                          </div>
+                          <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+                            Thuật toán quét ma trận ghế từ tâm màn hình ra ngoài, đảm bảo dãy ghế liên tục không bị ngăn cách bởi lối đi.
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsGroupPanelOpen(false)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--muted)',
+                          cursor: 'pointer',
+                          padding: 6,
+                          borderRadius: 8,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}
+                        title="Đóng bảng đặt vé nhóm"
+                      >
+                        <Icon name="x" style={{ width: 18, height: 18 }} />
+                      </button>
+                    </div>
+
+                    {/* Controls Row */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                      {/* Group Size selector */}
+                      <div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 8 }}>
+                          Số lượng người / vé (2 – 8 ghế):
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {[2, 3, 4, 5, 6, 7, 8].map((size) => {
+                            const isCurrent = groupSize === size
+                            return (
+                              <button
+                                key={size}
+                                type="button"
+                                onClick={() => setGroupSize(size)}
+                                style={{
+                                  width: 38,
+                                  height: 38,
+                                  borderRadius: 10,
+                                  border: isCurrent ? '1.5px solid var(--gold)' : '1px solid rgba(255, 255, 255, 0.12)',
+                                  background: isCurrent ? 'var(--gold)' : 'rgba(255, 255, 255, 0.04)',
+                                  color: isCurrent ? '#000' : 'var(--text)',
+                                  fontWeight: 800,
+                                  fontSize: 14,
+                                  cursor: 'pointer',
+                                  transition: 'all 0.15s ease'
+                                }}
+                              >
+                                {size}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Seat Type Preference */}
+                      <div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 8 }}>
+                          Ưu tiên loại ghế:
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {[
+                            { id: 'ANY', label: 'Tất cả (Đẹp nhất)' },
+                            { id: 'VIP', label: 'VIP' },
+                            { id: 'STANDARD', label: 'Thường' }
+                          ].map((pref) => {
+                            const isCurrent = preferredSeatType === pref.id
+                            return (
+                              <button
+                                key={pref.id}
+                                type="button"
+                                onClick={() => setPreferredSeatType(pref.id)}
+                                style={{
+                                  padding: '0 12px',
+                                  height: 38,
+                                  borderRadius: 10,
+                                  border: isCurrent ? '1.5px solid var(--gold)' : '1px solid rgba(255, 255, 255, 0.12)',
+                                  background: isCurrent ? 'rgba(229, 169, 60, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                                  color: isCurrent ? 'var(--gold)' : 'var(--muted)',
+                                  fontWeight: 700,
+                                  fontSize: 12,
+                                  cursor: 'pointer',
+                                  transition: 'all 0.15s ease'
+                                }}
+                              >
+                                {pref.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Action CTA Button */}
+                      <div>
+                        <button
+                          type="button"
+                          onClick={handleAutoAllocate}
+                          disabled={isAllocating}
+                          style={{
+                            padding: '0 20px',
+                            height: 40,
+                            borderRadius: 10,
+                            border: 'none',
+                            background: 'var(--gold)',
+                            color: '#000',
+                            fontWeight: 800,
+                            fontSize: 13,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            cursor: isAllocating ? 'not-allowed' : 'pointer',
+                            boxShadow: '0 4px 16px rgba(229, 169, 60, 0.4)',
+                            opacity: isAllocating ? 0.7 : 1
+                          }}
+                        >
+                          <Icon name="sparkles" style={{ width: 16, height: 16 }} />
+                          <span>{isAllocating ? 'Đang tìm...' : `Tìm & Giữ ${groupSize} ghế đẹp nhất`}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Screen graphic */}
               <div style={{ marginBottom: 46 }}>
                 <div
