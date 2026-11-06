@@ -61,7 +61,12 @@ INSERT INTO users (id, email, password_hash, full_name, phone_number, role, stat
     (2, 'manager@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Quản Lý Cụm Rạp Cinem', '0902345678', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
     (3, 'staff@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Nhân Viên Soát Vé & Quầy', '0903456789', 'ROLE_STAFF', 'ACTIVE', 'LOCAL'),
     (4, 'customer@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Phan Hữu Danh (Gold Member)', '0909876543', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
-    (5, 'customer2@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Nguyễn Thị Mai', '0918765432', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL');
+    (5, 'customer2@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Nguyễn Thị Mai', '0918765432', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
+    (6, 'baoanh@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Trần Bảo Anh', '0906789012', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
+    (7, 'quochuy@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Võ Quốc Huy', '0907890123', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
+    (8, 'minhtriet@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Đặng Minh Triết', '0908901234', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
+    (9, 'giabao@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Hoàng Gia Bảo', '0909012345', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL'),
+    (10, 'thutrang@cinem.vn', '$2a$10$9oHfQHQsmETJgjhPFMdPTueYobdeRIYcDPwEa3cJ14pQeYxay/FmO', 'Lê Thu Trang', '0901122334', 'ROLE_CUSTOMER', 'ACTIVE', 'LOCAL');
 
 SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
 
@@ -443,3 +448,49 @@ VALUES
     ('a0000000-0000-0000-0000-000000000002', 'TCK-DEMO-002', 2, 6, 41, 'A1', 90000, 'QR-PAYLOAD-002', 'HMAC-SIG-002', 'CHECKED_IN', NOW() - INTERVAL '23 hours', 3),
     ('a0000000-0000-0000-0000-000000000003', 'TCK-DEMO-003', 3, 1, 2, 'A2', 120000, 'QR-PAYLOAD-003', 'HMAC-SIG-003', 'CHECKED_IN', NOW() - INTERVAL '2 hours', 3)
 ON CONFLICT (ticket_code) DO NOTHING;
+
+-- --------------------------------------------------------------------
+-- 14. SEED MOVIE REVIEWS & RATING STATS (FOR UC09 VERIFIED REVIEWS)
+-- --------------------------------------------------------------------
+INSERT INTO movie_reviews (id, movie_id, user_id, rating_stars, review_text, is_verified_buyer, sentiment_score, created_at)
+VALUES
+    -- Movie 1: Dune: Hành Tinh Cát - Phần Hai
+    (1, 1, 4, 5, 'Trải nghiệm IMAX Laser đỉnh cao thực sự! Phần âm thanh của Hans Zimmer rung chuyển cả phòng chiếu, hình ảnh đại cảnh sa mạc Arrakis quá hoành tráng. Xứng đáng là siêu phẩm sci-fi thế kỷ.', TRUE, 0.95, NOW() - INTERVAL '1 day'),
+    (2, 1, 5, 5, 'Diễn xuất của Timothée Chalamet và Zendaya quá đỉnh, chemistry bùng nổ. Nhịp phim dồn dập hơn hẳn phần 1, trường đoạn cưỡi sâu cát mãn nhãn 10/10!', TRUE, 0.92, NOW() - INTERVAL '22 hours'),
+    (3, 1, 6, 5, 'Phim quá hay, xem 166 phút mà cảm giác trôi qua như 30 phút. Rạp Cinem điều hòa mát mẻ, âm thanh vòm Dolby Atmos cực nét.', TRUE, 0.88, NOW() - INTERVAL '18 hours'),
+    (4, 1, 3, 4, 'Hình ảnh và âm thanh 10/10 không có điểm gì để chê. Trừ 1 sao vì cái kết hơi gấp gáp đối với những ai chưa từng đọc qua nguyên tác tiểu thuyết.', TRUE, 0.75, NOW() - INTERVAL '14 hours'),
+    (5, 1, 8, 5, 'Must-watch trên màn hình IMAX! Xem lại lần 2 vẫn sởn gai ốc ở phân cảnh đại chiến cuối phim. Bắp phô mai tại rạp cũng rất giòn ngon.', TRUE, 0.96, NOW() - INTERVAL '8 hours'),
+
+    -- Movie 2: Thám Tử Conan: Ngôi Sao 5 Cánh 1 Triệu Đô
+    (6, 2, 10, 5, 'Màn kết hợp giữa Kaito Kid và Heiji đỉnh nóc kịch trần! Pha hành động kiếm đạo ở Hakodate vẽ siêu mượt, plot twist thân thế Kid cuối phim làm cả rạp ồ lên.', TRUE, 0.94, NOW() - INTERVAL '2 days'),
+    (7, 2, 9, 4, 'Yếu tố phá án hơi ít hơn các phần movie trước nhưng bù lại hành động mãn nhãn và nhạc phim của Aiko siêu bắt tai. Rất đáng tiền vé!', TRUE, 0.81, NOW() - INTERVAL '36 hours'),
+    (8, 2, 7, 5, 'Fan Conan 15 năm không hề thất vọng. Rạp Cinem soát vé QR rất nhanh gọn, không phải xếp hàng chờ đợi.', TRUE, 0.90, NOW() - INTERVAL '20 hours'),
+    (9, 2, 4, 5, 'Phim giải trí cực đã cho fan anime trinh thám. Cảnh rượt đuổi máy bay trực thăng và khinh khí cầu căng như dây đàn!', TRUE, 0.89, NOW() - INTERVAL '12 hours'),
+
+    -- Movie 3: Mai
+    (10, 3, 5, 5, 'Phương Anh Đào diễn xuất thần, ánh mắt chất chứa bao nhiêu nỗi đau và uất ức. Phim chạm đến góc khuất sâu sắc của người phụ nữ, rạp ai cũng sụt sùi.', TRUE, 0.92, NOW() - INTERVAL '3 days'),
+    (11, 3, 6, 4, 'Hình ảnh và góc quay chung cư cổ kính chỉn chu vượt bậc của đạo diễn Trấn Thành. Ca khúc của Phan Mạnh Quỳnh cất lên đúng đoạn cao trào rất thấm.', TRUE, 0.83, NOW() - INTERVAL '2 days'),
+    (12, 3, 10, 5, 'Câu thoại "Cảm ơn vì đã không đợi" làm mình day dứt mãi. Một bộ phim lắng đọng về tình yêu, số phận và sự hi sinh.', TRUE, 0.90, NOW() - INTERVAL '1 day'),
+    (13, 3, 8, 3, 'Nửa đầu phim duyên dáng và hài hước vừa vặn, nửa sau cảm giác hơi bi kịch hóa quá đà. Dù vậy diễn xuất của dàn diễn viên chính phụ đều rất tròn vai.', TRUE, 0.60, NOW() - INTERVAL '16 hours'),
+    (14, 3, 7, 5, 'Ghế ngồi phòng chiếu êm, âm thanh ấm rõ lời thoại. Một tác phẩm đáng xem cùng người thương.', TRUE, 0.87, NOW() - INTERVAL '6 hours'),
+
+    -- Movie 4: Quật Mộ Trùng Ma (Exhuma)
+    (15, 4, 7, 5, 'Không khí kinh dị tâm linh phương Đông ngột ngạt và lôi cuốn đến nghẹt thở! Kim Go Eun lên đồng đỉnh thực sự, Lee Do Hyun ngầu đét với các hình xăm kinh chú.', TRUE, 0.95, NOW() - INTERVAL '2 days'),
+    (16, 4, 4, 5, 'Âm thanh tiếng trống và tụng kinh dồn dập rợn tóc gáy trên hệ thống loa vòm của Cinem. Cốt truyện phong thủy lồng ghép lịch sử rất sâu sắc.', TRUE, 0.91, NOW() - INTERVAL '1 day'),
+    (17, 4, 8, 4, 'Nửa đầu 10/10 thuần kinh dị phong thủy, nửa sau chuyển hướng quái vật hơi đột ngột nhưng kỹ xảo và bầu không khí vẫn xử lý rất chắc tay.', TRUE, 0.80, NOW() - INTERVAL '15 hours'),
+    (18, 4, 6, 5, 'Phim xuất sắc nhất thể loại kinh dị bí ẩn đầu năm nay. Ghế Sweetbox ngồi êm ru, coi phim rùng rợn ôm người yêu bao đã!', TRUE, 0.93, NOW() - INTERVAL '4 hours'),
+
+    -- Movie 5: Kung Fu Panda 4
+    (19, 5, 9, 5, 'Bé nhà mình thích mê! Gấu Po vẫn giữ phong độ hài hước, tạo hình mụ phù thủy biến hình Tắc Kè Hoa rất ấn tượng.', TRUE, 0.90, NOW() - INTERVAL '3 days'),
+    (20, 5, 5, 4, 'Phim hoạt hình giải trí cuối tuần nhẹ nhàng cho cả gia đình. Bắp nước combo ngọt ngon lành, rạp sạch đẹp.', TRUE, 0.82, NOW() - INTERVAL '1 day'),
+    (21, 5, 10, 5, 'Kỹ xảo DreamWorks chưa bao giờ làm thất vọng, màn chiến đấu võ thuật kung fu uyển chuyển và mãn nhãn!', TRUE, 0.92, NOW() - INTERVAL '10 hours')
+ON CONFLICT (id) DO NOTHING;
+
+SELECT setval('movie_reviews_id_seq', (SELECT MAX(id) FROM movie_reviews));
+
+-- Update rating statistics on movies catalog
+UPDATE movies SET rating_average = 4.80, review_count = 5 WHERE id = 1;
+UPDATE movies SET rating_average = 4.75, review_count = 4 WHERE id = 2;
+UPDATE movies SET rating_average = 4.40, review_count = 5 WHERE id = 3;
+UPDATE movies SET rating_average = 4.75, review_count = 4 WHERE id = 4;
+UPDATE movies SET rating_average = 4.67, review_count = 3 WHERE id = 5;
