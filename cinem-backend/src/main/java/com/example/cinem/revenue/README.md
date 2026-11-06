@@ -7,9 +7,11 @@ Covers **UC13: Manage Flexible Pricing**, **UC17: AI Showtime Optimization**, an
 ## 📂 Subpackages & Core Classes:
 
 * **`controller/`**:
-  * `PricingRuleController.java`: Mapped under `/api/v1/pricing`:
-    * `GET /rules`: Active pricing matrix rules (peak hours, weekends, holidays, formats).
-    * `POST /rules`: Creates or updates tariff rules.
+  * `PricingRuleController.java`: Mapped under `/api/v1/pricing` (admin only):
+    * `GET /rules`, `POST /rules`, `PUT /rules/{id}`: List, create and update pricing rules.
+    * `PATCH /rules/{id}/status`: Activates or deactivates a rule (no delete).
+    * `POST /rules/preview?excludeId=`: Conflict and sample-price preview for a draft rule.
+    * `GET /base-matrix`, `PUT /base-matrix`: Reads and updates the base price matrix.
     * `POST /estimate`: Real-time ticket tariff preview calculator.
   * `ShowtimeOptimizationController.java`: Mapped under `/api/v1/admin/ai/schedule-optimization`:
     * `POST /propose`: Triggers AI constraint optimization proposal for a target date ($\le 15\text{s}$).
