@@ -15,3 +15,4 @@ public record AutoAllocateSeatsRequest(
         return autoLock != null && autoLock;
     }
 }
+

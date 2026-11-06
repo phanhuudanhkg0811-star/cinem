@@ -72,4 +72,14 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
               and t.status in ('ISSUED', 'CHECKED_IN')
             """, nativeQuery = true)
     long countActiveTickets(@Param("showtimeId") Long showtimeId);
+
+    /** Count active booked tickets grouped by showtime IDs. */
+    @Query(value = """
+            select t.showtime_id, count(*)
+            from tickets t
+            where t.showtime_id in :showtimeIds
+              and t.status in ('ISSUED', 'CHECKED_IN')
+            group by t.showtime_id
+            """, nativeQuery = true)
+    List<Object[]> countActiveTicketsByShowtimeIds(@Param("showtimeIds") List<Long> showtimeIds);
 }
