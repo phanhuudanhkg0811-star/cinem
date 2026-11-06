@@ -402,7 +402,7 @@
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .admin-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-side {
@@ -419,6 +419,7 @@
 
   .admin-nav {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
 

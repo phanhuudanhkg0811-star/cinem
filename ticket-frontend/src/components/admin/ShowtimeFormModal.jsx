@@ -55,7 +55,6 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
 
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
 
-
   const movie = movies.find((m) => String(m.id) === form.movieId)
   const startMs = form.date && form.startTime ? toInstantMs(form.date, form.startTime) : NaN
   const preview =

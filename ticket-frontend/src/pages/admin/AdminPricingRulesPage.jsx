@@ -157,6 +157,8 @@ function BaseMatrixSection({ showToast }) {
           </table>
         </div>
       )}
+
+      <p className="admin-muted">Đổi giá ghế thường không làm đổi giá của các suất đã tạo.</p>
     </section>
   )
 }
@@ -191,7 +193,7 @@ function RulesSection({ showToast }) {
       <div className="pricing-section-head">
         <div>
           <h2 id="pricing-rules-title">Quy tắc giá</h2>
-          <p className="admin-muted">Quy tắc có độ ưu tiên cao hơn được áp dụng sau.</p>
+          <p className="admin-muted">Trong cùng một loại, chỉ quy tắc có độ ưu tiên cao nhất được áp dụng.</p>
         </div>
         <div className="pricing-section-actions">
           <button type="button" className="btn btn-gold btn-sm" onClick={() => setEditing('new')}>
@@ -286,6 +288,10 @@ function RulesSection({ showToast }) {
         </div>
       )}
 
+      <p className="admin-muted">
+        Quy tắc theo loại khách hiện chỉ dùng trong máy tính giá, sẽ áp vào đặt vé khi có trang thanh toán.
+      </p>
+
       {editing && (
         <PricingRuleFormModal
           rule={editing === 'new' ? null : editing}
@@ -301,7 +307,7 @@ function RulesSection({ showToast }) {
       {disabling && (
         <ConfirmDialog
           title="Tắt quy tắc giá"
-          message={`Tắt quy tắc "${disabling.ruleName}"? Giá vé của các suất chiếu mới sẽ không còn áp dụng quy tắc này.`}
+          message={`Tắt quy tắc "${disabling.ruleName}"? Các lượt đặt vé mới, kể cả của suất chiếu đã tạo, sẽ không còn áp dụng quy tắc này.`}
           confirmLabel="Tắt quy tắc"
           busy={busy}
           onCancel={() => setDisabling(null)}
