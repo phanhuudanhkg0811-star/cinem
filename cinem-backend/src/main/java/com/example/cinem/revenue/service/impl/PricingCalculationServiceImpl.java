@@ -1,5 +1,6 @@
 package com.example.cinem.revenue.service.impl;
 
+import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.revenue.entity.BasePriceEntry;
 import com.example.cinem.revenue.entity.CustomerType;
 import com.example.cinem.revenue.entity.PricingRule;
@@ -30,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PricingCalculationServiceImpl implements PricingCalculationService {
 
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final List<String> ROOM_TYPES = List.of("ROOM_2D", "ROOM_3D", "ROOM_IMAX");
+    private static final List<String> SEAT_TYPES = List.of("STANDARD", "VIP", "SWEETBOX");
     private static final String STANDARD = "STANDARD";
 
     private final PricingRuleRepository ruleRepository;
@@ -53,6 +56,13 @@ public class PricingCalculationServiceImpl implements PricingCalculationService 
     @Override
     public PriceQuote estimate(
             String roomType, String seatType, LocalDate date, LocalTime time, CustomerType customerType) {
+        if (!ROOM_TYPES.contains(roomType)) {
+            throw new BadRequestException("Định dạng phòng không hợp lệ: " + roomType);
+        }
+        String seatKey = seatType == null ? "" : seatType.toUpperCase(Locale.ROOT);
+        if (!SEAT_TYPES.contains(seatKey)) {
+            throw new BadRequestException("Loại ghế không hợp lệ: " + seatType);
+        }
         Map<String, Integer> matrix = loadMatrix(roomType);
         int basePrice = matrix.getOrDefault(STANDARD, 0);
         return quote(
@@ -64,7 +74,7 @@ public class PricingCalculationServiceImpl implements PricingCalculationService 
                         customerType,
                         ruleRepository.findByActiveTrue(),
                         matrix)
-                .get(seatType.toUpperCase(Locale.ROOT));
+                .get(seatKey);
     }
 
     private Map<String, PriceQuote> quote(

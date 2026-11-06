@@ -19,7 +19,7 @@ public record PricingRuleRequest(
         LocalTime startTime,
         LocalTime endTime,
         Set<Integer> daysOfWeek,
-        Set<LocalDate> holidayDates,
+        @Size(max = 45, message = "Tối đa 45 ngày lễ cho mỗi quy tắc") Set<LocalDate> holidayDates,
         CustomerType customerType,
         Set<String> roomTypes,
         Set<String> seatTypes,

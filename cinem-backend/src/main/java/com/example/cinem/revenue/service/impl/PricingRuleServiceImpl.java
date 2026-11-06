@@ -26,7 +26,9 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -70,7 +72,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     public PricingRuleDTO create(PricingRuleRequest request, Long userId) {
         PricingRule rule = build(request);
         rule.setActive(true);
-        guard(rule, null);
+        guard(rule, null, true);
         rule.setCreatedBy(userId);
         rule.setUpdatedBy(userId);
         rule.setCreatedAt(Instant.now());
@@ -86,7 +88,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         PricingRule candidate = build(request);
         candidate.setId(id);
         candidate.setActive(existing.isActive());
-        guard(candidate, id);
+        guard(candidate, id, !sameScope(existing, candidate));
 
         existing.setRuleName(candidate.getRuleName());
         existing.setRuleType(candidate.getRuleType());
@@ -113,10 +115,8 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     public PricingRuleDTO setActive(Long id, boolean active, Long userId) {
         PricingRule rule = find(id);
         if (active) {
-            List<PricingRule> blocking = conflictsOf(rule, id).stream()
-                    .filter(c -> c.getPriority() >= rule.getPriority())
-                    .toList();
-            throwIfBlocking(blocking);
+            throwIfBlocking(blockingOf(rule, id));
+            checkNoNegativePrice(rule, matrixByRoom());
         }
         rule.setActive(active);
         rule.setUpdatedBy(userId);
@@ -137,12 +137,13 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         PricingRule candidate = build(request);
         candidate.setId(excludeId);
         candidate.setActive(true);
-        List<PricingRule> conflicts = conflictsOf(candidate, excludeId);
-        int suggested = conflicts.stream()
-                .mapToInt(PricingRule::getPriority)
-                .max()
-                .orElse(candidate.getPriority() - 1)
-                + 1;
+        checkNoNegativePrice(candidate, matrixByRoom());
+        boolean storedInactive = excludeId != null
+                && ruleRepository.findById(excludeId).map(r -> !r.isActive()).orElse(false);
+        List<PricingRule> conflicts = storedInactive ? List.of() : blockingOf(candidate, excludeId);
+        int suggested = Math.max(
+                candidate.getPriority(),
+                conflicts.stream().mapToInt(PricingRule::getPriority).max().orElse(-1) + 1);
         List<PriceSampleDTO> samples = samples(candidate, excludeId).stream()
                 .map(Sample::dto)
                 .toList();
@@ -166,14 +167,27 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         }
         List<BasePriceEntry> entries = matrixRepository.findAll();
         List<BasePriceEntry> changed = new ArrayList<>();
-        Instant now = Instant.now();
+        Map<BasePriceEntry, Integer> newAmounts = new LinkedHashMap<>();
         for (BaseMatrixDTO.Cell cell : request.cells()) {
             BasePriceEntry entry = entries.stream()
                     .filter(e -> e.getRoomType().equals(cell.roomType()) && e.getSeatType().equals(cell.seatType()))
                     .findFirst()
                     .orElseThrow(() -> new BadRequestException(
                             "Không có ô giá " + cell.roomType() + "/" + cell.seatType()));
-            entry.setAmount(cell.amount());
+            newAmounts.put(entry, cell.amount());
+        }
+        Map<String, Map<String, Integer>> table = new HashMap<>();
+        for (BasePriceEntry e : entries) {
+            table.computeIfAbsent(e.getRoomType(), k -> new HashMap<>())
+                    .put(e.getSeatType(), newAmounts.getOrDefault(e, e.getAmount()));
+        }
+        for (PricingRule rule : ruleRepository.findByActiveTrue()) {
+            checkNoNegativePrice(rule, table);
+        }
+        Instant now = Instant.now();
+        for (Map.Entry<BasePriceEntry, Integer> change : newAmounts.entrySet()) {
+            BasePriceEntry entry = change.getKey();
+            entry.setAmount(change.getValue());
             entry.setUpdatedBy(userId);
             entry.setUpdatedAt(now);
             changed.add(entry);
@@ -199,6 +213,12 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         }
         if (r.effectiveTo() != null && r.effectiveTo().isBefore(r.effectiveFrom())) {
             throw new BadRequestException("Ngày kết thúc hiệu lực phải sau hoặc bằng ngày bắt đầu");
+        }
+        if (r.holidayDates() != null && r.holidayDates().stream().anyMatch(Objects::isNull)) {
+            throw new BadRequestException("Ngày lễ không được để trống");
+        }
+        if (r.daysOfWeek() != null && r.daysOfWeek().stream().anyMatch(Objects::isNull)) {
+            throw new BadRequestException("Ngày trong tuần phải từ 1 đến 7");
         }
         Set<String> roomTypes = checkTypes(r.roomTypes(), ROOM_TYPES, "định dạng phòng");
         Set<String> seatTypes = checkTypes(r.seatTypes(), SEAT_TYPES, "loại ghế");
@@ -239,6 +259,12 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 if (r.holidayDates() == null || r.holidayDates().isEmpty()) {
                     throw new BadRequestException("Cần chọn ít nhất một ngày lễ");
                 }
+                boolean outside = r.holidayDates().stream()
+                        .anyMatch(d -> d.isBefore(r.effectiveFrom())
+                                || (r.effectiveTo() != null && d.isAfter(r.effectiveTo())));
+                if (outside) {
+                    throw new BadRequestException("Ngày lễ phải nằm trong khoảng ngày hiệu lực của quy tắc");
+                }
                 rule.setHolidayDates(
                         r.holidayDates().stream().map(LocalDate::toString).collect(Collectors.toSet()));
             }
@@ -257,7 +283,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
             return new HashSet<>();
         }
         for (String v : values) {
-            if (!allowed.contains(v)) {
+            if (v == null || !allowed.contains(v)) {
                 throw new BadRequestException("Giá trị " + label + " không hợp lệ: " + v);
             }
         }
@@ -265,19 +291,51 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     }
 
     /** Conflict and negative price checks; never trusts the preview step. */
-    private void guard(PricingRule candidate, Long excludeId) {
-        if (candidate.isActive()) {
-            throwIfBlocking(conflictsOf(candidate, excludeId).stream()
-                    .filter(c -> c.getPriority() >= candidate.getPriority())
-                    .toList());
+    private void guard(PricingRule candidate, Long excludeId, boolean checkConflicts) {
+        if (candidate.isActive() && checkConflicts) {
+            throwIfBlocking(blockingOf(candidate, excludeId));
         }
-        for (Sample s : samples(candidate, excludeId)) {
-            if (s.applies() && s.rawAfter() < 0) {
-                throw new BadRequestException("Giá vé sau điều chỉnh bị âm với ghế " + s.seatType()
-                        + " định dạng " + s.roomType() + ". Hãy giảm mức ưu đãi cho ghế " + s.seatType()
-                        + " định dạng " + s.roomType());
+        checkNoNegativePrice(candidate, matrixByRoom());
+    }
+
+    private List<PricingRule> blockingOf(PricingRule candidate, Long excludeId) {
+        return conflictsOf(candidate, excludeId).stream()
+                .filter(c -> c.getPriority() >= candidate.getPriority())
+                .toList();
+    }
+
+    /** A customer discount must never push a table seat price below zero, whatever else applies. */
+    private static void checkNoNegativePrice(PricingRule rule, Map<String, Map<String, Integer>> table) {
+        if (rule.getRuleType() != PricingRuleType.CUSTOMER_TYPE || rule.getAdjustmentType() != AdjustmentType.FIXED) {
+            return;
+        }
+        for (String room : ROOM_TYPES) {
+            for (String seat : SEAT_TYPES) {
+                if (!containsOrAll(rule.getRoomTypes(), room) || !containsOrAll(rule.getSeatTypes(), seat)) {
+                    continue;
+                }
+                Integer price = table.getOrDefault(room, Map.of()).get(seat);
+                if (price != null && price - rule.getAdjustmentValue() < 0) {
+                    throw new BadRequestException("Giá vé sau điều chỉnh bị âm với ghế " + seat
+                            + " định dạng " + room + ". Hãy giảm mức ưu đãi cho ghế " + seat
+                            + " định dạng " + room);
+                }
             }
         }
+    }
+
+    private static boolean sameScope(PricingRule a, PricingRule b) {
+        return a.getPriority() == b.getPriority()
+                && a.getRuleType() == b.getRuleType()
+                && Objects.equals(a.getStartTime(), b.getStartTime())
+                && Objects.equals(a.getEndTime(), b.getEndTime())
+                && orEmpty(a.getDaysOfWeek()).equals(orEmpty(b.getDaysOfWeek()))
+                && orEmpty(a.getHolidayDates()).equals(orEmpty(b.getHolidayDates()))
+                && a.getCustomerType() == b.getCustomerType()
+                && orEmpty(a.getRoomTypes()).equals(orEmpty(b.getRoomTypes()))
+                && orEmpty(a.getSeatTypes()).equals(orEmpty(b.getSeatTypes()))
+                && Objects.equals(a.getEffectiveFrom(), b.getEffectiveFrom())
+                && Objects.equals(a.getEffectiveTo(), b.getEffectiveTo());
     }
 
     private static void throwIfBlocking(List<PricingRule> blocking) {
@@ -334,7 +392,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
 
     // ---------- preview samples ----------
 
-    private record Sample(String roomType, String seatType, boolean applies, int before, int after, int rawAfter) {
+    private record Sample(String roomType, String seatType, boolean applies, int before, int after) {
         PriceSampleDTO dto() {
             return new PriceSampleDTO(roomType, seatType, before, after);
         }
@@ -364,7 +422,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 var after = PriceCalculator.calculate(input, delta, withCandidate);
                 boolean applies = containsOrAll(candidate.getRoomTypes(), room)
                         && containsOrAll(candidate.getSeatTypes(), seat);
-                result.add(new Sample(room, seat, applies, before, after.finalPrice(), after.rawPrice()));
+                result.add(new Sample(room, seat, applies, before, after.finalPrice()));
             }
         }
         return result;
@@ -405,7 +463,29 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     }
 
     private static String describe(PricingRule r) {
-        return "rule '" + r.getRuleName() + "' (" + r.getRuleType() + ", priority " + r.getPriority() + ")";
+        StringBuilder sb = new StringBuilder("rule '" + r.getRuleName() + "' (" + r.getRuleType() + ", priority "
+                + r.getPriority() + "): " + r.getAdjustmentType() + " " + r.getAdjustmentValue());
+        if (r.getStartTime() != null) {
+            sb.append(", time ").append(r.getStartTime()).append("-").append(r.getEndTime());
+        }
+        if (!orEmpty(r.getDaysOfWeek()).isEmpty()) {
+            sb.append(", days ").append(new TreeSet<>(r.getDaysOfWeek()));
+        }
+        if (!orEmpty(r.getHolidayDates()).isEmpty()) {
+            sb.append(", dates ").append(new TreeSet<>(r.getHolidayDates()));
+        }
+        if (r.getCustomerType() != null) {
+            sb.append(", customer ").append(r.getCustomerType());
+        }
+        sb.append(", rooms ").append(filterText(r.getRoomTypes()));
+        sb.append(", seats ").append(filterText(r.getSeatTypes()));
+        sb.append(", effective ").append(r.getEffectiveFrom()).append("..");
+        sb.append(r.getEffectiveTo() == null ? "open" : r.getEffectiveTo().toString());
+        return sb.toString();
+    }
+
+    private static String filterText(Set<String> s) {
+        return orEmpty(s).isEmpty() ? "all" : new TreeSet<>(s).toString();
     }
 
     private static BaseMatrixDTO toMatrixDto(Collection<BasePriceEntry> entries) {

@@ -1,12 +1,14 @@
 package com.example.cinem.revenue.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.revenue.entity.AdjustmentType;
 import com.example.cinem.revenue.entity.BasePriceEntry;
 import com.example.cinem.revenue.entity.CustomerType;
@@ -126,6 +128,23 @@ class PricingCalculationServiceTest {
                 "ROOM_2D", "VIP", LocalDate.of(2026, 11, 2), LocalTime.of(10, 0), null);
 
         assertThat(quote.finalPrice()).isEqualTo(110000);
+    }
+
+    @Test
+    void estimate_unknownRoomType_rejected() {
+        assertThatThrownBy(() -> service.estimate(
+                        "ROOM_9D", "VIP", LocalDate.of(2026, 11, 2), LocalTime.of(10, 0), null))
+                .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void estimate_unknownOrBlockedSeatType_rejected() {
+        for (String seat : List.of("BLOCKED", "FOO")) {
+            assertThatThrownBy(() -> service.estimate(
+                            "ROOM_2D", seat, LocalDate.of(2026, 11, 2), LocalTime.of(10, 0), null))
+                    .as(seat)
+                    .isInstanceOf(BadRequestException.class);
+        }
     }
 
     @Test

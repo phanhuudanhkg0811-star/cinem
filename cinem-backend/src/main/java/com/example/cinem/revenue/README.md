@@ -21,7 +21,7 @@ Covers **UC13: Manage Flexible Pricing**, **UC17: AI Showtime Optimization**, an
     * `GET /export`: Exports financial breakdown report (Excel / PDF).
 * **`service/`** & **`service/impl/`**:
   * `PricingCalculationService.java`: Computes final seat price:  
-    $$\text{Price} = (\text{Base} + \text{Surcharge}_{\text{Room}} + \text{Surcharge}_{\text{Seat}}) \times \text{Multiplier}_{\text{Peak}} - \text{Discount}$$
+    $$\text{Price} = \text{round}_{1000}\big(\text{ShowtimeBase} + (\text{SeatPrice}_{\text{table}} - \text{StandardPrice}_{\text{table}}) + \sum\text{Surcharges} - \text{Discount}\big)$$
   * `AIShowtimeOptimizerService.java`: Machine learning demand forecasting based on historical sales and genre trends.
   * `RevenueAnalyticsService.java`: Aggregates box office and concession sales into daily reports.
 * **`repository/`**:

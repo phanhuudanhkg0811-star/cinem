@@ -29,11 +29,14 @@ import com.example.cinem.revenue.service.impl.PricingRuleServiceImpl;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class PricingRuleServiceTest {
 
@@ -326,6 +329,235 @@ class PricingRuleServiceTest {
         RulePreviewDTO p = service.preview(saturday(), null);
         assertThat(p.samples()).hasSize(9).allSatisfy(s -> assertThat(s.priceAfter() - s.priceBefore())
                 .isEqualTo(15000));
+    }
+
+    // ---------- final fixes ----------
+
+    private static final LocalDate SATURDAY = LocalDate.of(2026, 11, 7);
+
+    private static PricingRuleRequest discount(
+            CustomerType customer, AdjustmentType adj, int value, LocalDate from, int priority) {
+        return new PricingRuleRequest(
+                "KM", PricingRuleType.CUSTOMER_TYPE, adj, value, null, null, null, null, customer, null, null, from,
+                null, priority);
+    }
+
+    private static PricingRule customerRule(long id, int value, boolean on) {
+        return PricingRule.builder()
+                .id(id)
+                .ruleName("Giam SV")
+                .ruleType(PricingRuleType.CUSTOMER_TYPE)
+                .adjustmentType(AdjustmentType.FIXED)
+                .adjustmentValue(value)
+                .customerType(CustomerType.STUDENT)
+                .roomTypes(Set.of())
+                .seatTypes(Set.of())
+                .effectiveFrom(FROM)
+                .priority(1)
+                .active(on)
+                .build();
+    }
+
+    @Test
+    void create_negativePriceMaskedByWeekendSurcharge_rejected() {
+        active.add(PricingRule.builder()
+                .id(20L)
+                .ruleName("Cuoi tuan")
+                .ruleType(PricingRuleType.DAY_OF_WEEK)
+                .adjustmentType(AdjustmentType.FIXED)
+                .adjustmentValue(50000)
+                .daysOfWeek(Set.of("6"))
+                .roomTypes(Set.of())
+                .seatTypes(Set.of())
+                .effectiveFrom(FROM)
+                .priority(1)
+                .active(true)
+                .build());
+        PricingRuleRequest r = discount(CustomerType.STUDENT, AdjustmentType.FIXED, 100000, SATURDAY, 1);
+        assertThatThrownBy(() -> service.create(r, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Hãy giảm mức ưu đãi");
+    }
+
+    @Test
+    void update_inactiveRuleNegativePrice_rejected() {
+        PricingRule off = customerRule(10, 1000, false);
+        when(ruleRepository.findById(10L)).thenReturn(Optional.of(off));
+        PricingRuleRequest r = discount(CustomerType.STUDENT, AdjustmentType.FIXED, 100000, FROM, 1);
+        assertThatThrownBy(() -> service.update(10L, r, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Hãy giảm mức ưu đãi");
+        verify(ruleRepository, never()).save(any());
+    }
+
+    @Test
+    void setActive_true_negativePrice_rejected() {
+        PricingRule off = customerRule(10, 100000, false);
+        when(ruleRepository.findById(10L)).thenReturn(Optional.of(off));
+        assertThatThrownBy(() -> service.setActive(10L, true, 1L)).isInstanceOf(BadRequestException.class);
+        assertThat(off.isActive()).isFalse();
+    }
+
+    @Test
+    void updateMatrix_belowActiveDiscount_rejected() {
+        active.add(customerRule(10, 50000, true));
+        var req = new BaseMatrixUpdateRequest(List.of(new BaseMatrixDTO.Cell("ROOM_2D", "STANDARD", 40000)));
+        assertThatThrownBy(() -> service.updateMatrix(req, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Hãy giảm mức ưu đãi");
+        verify(matrixRepository, never()).saveAll(anyList());
+        verify(audit, never()).record(any(), anyString(), anyString(), any(), anyString());
+    }
+
+    @Test
+    void updateMatrix_aboveActiveDiscount_saved() {
+        active.add(customerRule(10, 50000, true));
+        var req = new BaseMatrixUpdateRequest(List.of(new BaseMatrixDTO.Cell("ROOM_2D", "STANDARD", 60000)));
+        service.updateMatrix(req, 1L);
+        verify(matrixRepository).saveAll(anyList());
+    }
+
+    @Test
+    void preview_negativePrice_rejected() {
+        PricingRuleRequest r = discount(CustomerType.STUDENT, AdjustmentType.FIXED, 200000, FROM, 1);
+        assertThatThrownBy(() -> service.preview(r, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Hãy giảm mức ưu đãi");
+    }
+
+    @Test
+    void create_percentDiscount_neverNegative() {
+        PricingRuleDTO dto = service.create(discount(CustomerType.STUDENT, AdjustmentType.PERCENT, 100, FROM, 1), 1L);
+        assertThat(dto.id()).isNotNull();
+    }
+
+    @Test
+    void update_unchangedScope_skipsConflictCheck() {
+        PricingRule high = existing(10, "Cao", 18, 22, Set.of(), 5, true);
+        PricingRule low = existing(11, "Thap", 19, 21, Set.of(), 3, true);
+        active.add(high);
+        active.add(low);
+        when(ruleRepository.findById(11L)).thenReturn(Optional.of(low));
+        PricingRuleDTO dto = service.update(11L, timeSlot("Thap doi ten", 19, 21, null, 3, FROM, null), 1L);
+        assertThat(dto.ruleName()).isEqualTo("Thap doi ten");
+    }
+
+    @Test
+    void update_changedScope_checksConflict() {
+        PricingRule high = existing(10, "Cao", 18, 22, Set.of(), 5, true);
+        PricingRule low = existing(11, "Thap", 19, 21, Set.of(), 3, true);
+        active.add(high);
+        active.add(low);
+        when(ruleRepository.findById(11L)).thenReturn(Optional.of(low));
+        PricingRuleRequest r = timeSlot("Thap", 20, 21, null, 3, FROM, null);
+        assertThatThrownBy(() -> service.update(11L, r, 1L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Cao");
+    }
+
+    @Test
+    void update_conflictWithAnotherRule_rejected() {
+        active.add(existing(10, "Cao", 18, 22, Set.of(), 5, true));
+        PricingRule mine = existing(11, "Cua toi", 6, 8, Set.of(), 5, true);
+        active.add(mine);
+        when(ruleRepository.findById(11L)).thenReturn(Optional.of(mine));
+        PricingRuleRequest r = timeSlot("Cua toi", 19, 21, null, 5, FROM, null);
+        assertThatThrownBy(() -> service.update(11L, r, 1L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Cao");
+    }
+
+    @Test
+    void update_writesAuditLog() {
+        PricingRule r = existing(10, "Gio vang", 18, 22, Set.of(), 5, true);
+        active.add(r);
+        when(ruleRepository.findById(10L)).thenReturn(Optional.of(r));
+        service.update(10L, timeSlot("Gio vang 2", 19, 22, null, 5, FROM, null), 3L);
+        verify(audit).record(eq(3L), eq("PRICING_RULE_UPDATED"), eq("pricing_rules"), eq("10"), anyString());
+    }
+
+    @Test
+    void preview_higherPriority_returnsNoConflicts() {
+        active.add(existing(10, "A", 18, 22, Set.of(), 5, true));
+        RulePreviewDTO p = service.preview(timeSlot("moi", 20, 23, null, 6, FROM, null), null);
+        assertThat(p.conflicts()).isEmpty();
+        assertThat(p.suggestedPriority()).isEqualTo(6);
+    }
+
+    @Test
+    void preview_noConflict_suggestsOwnPriority() {
+        RulePreviewDTO p = service.preview(timeSlot("moi", 20, 23, null, 4, FROM, null), null);
+        assertThat(p.conflicts()).isEmpty();
+        assertThat(p.suggestedPriority()).isEqualTo(4);
+    }
+
+    @Test
+    void preview_inactiveStoredRule_returnsNoConflicts() {
+        active.add(existing(10, "A", 18, 22, Set.of(), 5, true));
+        PricingRule off = existing(11, "Tat", 19, 21, Set.of(), 5, false);
+        when(ruleRepository.findById(11L)).thenReturn(Optional.of(off));
+        RulePreviewDTO p = service.preview(timeSlot("Tat", 19, 21, null, 5, FROM, null), 11L);
+        assertThat(p.conflicts()).isEmpty();
+    }
+
+    @Test
+    void create_nullElements_rejectedAsBadRequest() {
+        Set<String> nullSeat = new HashSet<>(Arrays.asList("VIP", null));
+        assertThatThrownBy(() -> service.create(timeSlot("a", 8, 10, nullSeat, 1, FROM, null), 1L))
+                .isInstanceOf(BadRequestException.class);
+        PricingRuleRequest nullRoom = new PricingRuleRequest("a", PricingRuleType.TIME_SLOT, AdjustmentType.FIXED,
+                1000, LocalTime.of(8, 0), LocalTime.of(10, 0), null, null, null,
+                new HashSet<>(Arrays.asList((String) null)), null, FROM, null, 1);
+        assertThatThrownBy(() -> service.create(nullRoom, 1L)).isInstanceOf(BadRequestException.class);
+        PricingRuleRequest nullDay = new PricingRuleRequest("a", PricingRuleType.DAY_OF_WEEK, AdjustmentType.FIXED,
+                1000, null, null, new HashSet<>(Arrays.asList(6, null)), null, null, null, null, FROM, null, 1);
+        assertThatThrownBy(() -> service.create(nullDay, 1L)).isInstanceOf(BadRequestException.class);
+        PricingRuleRequest nullHoliday = new PricingRuleRequest("a", PricingRuleType.HOLIDAY, AdjustmentType.FIXED,
+                1000, null, null, null, new HashSet<>(Arrays.asList(FROM, null)), null, null, null, FROM, null, 1);
+        assertThatThrownBy(() -> service.create(nullHoliday, 1L)).isInstanceOf(BadRequestException.class);
+    }
+
+    private static PricingRuleRequest holiday(LocalDate day, LocalDate from, LocalDate to) {
+        return new PricingRuleRequest("Le", PricingRuleType.HOLIDAY, AdjustmentType.FIXED, 1000, null, null, null,
+                Set.of(day), null, null, null, from, to, 1);
+    }
+
+    @Test
+    void create_holidayOutsideEffectivePeriod_rejected() {
+        PricingRuleRequest before = holiday(FROM.minusDays(1), FROM, null);
+        assertThatThrownBy(() -> service.create(before, 1L)).isInstanceOf(BadRequestException.class);
+        PricingRuleRequest after = holiday(FROM.plusDays(11), FROM, FROM.plusDays(10));
+        assertThatThrownBy(() -> service.create(after, 1L)).isInstanceOf(BadRequestException.class);
+        assertThat(service.create(holiday(FROM.plusDays(3), FROM, FROM.plusDays(10)), 1L).id())
+                .isNotNull();
+    }
+
+    @Test
+    void request_tooManyHolidayDates_failsValidation() {
+        Set<LocalDate> dates = new HashSet<>();
+        for (int i = 0; i < 46; i++) {
+            dates.add(FROM.plusDays(i));
+        }
+        PricingRuleRequest r = new PricingRuleRequest("Le", PricingRuleType.HOLIDAY, AdjustmentType.FIXED, 1000,
+                null, null, null, dates, null, null, null, FROM, null, 1);
+        var violations =
+                jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator().validate(r);
+        assertThat(violations).hasSize(1);
+        assertThat(violations.iterator().next().getMessage()).contains("45");
+    }
+
+    @Test
+    void create_auditSummary_describesConditionAndAdjustment() {
+        service.create(timeSlot("Gio vang", 18, 22, Set.of("VIP"), 3, FROM, null), 7L);
+        ArgumentCaptor<String> summary = ArgumentCaptor.forClass(String.class);
+        verify(audit).record(eq(7L), eq("PRICING_RULE_CREATED"), eq("pricing_rules"), eq("99"), summary.capture());
+        assertThat(summary.getValue())
+                .contains("FIXED")
+                .contains("10000")
+                .contains("18:00")
+                .contains("22:00")
+                .contains("VIP")
+                .contains(FROM.toString());
     }
 
     // ---------- matrix ----------
