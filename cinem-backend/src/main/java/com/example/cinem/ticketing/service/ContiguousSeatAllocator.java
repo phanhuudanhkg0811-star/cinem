@@ -190,3 +190,4 @@ public class ContiguousSeatAllocator {
         return true;
     }
 }
+

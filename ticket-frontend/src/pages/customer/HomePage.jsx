@@ -18,7 +18,7 @@ import { FnbDrawer } from '../../components/common/FnbDrawer'
 import { SearchModal } from '../../components/common/SearchModal'
 import { Toast } from '../../components/common/Toast'
 
-import { CINEMAS, MOVIES } from '../../services/mockData'
+import { CINEMAS } from '../../services/mockData'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -37,7 +37,8 @@ export function HomePage() {
     date: null,
     time: null,
     fmt: null,
-    room: null
+    room: null,
+    showtimeId: null
   })
 
   // Toast helper
@@ -125,6 +126,7 @@ export function HomePage() {
       movie: movieId,
       cinema: CINEMAS[0].id,
       date: prev.date != null ? prev.date : 0,
+      showtimeId: null,
       time: null,
       fmt: null,
       room: null
@@ -136,6 +138,7 @@ export function HomePage() {
     setBookingState((prev) => ({
       ...prev,
       cinema: CINEMAS[0].id,
+      showtimeId: null,
       time: null,
       fmt: null,
       room: null
@@ -160,21 +163,24 @@ export function HomePage() {
         <QuickBooking
           bookingState={bookingState}
           onChangeMovie={(mId) =>
-            setBookingState((prev) => ({ ...prev, movie: mId, time: null, fmt: null, room: null }))
+            setBookingState((prev) => ({ ...prev, movie: mId, showtimeId: null, time: null, fmt: null, room: null }))
           }
           onChangeDate={(dIdx) =>
-            setBookingState((prev) => ({ ...prev, date: dIdx, time: null, fmt: null, room: null }))
+            setBookingState((prev) => ({ ...prev, date: dIdx, showtimeId: null, time: null, fmt: null, room: null }))
           }
-          onSelectTime={(t, fmt, room) =>
-            setBookingState((prev) => ({ ...prev, time: t, fmt, room }))
+          onSelectTime={(t, fmt, room, stId) =>
+            setBookingState((prev) => ({ ...prev, time: t, fmt, room, showtimeId: stId }))
           }
           onGoBooking={() => {
-            const mv = MOVIES.find((x) => x.id === bookingState.movie)
-            const showtimeId = bookingState.movie || 1
-            showToast(`Đang mở sơ đồ ghế cho "${mv?.title}" suất ${bookingState.time}...`)
+            const showtimeId = bookingState.showtimeId
+            if (!showtimeId) {
+              showToast('Vui lòng chọn suất chiếu trước khi chọn ghế.')
+              return
+            }
+            showToast(`Đang mở sơ đồ ghế suất ${bookingState.time}...`)
             setTimeout(() => {
               navigate(`/booking/${showtimeId}`)
-            }, 300)
+            }, 250)
           }}
         />
 

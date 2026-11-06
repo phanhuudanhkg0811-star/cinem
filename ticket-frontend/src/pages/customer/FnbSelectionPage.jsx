@@ -372,7 +372,7 @@ export function FnbSelectionPage() {
               style={{ gap: 6, color: 'var(--muted)' }}
             >
               <Icon name="chevron-left" />
-              <span>Quay lại chọn ghế</span>
+              <span>Quay lại</span>
             </button>
 
             <div>
@@ -1709,7 +1709,7 @@ export function FnbSelectionPage() {
               onClick={() => navigate(`/booking/${showtimeId}`)}
               style={{ width: '100%', height: 46, fontSize: 15, fontWeight: 700, borderRadius: 12 }}
             >
-              Quay lại chọn ghế
+              Quay lại
             </button>
           </div>
         </div>

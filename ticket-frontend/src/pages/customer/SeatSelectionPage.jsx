@@ -221,7 +221,7 @@ export function SeatSelectionPage() {
           .map((s) => s.id)
 
         if (seatsToRelease.length > 0) {
-          ticketingService.unlockSeats(showtimeId, seatsToRelease, clientToken).catch(() => {})
+          ticketingService.unlockSeats(showtimeId, seatsToRelease, clientToken).catch(() => { })
         }
 
         setSelectedSeats(res.allocatedSeats)
@@ -446,20 +446,6 @@ export function SeatSelectionPage() {
                   >
                     <Icon name="users" style={{ width: 18, height: 18 }} />
                     <span>Đặt vé nhóm (2–8 người): Tự động tìm ghế liền kề</span>
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 800,
-                        textTransform: 'uppercase',
-                        padding: '2px 8px',
-                        borderRadius: 12,
-                        background: 'var(--gold)',
-                        color: '#000',
-                        letterSpacing: '0.05em'
-                      }}
-                    >
-                      AI Tối ưu
-                    </span>
                   </button>
                 ) : (
                   <div
@@ -497,22 +483,9 @@ export function SeatSelectionPage() {
                             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
                               Đặt vé nhóm — Tự động xếp ghế liền kề
                             </h3>
-                            <span
-                              style={{
-                                fontSize: 10,
-                                fontWeight: 800,
-                                padding: '2px 7px',
-                                borderRadius: 10,
-                                background: 'rgba(229, 169, 60, 0.2)',
-                                color: 'var(--gold)',
-                                border: '1px solid rgba(229, 169, 60, 0.35)'
-                              }}
-                            >
-                              UC08
-                            </span>
                           </div>
                           <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                            Thuật toán quét ma trận ghế từ tâm màn hình ra ngoài, đảm bảo dãy ghế liên tục không bị ngăn cách bởi lối đi.
+                            Đảm bảo dãy ghế liên tục không bị ngăn cách bởi lối đi.
                           </p>
                         </div>
                       </div>
@@ -632,7 +605,7 @@ export function SeatSelectionPage() {
                             opacity: isAllocating ? 0.7 : 1
                           }}
                         >
-                          <Icon name="sparkles" style={{ width: 16, height: 16 }} />
+                          <Icon name="search" style={{ width: 16, height: 16 }} />
                           <span>{isAllocating ? 'Đang tìm...' : `Tìm & Giữ ${groupSize} ghế đẹp nhất`}</span>
                         </button>
                       </div>
