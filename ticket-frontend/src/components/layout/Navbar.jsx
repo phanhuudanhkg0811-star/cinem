@@ -433,19 +433,6 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         <Icon name="award" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
                         <span>Thành viên & Điểm</span>
                       </div>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          background: 'rgba(234, 179, 8, 0.2)',
-                          color: 'var(--gold)',
-                          border: '1px solid rgba(234, 179, 8, 0.3)'
-                        }}
-                      >
-                        REWARDS
-                      </span>
                     </Link>
 
                     {/* Chỉnh sửa hồ sơ item */}
