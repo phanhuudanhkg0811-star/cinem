@@ -26,7 +26,6 @@ import java.util.UUID;
 public class Ticket {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "ticket_uuid", updatable = false, nullable = false)
     private UUID ticketUuid;
 
