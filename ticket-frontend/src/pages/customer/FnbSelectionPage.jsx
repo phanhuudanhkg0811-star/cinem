@@ -1003,26 +1003,51 @@ export function FnbSelectionPage() {
           onClick={(e) => {
             if (e.target === e.currentTarget && !isSubmitting) setIsCheckoutOpen(false)
           }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(5, 7, 12, 0.8)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            overflowY: 'auto'
+          }}
         >
           <div
-            className="drawer"
             style={{
-              maxWidth: 520,
+              position: 'relative',
+              width: 'min(520px, 100%)',
+              maxHeight: 'min(88vh, 740px)',
               margin: 'auto',
               borderRadius: 20,
               background: 'var(--surface, #161f30)',
               border: '1px solid var(--line)',
               overflow: 'hidden',
-              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.7)'
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.75)',
+              display: 'flex',
+              flexDirection: 'column'
             }}
           >
             {/* Modal Header */}
-            <div className="drawer-head" style={{ borderBottom: '1px solid var(--line)', padding: '16px 24px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 20px',
+                borderBottom: '1px solid var(--line)',
+                flexShrink: 0,
+                background: 'rgba(255, 255, 255, 0.02)'
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div
                   style={{
-                    width: 34,
-                    height: 34,
+                    width: 32,
+                    height: 32,
                     borderRadius: '50%',
                     background: 'rgba(229, 169, 60, 0.15)',
                     color: 'var(--gold)',
@@ -1031,9 +1056,11 @@ export function FnbSelectionPage() {
                     justifyContent: 'center'
                   }}
                 >
-                  <Icon name="credit-card" style={{ width: 18, height: 18 }} />
+                  <Icon name="credit-card" style={{ width: 17, height: 17 }} />
                 </div>
-                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Xác nhận thanh toán</h3>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, letterSpacing: '0.02em', textTransform: 'uppercase' }}>
+                  Xác nhận thanh toán
+                </h3>
               </div>
               <button
                 type="button"
@@ -1041,493 +1068,545 @@ export function FnbSelectionPage() {
                 onClick={() => setIsCheckoutOpen(false)}
                 disabled={isSubmitting}
                 aria-label="Đóng"
+                style={{ width: 32, height: 32 }}
               >
                 <Icon name="x" />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <form onSubmit={handleConfirmPayment} style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
-              {/* Order Recap Banner */}
+            {/* Modal Form */}
+            <form
+              onSubmit={handleConfirmPayment}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                flex: '1 1 auto',
+                minHeight: 0,
+                overflow: 'hidden'
+              }}
+            >
+              {/* Scrollable Form Body */}
               <div
                 style={{
-                  padding: '14px 16px',
-                  borderRadius: 12,
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid var(--line)'
+                  flex: '1 1 auto',
+                  overflowY: 'auto',
+                  padding: '16px 20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 16
                 }}
               >
-                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
-                  {seatMap?.movieTitle}
+                {/* Order Recap Banner */}
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    background: 'rgba(255, 255, 255, 0.03)',
+                    border: '1px solid var(--line)'
+                  }}
+                >
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
+                    {seatMap?.movieTitle}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+                    {currentCinema.name} &bull; {seatMap?.roomName}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--gold)', marginTop: 2, fontWeight: 600 }}>
+                    Ghế: {selectedSeats.map((s) => s.seatCode).join(', ')} ({selectedSeats.length} vé)
+                    {totalFnbCount > 0 && ` + ${totalFnbCount} phần bắp nước`}
+                  </div>
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
-                  {currentCinema.name} &bull; {seatMap?.roomName}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--gold)', marginTop: 2, fontWeight: 600 }}>
-                  Ghế: {selectedSeats.map((s) => s.seatCode).join(', ')} ({selectedSeats.length} vé)
-                  {totalFnbCount > 0 && ` + ${totalFnbCount} phần bắp nước`}
-                </div>
-              </div>
 
-              {/* Customer Contact Information */}
-              <div>
-                <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text)' }}>
-                  Thông tin nhận vé điện tử:
-                </label>
+                {/* Customer Contact Information */}
+                <div>
+                  <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text)' }}>
+                    Thông tin nhận vé điện tử:
+                  </label>
 
-                {user ? (
-                  <div
-                    style={{
-                      padding: '12px 16px',
-                      borderRadius: 12,
-                      background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.15), rgba(0, 0, 0, 0.3))',
-                      border: '1px solid var(--gold)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between'
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 800 }}>{user.fullName || 'Khách hàng'}</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                        {user.email} {user.phoneNumber && `• ${user.phoneNumber}`}
-                      </div>
-                    </div>
-                    <span
+                  {user ? (
+                    <div
                       style={{
-                        fontSize: 10,
-                        padding: '2px 8px',
-                        borderRadius: 99,
-                        background: 'var(--gold)',
-                        color: '#000',
-                        fontWeight: 800
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.15), rgba(0, 0, 0, 0.3))',
+                        border: '1px solid var(--gold)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between'
                       }}
                     >
-                      MEMBER
-                    </span>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div>
-                      <input
-                        type="text"
-                        placeholder="Họ và tên của bạn *"
-                        value={guestForm.fullName}
-                        onChange={(e) => setGuestForm({ ...guestForm, fullName: e.target.value })}
-                        style={{
-                          width: '100%',
-                          height: 42,
-                          padding: '0 14px',
-                          borderRadius: 8,
-                          background: 'rgba(255, 255, 255, 0.05)',
-                          border: formErrors.fullName ? '1px solid #ef4444' : '1px solid var(--line)',
-                          color: 'var(--text)',
-                          fontSize: 13
-                        }}
-                      />
-                      {formErrors.fullName && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.fullName}</div>}
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                       <div>
-                        <input
-                          type="tel"
-                          placeholder="Số điện thoại *"
-                          value={guestForm.phoneNumber}
-                          onChange={(e) => setGuestForm({ ...guestForm, phoneNumber: e.target.value })}
-                          style={{
-                            width: '100%',
-                            height: 42,
-                            padding: '0 14px',
-                            borderRadius: 8,
-                            background: 'rgba(255, 255, 255, 0.05)',
-                            border: formErrors.phoneNumber ? '1px solid #ef4444' : '1px solid var(--line)',
-                            color: 'var(--text)',
-                            fontSize: 13
-                          }}
-                        />
-                        {formErrors.phoneNumber && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.phoneNumber}</div>}
-                      </div>
-
-                      <div>
-                        <input
-                          type="email"
-                          placeholder="Email nhận mã vé *"
-                          value={guestForm.email}
-                          onChange={(e) => setGuestForm({ ...guestForm, email: e.target.value })}
-                          style={{
-                            width: '100%',
-                            height: 42,
-                            padding: '0 14px',
-                            borderRadius: 8,
-                            background: 'rgba(255, 255, 255, 0.05)',
-                            border: formErrors.email ? '1px solid #ef4444' : '1px solid var(--line)',
-                            color: 'var(--text)',
-                            fontSize: 13
-                          }}
-                        />
-                        {formErrors.email && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.email}</div>}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Payment Methods */}
-              <div>
-                <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text)' }}>
-                  Phương thức thanh toán:
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-                  {[
-                    { key: 'MOMO', name: 'Ví MoMo', desc: 'Quét QR MoMo' },
-                    { key: 'VNPAY', name: 'VNPay', desc: 'Thẻ ATM / QR' },
-                    { key: 'VIETQR', name: 'VietQR', desc: 'Ngân hàng 24/7' }
-                  ].map((p) => {
-                    const isPicked = selectedPayment === p.key
-                    return (
-                      <button
-                        key={p.key}
-                        type="button"
-                        onClick={() => setSelectedPayment(p.key)}
-                        style={{
-                          padding: '12px 8px',
-                          borderRadius: 10,
-                          border: isPicked ? '1.5px solid var(--gold)' : '1px solid var(--line)',
-                          background: isPicked ? 'rgba(229, 169, 60, 0.1)' : 'rgba(255, 255, 255, 0.03)',
-                          cursor: 'pointer',
-                          textAlign: 'center',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        <div style={{ fontSize: 13, fontWeight: 800, color: isPicked ? 'var(--gold)' : 'var(--text)' }}>
-                          {p.name}
+                        <div style={{ fontSize: 14, fontWeight: 800 }}>{user.fullName || 'Khách hàng'}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                          {user.email} {user.phoneNumber && `• ${user.phoneNumber}`}
                         </div>
-                        <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{p.desc}</div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Coupon / Voucher Section */}
-              <div>
-                <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--text)' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Icon name="tag" style={{ width: 14, height: 14, color: 'var(--gold)' }} />
-                    Mã giảm giá / Voucher:
-                  </span>
-                  {user && (
-                    <Link
-                      to="/member"
-                      target="_blank"
-                      style={{ fontSize: 11, color: 'var(--gold)', textDecoration: 'none' }}
-                    >
-                      Đổi ưu đãi từ điểm thưởng &rarr;
-                    </Link>
-                  )}
-                </label>
-
-                {!appliedCoupon ? (
-                  <div>
-                    {/* Voucher Mode Tabs */}
-                    <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                      <button
-                        type="button"
-                        onClick={() => setCouponTab('INPUT')}
+                      </div>
+                      <span
                         style={{
-                          flex: 1,
-                          padding: '6px 10px',
-                          borderRadius: 8,
-                          border: couponTab === 'INPUT' ? '1px solid var(--gold)' : '1px solid var(--line)',
-                          background: couponTab === 'INPUT' ? 'rgba(229, 169, 60, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                          color: couponTab === 'INPUT' ? 'var(--gold)' : 'var(--muted)',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
+                          fontSize: 10,
+                          padding: '2px 8px',
+                          borderRadius: 99,
+                          background: 'var(--gold)',
+                          color: '#000',
+                          fontWeight: 800
                         }}
                       >
-                        Nhập mã thủ công
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCouponTab('LIST')}
-                        style={{
-                          flex: 1,
-                          padding: '6px 10px',
-                          borderRadius: 8,
-                          border: couponTab === 'LIST' ? '1px solid var(--gold)' : '1px solid var(--line)',
-                          background: couponTab === 'LIST' ? 'rgba(229, 169, 60, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                          color: couponTab === 'LIST' ? 'var(--gold)' : 'var(--muted)',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 6,
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        <span>Danh sách voucher</span>
-                        {availableCoupons.length > 0 && (
-                          <span
-                            style={{
-                              fontSize: 10,
-                              background: 'var(--gold)',
-                              color: '#000',
-                              padding: '1px 6px',
-                              borderRadius: 99,
-                              fontWeight: 800
-                            }}
-                          >
-                            {availableCoupons.length}
-                          </span>
-                        )}
-                      </button>
+                        MEMBER
+                      </span>
                     </div>
-
-                    {couponTab === 'INPUT' ? (
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       <div>
-                        <div style={{ display: 'flex', gap: 8 }}>
+                        <input
+                          type="text"
+                          placeholder="Họ và tên của bạn *"
+                          value={guestForm.fullName}
+                          onChange={(e) => setGuestForm({ ...guestForm, fullName: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: 42,
+                            padding: '0 14px',
+                            borderRadius: 8,
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            border: formErrors.fullName ? '1px solid #ef4444' : '1px solid var(--line)',
+                            color: 'var(--text)',
+                            fontSize: 13
+                          }}
+                        />
+                        {formErrors.fullName && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.fullName}</div>}
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <div>
                           <input
-                            type="text"
-                            placeholder="Nhập mã voucher (VD: CINEM20, VIPMEMBER...)"
-                            value={couponCodeInput}
-                            onChange={(e) => {
-                              setCouponCodeInput(e.target.value.toUpperCase())
-                              if (couponError) setCouponError('')
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                handleApplyCoupon()
-                              }
-                            }}
+                            type="tel"
+                            placeholder="Số điện thoại *"
+                            value={guestForm.phoneNumber}
+                            onChange={(e) => setGuestForm({ ...guestForm, phoneNumber: e.target.value })}
                             style={{
-                              flex: 1,
+                              width: '100%',
                               height: 42,
                               padding: '0 14px',
                               borderRadius: 8,
                               background: 'rgba(255, 255, 255, 0.05)',
-                              border: couponError ? '1px solid #ef4444' : '1px solid var(--line)',
+                              border: formErrors.phoneNumber ? '1px solid #ef4444' : '1px solid var(--line)',
                               color: 'var(--text)',
-                              fontSize: 13,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.04em',
-                              fontWeight: 600
+                              fontSize: 13
                             }}
                           />
-                          <button
-                            type="button"
-                            onClick={handleApplyCoupon}
-                            disabled={isApplyingCoupon || !couponCodeInput.trim()}
-                            className="btn btn-ghost"
-                            style={{
-                              height: 42,
-                              padding: '0 18px',
-                              borderRadius: 8,
-                              border: '1px solid var(--gold)',
-                              color: 'var(--gold)',
-                              fontWeight: 700,
-                              fontSize: 13,
-                              whiteSpace: 'nowrap'
-                            }}
-                          >
-                            {isApplyingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
-                          </button>
+                          {formErrors.phoneNumber && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.phoneNumber}</div>}
                         </div>
-                        {couponError && (
-                          <div style={{ fontSize: 12, color: '#ef4444', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <Icon name="x" style={{ width: 13, height: 13 }} />
-                            {couponError}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          maxHeight: 180,
-                          overflowY: 'auto',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 8,
-                          paddingRight: 4
-                        }}
-                      >
-                        {availableCoupons.length === 0 ? (
-                          <div style={{ textAlign: 'center', padding: '16px', color: 'var(--muted)', fontSize: 12 }}>
-                            Hiện không có mã giảm giá nào khả dụng
-                          </div>
-                        ) : (
-                          availableCoupons.map((c) => {
-                            const meetsMinOrder = subtotal >= (c.minOrderAmount || 0)
-                            const isPercentage = c.discountType === 'PERCENTAGE'
-                            const discountBadge = isPercentage ? `GIẢM ${c.discountValue}%` : `GIẢM ${vnd(c.discountValue)}`
 
-                            return (
-                              <div
-                                key={c.id || c.code}
-                                style={{
-                                  padding: '10px 12px',
-                                  borderRadius: 8,
-                                  background: 'rgba(255, 255, 255, 0.03)',
-                                  border: '1px solid var(--line)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  gap: 10
-                                }}
-                              >
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                    <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--gold)', letterSpacing: '0.04em' }}>
-                                      {c.code}
-                                    </span>
-                                    <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(229, 169, 60, 0.2)', color: 'var(--gold)', fontWeight: 700 }}>
-                                      {discountBadge}
-                                    </span>
-                                  </div>
-                                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                    {c.description || 'Ưu đãi đặt vé và bắp nước Cinem'}
-                                  </div>
-                                  {c.minOrderAmount > 0 && (
-                                    <div style={{ fontSize: 10, color: meetsMinOrder ? 'var(--muted)' : '#ef4444', marginTop: 1 }}>
-                                      Đơn tối thiểu: {vnd(c.minOrderAmount)} {!meetsMinOrder && '(chưa đủ)'}
-                                    </div>
-                                  )}
-                                </div>
-                                <button
-                                  type="button"
-                                  disabled={!meetsMinOrder || isApplyingCoupon}
-                                  onClick={() => handleApplyDirectly(c.code)}
-                                  className="btn btn-ghost btn-sm"
-                                  style={{
-                                    height: 32,
-                                    padding: '0 12px',
-                                    borderRadius: 6,
-                                    border: meetsMinOrder ? '1px solid var(--gold)' : '1px solid var(--line)',
-                                    color: meetsMinOrder ? 'var(--gold)' : 'var(--muted)',
-                                    fontWeight: 700,
-                                    fontSize: 12,
-                                    whiteSpace: 'nowrap',
-                                    cursor: meetsMinOrder ? 'pointer' : 'not-allowed',
-                                    opacity: meetsMinOrder ? 1 : 0.5
-                                  }}
-                                >
-                                  {isApplyingCoupon && couponCodeInput === c.code ? '...' : 'Áp dụng'}
-                                </button>
-                              </div>
-                            )
-                          })
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      padding: '12px 14px',
-                      borderRadius: 10,
-                      background: 'rgba(16, 185, 129, 0.1)',
-                      border: '1px solid rgba(16, 185, 129, 0.3)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between'
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontWeight: 800, fontSize: 13, color: '#10b981', letterSpacing: '0.05em' }}>
-                          {appliedCoupon.code}
-                        </span>
-                        <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: '#10b981', color: '#000', fontWeight: 800 }}>
-                          ĐÃ ÁP DỤNG
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                        {appliedCoupon.description || `Giảm ${vnd(appliedCoupon.discountAmount)}`}
+                        <div>
+                          <input
+                            type="email"
+                            placeholder="Email nhận mã vé *"
+                            value={guestForm.email}
+                            onChange={(e) => setGuestForm({ ...guestForm, email: e.target.value })}
+                            style={{
+                              width: '100%',
+                              height: 42,
+                              padding: '0 14px',
+                              borderRadius: 8,
+                              background: 'rgba(255, 255, 255, 0.05)',
+                              border: formErrors.email ? '1px solid #ef4444' : '1px solid var(--line)',
+                              color: 'var(--text)',
+                              fontSize: 13
+                            }}
+                          />
+                          {formErrors.email && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{formErrors.email}</div>}
+                        </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleRemoveCoupon}
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: '#ef4444', fontSize: 12, padding: '4px 8px', height: 'auto' }}
-                    >
-                      Gỡ mã
-                    </button>
+                  )}
+                </div>
+
+                {/* Payment Methods */}
+                <div>
+                  <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text)' }}>
+                    Phương thức thanh toán:
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                    {[
+                      { key: 'MOMO', name: 'Ví MoMo', desc: 'Quét QR MoMo' },
+                      { key: 'VNPAY', name: 'VNPay', desc: 'Thẻ ATM / QR' },
+                      { key: 'VIETQR', name: 'VietQR', desc: 'Ngân hàng 24/7' }
+                    ].map((p) => {
+                      const isPicked = selectedPayment === p.key
+                      return (
+                        <button
+                          key={p.key}
+                          type="button"
+                          onClick={() => setSelectedPayment(p.key)}
+                          style={{
+                            padding: '12px 8px',
+                            borderRadius: 10,
+                            border: isPicked ? '1.5px solid var(--gold)' : '1px solid var(--line)',
+                            background: isPicked ? 'rgba(229, 169, 60, 0.1)' : 'rgba(255, 255, 255, 0.03)',
+                            cursor: 'pointer',
+                            textAlign: 'center',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          <div style={{ fontSize: 13, fontWeight: 800, color: isPicked ? 'var(--gold)' : 'var(--text)' }}>
+                            {p.name}
+                          </div>
+                          <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{p.desc}</div>
+                        </button>
+                      )
+                    })}
                   </div>
-                )}
+                </div>
+
+                {/* Coupon / Voucher Section */}
+                <div>
+                  <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--text)' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Icon name="tag" style={{ width: 14, height: 14, color: 'var(--gold)' }} />
+                      Mã giảm giá / Voucher:
+                    </span>
+                    {user && (
+                      <Link
+                        to="/member"
+                        target="_blank"
+                        style={{ fontSize: 11, color: 'var(--gold)', textDecoration: 'none' }}
+                      >
+                        Đổi ưu đãi từ điểm thưởng &rarr;
+                      </Link>
+                    )}
+                  </label>
+
+                  {!appliedCoupon ? (
+                    <div>
+                      {/* Voucher Mode Tabs */}
+                      <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                        <button
+                          type="button"
+                          onClick={() => setCouponTab('INPUT')}
+                          style={{
+                            flex: 1,
+                            padding: '6px 10px',
+                            borderRadius: 8,
+                            border: couponTab === 'INPUT' ? '1px solid var(--gold)' : '1px solid var(--line)',
+                            background: couponTab === 'INPUT' ? 'rgba(229, 169, 60, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+                            color: couponTab === 'INPUT' ? 'var(--gold)' : 'var(--muted)',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          Nhập mã thủ công
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCouponTab('LIST')}
+                          style={{
+                            flex: 1,
+                            padding: '6px 10px',
+                            borderRadius: 8,
+                            border: couponTab === 'LIST' ? '1px solid var(--gold)' : '1px solid var(--line)',
+                            background: couponTab === 'LIST' ? 'rgba(229, 169, 60, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+                            color: couponTab === 'LIST' ? 'var(--gold)' : 'var(--muted)',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          <span>Danh sách voucher</span>
+                          {availableCoupons.length > 0 && (
+                            <span
+                              style={{
+                                fontSize: 10,
+                                background: 'var(--gold)',
+                                color: '#000',
+                                padding: '1px 6px',
+                                borderRadius: 99,
+                                fontWeight: 800
+                              }}
+                            >
+                              {availableCoupons.length}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+
+                      {couponTab === 'INPUT' ? (
+                        <div>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <input
+                              type="text"
+                              placeholder="Nhập mã voucher (VD: CINEM20, VIPMEMBER...)"
+                              value={couponCodeInput}
+                              onChange={(e) => {
+                                setCouponCodeInput(e.target.value.toUpperCase())
+                                if (couponError) setCouponError('')
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  handleApplyCoupon()
+                                }
+                              }}
+                              style={{
+                                flex: 1,
+                                height: 42,
+                                padding: '0 14px',
+                                borderRadius: 8,
+                                background: 'rgba(255, 255, 255, 0.05)',
+                                border: couponError ? '1px solid #ef4444' : '1px solid var(--line)',
+                                color: 'var(--text)',
+                                fontSize: 13,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.04em',
+                                fontWeight: 600
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={handleApplyCoupon}
+                              disabled={isApplyingCoupon || !couponCodeInput.trim()}
+                              className="btn btn-ghost"
+                              style={{
+                                height: 42,
+                                padding: '0 18px',
+                                borderRadius: 8,
+                                border: '1px solid var(--gold)',
+                                color: 'var(--gold)',
+                                fontWeight: 700,
+                                fontSize: 13,
+                                whiteSpace: 'nowrap'
+                              }}
+                            >
+                              {isApplyingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
+                            </button>
+                          </div>
+                          {couponError && (
+                            <div style={{ fontSize: 12, color: '#ef4444', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                              <Icon name="x" style={{ width: 13, height: 13 }} />
+                              {couponError}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            maxHeight: 180,
+                            overflowY: 'auto',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                            paddingRight: 4
+                          }}
+                        >
+                          {availableCoupons.length === 0 ? (
+                            <div style={{ textAlign: 'center', padding: '16px', color: 'var(--muted)', fontSize: 12 }}>
+                              Hiện không có mã giảm giá nào khả dụng
+                            </div>
+                          ) : (
+                            availableCoupons.map((c) => {
+                              const meetsMinOrder = subtotal >= (c.minOrderAmount || 0)
+                              const isPercentage = c.discountType === 'PERCENTAGE'
+                              const discountBadge = isPercentage ? `GIẢM ${c.discountValue}%` : `GIẢM ${vnd(c.discountValue)}`
+
+                              return (
+                                <div
+                                  key={c.id || c.code}
+                                  style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 8,
+                                    background: 'rgba(255, 255, 255, 0.03)',
+                                    border: '1px solid var(--line)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 10
+                                  }}
+                                >
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                      <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--gold)', letterSpacing: '0.04em' }}>
+                                        {c.code}
+                                      </span>
+                                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(229, 169, 60, 0.2)', color: 'var(--gold)', fontWeight: 700 }}>
+                                        {discountBadge}
+                                      </span>
+                                    </div>
+                                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {c.description || 'Ưu đãi đặt vé và bắp nước Cinem'}
+                                    </div>
+                                    {c.minOrderAmount > 0 && (
+                                      <div style={{ fontSize: 10, color: meetsMinOrder ? 'var(--muted)' : '#ef4444', marginTop: 1 }}>
+                                        Đơn tối thiểu: {vnd(c.minOrderAmount)} {!meetsMinOrder && '(chưa đủ)'}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={!meetsMinOrder || isApplyingCoupon}
+                                    onClick={() => handleApplyDirectly(c.code)}
+                                    className="btn btn-ghost btn-sm"
+                                    style={{
+                                      height: 32,
+                                      padding: '0 12px',
+                                      borderRadius: 6,
+                                      border: meetsMinOrder ? '1px solid var(--gold)' : '1px solid var(--line)',
+                                      color: meetsMinOrder ? 'var(--gold)' : 'var(--muted)',
+                                      fontWeight: 700,
+                                      fontSize: 12,
+                                      whiteSpace: 'nowrap',
+                                      cursor: meetsMinOrder ? 'pointer' : 'not-allowed',
+                                      opacity: meetsMinOrder ? 1 : 0.5
+                                    }}
+                                  >
+                                    {isApplyingCoupon && couponCodeInput === c.code ? '...' : 'Áp dụng'}
+                                  </button>
+                                </div>
+                              )
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        background: 'rgba(16, 185, 129, 0.1)',
+                        border: '1px solid rgba(16, 185, 129, 0.3)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between'
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontWeight: 800, fontSize: 13, color: '#10b981', letterSpacing: '0.05em' }}>
+                            {appliedCoupon.code}
+                          </span>
+                          <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: '#10b981', color: '#000', fontWeight: 800 }}>
+                            ĐÃ ÁP DỤNG
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                          {appliedCoupon.description || `Giảm ${vnd(appliedCoupon.discountAmount)}`}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        className="btn btn-ghost btn-sm"
+                        style={{ color: '#ef4444', fontSize: 12, padding: '4px 8px', height: 'auto' }}
+                      >
+                        Gỡ mã
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Total Summary Breakdown */}
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    background: 'rgba(0, 0, 0, 0.25)',
+                    border: '1px solid var(--line)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    fontSize: 13
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
+                    <span>Tiền vé ({selectedSeats.length} vé):</span>
+                    <span>{vnd(totalSeatAmount)}</span>
+                  </div>
+                  {totalFnbCount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
+                      <span>Tiền bắp nước ({totalFnbCount} món):</span>
+                      <span>{vnd(totalFnbAmount)}</span>
+                    </div>
+                  )}
+                  {appliedCoupon && appliedCoupon.discountAmount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', fontWeight: 600 }}>
+                      <span>Ưu đãi voucher ({appliedCoupon.code}):</span>
+                      <span>-{vnd(appliedCoupon.discountAmount)}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* Total Summary Breakdown */}
+              {/* Modal Sticky Footer (Always pinned at bottom, never overflows offscreen) */}
               <div
                 style={{
-                  padding: '14px 16px',
-                  borderRadius: 12,
-                  background: 'rgba(0, 0, 0, 0.25)',
-                  border: '1px solid var(--line)',
+                  flexShrink: 0,
+                  padding: '14px 20px 16px',
+                  borderTop: '1px solid var(--line)',
+                  background: 'rgba(15, 23, 42, 0.95)',
+                  backdropFilter: 'blur(10px)',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 8,
-                  fontSize: 13
+                  gap: 10
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
-                  <span>Tiền vé ({selectedSeats.length} vé):</span>
-                  <span>{vnd(totalSeatAmount)}</span>
-                </div>
-                {totalFnbCount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
-                    <span>Tiền bắp nước ({totalFnbCount} món):</span>
-                    <span>{vnd(totalFnbAmount)}</span>
-                  </div>
-                )}
-                {appliedCoupon && appliedCoupon.discountAmount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', fontWeight: 600 }}>
-                    <span>Ưu đãi voucher ({appliedCoupon.code}):</span>
-                    <span>-{vnd(appliedCoupon.discountAmount)}</span>
-                  </div>
-                )}
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    alignItems: 'center',
-                    paddingTop: 8,
-                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                    fontSize: 15,
-                    fontWeight: 800
+                    alignItems: 'center'
                   }}
                 >
-                  <span>Tổng thanh toán:</span>
-                  <span style={{ fontSize: 18, color: 'var(--gold)' }}>{vnd(grandTotal)}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
+                    Tổng thanh toán:
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {appliedCoupon && appliedCoupon.discountAmount > 0 && (
+                      <span
+                        style={{
+                          fontSize: 11,
+                          color: '#10b981',
+                          background: 'rgba(16, 185, 129, 0.12)',
+                          border: '1px solid rgba(16, 185, 129, 0.25)',
+                          padding: '1px 6px',
+                          borderRadius: 99,
+                          fontWeight: 700
+                        }}
+                      >
+                        Tiết kiệm {vnd(appliedCoupon.discountAmount)}
+                      </span>
+                    )}
+                    <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--gold)' }}>
+                      {vnd(grandTotal)}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="btn btn-gold"
-                style={{
-                  width: '100%',
-                  height: 48,
-                  justifyContent: 'center',
-                  fontSize: 15,
-                  fontWeight: 800,
-                  boxShadow: '0 4px 20px rgba(229, 169, 60, 0.35)',
-                  marginTop: 6
-                }}
-              >
-                {isSubmitting ? (
-                  <span>Đang xử lý đơn đặt vé...</span>
-                ) : (
-                  <span>Xác nhận & Thanh toán {vnd(grandTotal)}</span>
-                )}
-              </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="btn btn-gold"
+                  style={{
+                    width: '100%',
+                    height: 46,
+                    justifyContent: 'center',
+                    fontSize: 15,
+                    fontWeight: 800,
+                    boxShadow: '0 4px 20px rgba(229, 169, 60, 0.35)'
+                  }}
+                >
+                  {isSubmitting ? (
+                    <span>Đang xử lý đơn đặt vé...</span>
+                  ) : (
+                    <span>Xác nhận & Thanh toán</span>
+                  )}
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -1535,18 +1614,34 @@ export function FnbSelectionPage() {
 
       {/* BOOKING SUCCESS MODAL */}
       {isSuccessOpen && bookingResult && (
-        <div className="overlay open" role="dialog" aria-modal="true">
+        <div
+          className="overlay open"
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(5, 7, 12, 0.8)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            overflowY: 'auto'
+          }}
+        >
           <div
-            className="drawer"
             style={{
-              maxWidth: 520,
+              width: 'min(520px, 100%)',
+              maxHeight: 'min(88vh, 720px)',
               margin: 'auto',
               borderRadius: 20,
               background: 'var(--surface, #161f30)',
               border: '1px solid var(--line)',
-              overflow: 'hidden',
-              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.7)',
-              padding: '32px 28px',
+              overflowY: 'auto',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.75)',
+              padding: '28px 24px',
               textAlign: 'center'
             }}
           >
