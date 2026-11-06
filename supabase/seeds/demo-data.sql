@@ -367,11 +367,11 @@ SELECT setval('fnb_items_id_seq', (SELECT MAX(id) FROM fnb_items));
 -- --------------------------------------------------------------------
 -- 10. PRICING RULES (RevenueOptimization)
 -- --------------------------------------------------------------------
-INSERT INTO pricing_rules (id, rule_name, room_type, seat_type, surcharge_amount, discount_percentage, applies_on_weekend, peak_start_hour, peak_end_hour, is_active) VALUES
-    (1, 'Phụ thu VIP Giờ Vàng', 'ROOM_2D', 'VIP', 20000, 0.0, TRUE, 18, 22, TRUE),
-    (2, 'Phụ thu SWEETBOX Cuối Tuần', 'ROOM_2D', 'SWEETBOX', 35000, 0.0, TRUE, 18, 22, TRUE),
-    (3, 'Phụ thu Phòng IMAX Laser', 'ROOM_IMAX', 'STANDARD', 30000, 0.0, TRUE, 18, 22, TRUE),
-    (4, 'Phụ thu Phòng 3D Gold Class', 'ROOM_3D', 'VIP', 25000, 0.0, TRUE, 18, 22, TRUE);
+INSERT INTO pricing_rules (id, rule_name, rule_type, adjustment_type, adjustment_value, start_time, end_time, days_of_week, holiday_dates, customer_type, room_types, seat_types, effective_from, is_active) VALUES
+    (1, 'Phụ thu giờ vàng', 'TIME_SLOT', 'FIXED', 10000, '18:00', '22:00', NULL, NULL, NULL, NULL, NULL, '2026-01-01', TRUE),
+    (2, 'Phụ thu cuối tuần', 'DAY_OF_WEEK', 'FIXED', 15000, NULL, NULL, '6,7', NULL, NULL, NULL, NULL, '2026-01-01', TRUE),
+    (3, 'Phụ thu Giáng sinh', 'HOLIDAY', 'PERCENT', 20, NULL, NULL, NULL, '2026-12-24,2026-12-25', NULL, NULL, NULL, '2026-01-01', TRUE),
+    (4, 'Ưu đãi học sinh, sinh viên', 'CUSTOMER_TYPE', 'PERCENT', 10, NULL, NULL, NULL, NULL, 'STUDENT', NULL, NULL, '2026-01-01', TRUE);
 
 SELECT setval('pricing_rules_id_seq', (SELECT MAX(id) FROM pricing_rules));
 
