@@ -351,54 +351,32 @@ export function FnbSelectionPage() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg, #0b0d13)', color: 'var(--text)', display: 'flex', flexDirection: 'column' }}>
       {/* Top Bar Header */}
-      <header
-        style={{
-          borderBottom: '1px solid var(--line)',
-          background: 'rgba(15, 18, 26, 0.85)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 100,
-          padding: '14px 0'
-        }}
-      >
-        <div className="wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+      <header className="booking-header">
+        <div className="booking-header-wrap">
+          <div className="booking-header-left">
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="booking-back-btn"
               onClick={handleBackToSeats}
-              style={{ gap: 6, color: 'var(--muted)' }}
+              title="Quay lại chọn ghế"
             >
               <Icon name="chevron-left" />
               <span>Quay lại</span>
             </button>
 
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
+            <div className="booking-movie-meta">
+              <div className="booking-movie-title-row">
+                <h1 className="booking-movie-title" title={seatMap?.movieTitle || 'Đang tải thông tin phim...'}>
                   {seatMap?.movieTitle || 'Đang tải thông tin phim...'}
                 </h1>
                 {seatMap?.ageRating && (
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: '2px 7px',
-                      borderRadius: 4,
-                      background: 'rgba(239, 68, 68, 0.15)',
-                      color: '#f87171',
-                      border: '1px solid rgba(239, 68, 68, 0.3)'
-                    }}
-                  >
+                  <span className="booking-age-badge">
                     {seatMap.ageRating}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span>{currentCinema.name}</span>
-                <span>&bull;</span>
+              <div className="booking-movie-sub-row">
+                <span className="booking-cinema-name">{currentCinema.name} &bull;</span>
                 <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{seatMap?.roomName || 'Phòng chiếu'}</span>
                 <span>&bull;</span>
                 <span>
@@ -411,68 +389,55 @@ export function FnbSelectionPage() {
           </div>
 
           {/* Stepper Navigation & Countdown Timer */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+          <div className="booking-header-right">
             {lockExpiresAt && selectedSeats.length > 0 && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '6px 14px',
-                  borderRadius: 20,
-                  background: remainingSeconds <= 60 ? 'rgba(239, 68, 68, 0.18)' : 'rgba(229, 169, 60, 0.12)',
-                  border: `1.5px solid ${remainingSeconds <= 60 ? '#ef4444' : 'var(--gold)'}`,
-                  color: remainingSeconds <= 60 ? '#f87171' : 'var(--gold)',
-                  fontWeight: 800,
-                  fontSize: 14,
-                  animation: remainingSeconds <= 60 ? 'pulse 1s infinite' : 'none'
-                }}
-              >
-                <Icon name="clock" style={{ width: 16, height: 16 }} />
+              <div className={`booking-timer-pill ${remainingSeconds <= 60 ? 'warning' : 'normal'}`}>
+                <Icon name="clock" style={{ width: 15, height: 15 }} />
                 <span>
-                  Giữ chỗ: {Math.floor(remainingSeconds / 60).toString().padStart(2, '0')}:
-                  {(remainingSeconds % 60).toString().padStart(2, '0')}
+                  <span className="booking-timer-label">Giữ chỗ: </span>
+                  <strong>
+                    {Math.floor(remainingSeconds / 60).toString().padStart(2, '0')}:
+                    {(remainingSeconds % 60).toString().padStart(2, '0')}
+                  </strong>
                 </span>
               </div>
             )}
 
-            <div className="hide-m" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
+            <div className="booking-stepper">
               <button
                 type="button"
                 onClick={handleBackToSeats}
+                className="booking-step-item"
                 style={{
                   color: 'var(--muted)',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  background: 'none',
+                  border: 'none',
+                  padding: 0
                 }}
               >
-                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
+                <span className="booking-step-num" style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#34d399' }}>
                   ✓
                 </span>
-                <span>Chọn ghế ({selectedSeats.length})</span>
+                <span>Ghế ({selectedSeats.length})</span>
               </button>
-              <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
-              <span style={{ color: 'var(--gold)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>
+              <span className="booking-step-arrow">&rarr;</span>
+              <span className="booking-step-item" style={{ color: 'var(--gold)', fontWeight: 700 }}>
+                <span className="booking-step-num" style={{ background: 'var(--gold)', color: '#000' }}>
                   2
                 </span>
-                <span>Chọn bắp nước</span>
+                <span>Bắp nước</span>
               </span>
-              <span style={{ color: 'var(--muted)', opacity: 0.5 }}>&rarr;</span>
-              <span style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+              <span className="booking-step-arrow">&rarr;</span>
+              <span className="booking-step-item" style={{ color: 'var(--muted)' }}>
+                <span className="booking-step-num" style={{ background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)' }}>
                   3
                 </span>
                 <span>Thanh toán</span>
               </span>
             </div>
-          </div>
 
-          <div className="hide-m">
-            <Link to="/" className="logo" style={{ fontSize: 20 }}>
+            <Link to="/" className="logo booking-header-logo">
               <span className="logo-mark" aria-hidden="true" />
               Cinem
             </Link>
