@@ -339,6 +339,18 @@ public class BookingServiceImpl implements BookingService {
         Showtime showtime = bookingOrder.getShowtime();
         ScreeningRoom room = showtime.getRoom();
 
+        String customerEmail = bookingOrder.getGuestEmail();
+        String customerPhone = bookingOrder.getGuestPhone();
+        String customerName = "Khách hàng";
+        if (bookingOrder.getUserId() != null) {
+            com.example.cinem.identity.entity.User user = userRepository.findById(bookingOrder.getUserId()).orElse(null);
+            if (user != null) {
+                customerName = user.getFullName();
+                if (customerEmail == null || customerEmail.isBlank()) customerEmail = user.getEmail();
+                if (customerPhone == null || customerPhone.isBlank()) customerPhone = user.getPhoneNumber();
+            }
+        }
+
         List<BookingOrderResponse.TicketDetailDTO> ticketDTOs = bookingOrder.getTickets().stream()
                 .map(t -> new BookingOrderResponse.TicketDetailDTO(
                         t.getTicketUuid(),
@@ -364,9 +376,9 @@ public class BookingServiceImpl implements BookingService {
                 bookingOrder.getDiscountAmount(),
                 bookingOrder.getTotalAmount(),
                 bookingOrder.getStatus(),
-                null,
-                bookingOrder.getGuestEmail(),
-                bookingOrder.getGuestPhone(),
+                customerName,
+                customerEmail,
+                customerPhone,
                 "ONLINE",
                 ticketDTOs,
                 List.of(),
@@ -380,15 +392,19 @@ public class BookingServiceImpl implements BookingService {
         int pageSize = Math.max(1, limit);
         Pageable pageable = PageRequest.of(pageIndex, pageSize);
 
+        Instant now = Instant.now();
+
         Page<BookingOrder> orderPage;
-        if (status != null && !status.isBlank() && !status.equalsIgnoreCase("ALL")) {
+        if (status == null || status.isBlank() || status.equalsIgnoreCase("ALL")) {
+            orderPage = bookingOrderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+        } else if ("UPCOMING".equalsIgnoreCase(status.trim())) {
+            orderPage = bookingOrderRepository.findUpcomingOrders(userId, now, pageable);
+        } else if ("WATCHED".equalsIgnoreCase(status.trim())) {
+            orderPage = bookingOrderRepository.findWatchedOrders(userId, now, pageable);
+        } else {
             orderPage = bookingOrderRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId,
                     status.trim().toUpperCase(), pageable);
-        } else {
-            orderPage = bookingOrderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
         }
-
-        Instant now = Instant.now();
 
         List<MyBookingOrderSummaryDTO> items = orderPage.getContent().stream().map(order -> {
             Showtime showtime = order.getShowtime();
@@ -397,9 +413,7 @@ public class BookingServiceImpl implements BookingService {
             String viewingStatus;
             if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
                 viewingStatus = "CANCELLED";
-            } else if (showtime.getEndTime() != null && showtime.getEndTime().isBefore(now)) {
-                viewingStatus = "WATCHED";
-            } else if (showtime.getStartTime() != null && showtime.getStartTime().isBefore(now)) {
+            } else if (showtime.getStartTime() != null && !showtime.getStartTime().isAfter(now)) {
                 viewingStatus = "WATCHED";
             } else {
                 viewingStatus = "UPCOMING";

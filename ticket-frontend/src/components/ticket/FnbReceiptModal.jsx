@@ -10,7 +10,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Copy,
-  Check
+  Check,
+  UtensilsCrossed
 } from 'lucide-react'
 import { toast } from 'sonner'
 import '../../styles/ticket-stub.css'
@@ -91,7 +92,7 @@ export function FnbReceiptModal({ order, onClose }) {
     <div className="ticket-stub-backdrop" onClick={onClose}>
       <div
         className="ticket-stub-modal-content"
-        style={{ maxWidth: 520 }}
+        style={{ maxWidth: 480 }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Control Bar */}
@@ -123,110 +124,151 @@ export function FnbReceiptModal({ order, onClose }) {
             onClick={onClose}
             aria-label="Đóng"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Printable & Exportable Card */}
-        <div
-          ref={receiptRef}
-          style={{
-            background: 'linear-gradient(180deg, #161e2e 0%, #0f172a 100%)',
-            border: '1px solid rgba(229, 169, 60, 0.3)',
-            borderRadius: 16,
-            overflow: 'hidden',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
-            color: '#f8fafc'
-          }}
-        >
+        {/* Printable & Exportable Concession Card */}
+        <div ref={receiptRef} className="fnb-receipt-card">
           {/* Header Banner */}
-          <div
-            style={{
-              background: 'linear-gradient(135deg, #1e293b, #0f172a)',
-              padding: '24px 20px',
-              textAlign: 'center',
-              borderBottom: '2px solid #e5a93c',
-              position: 'relative'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 4 }}>
-              <Popcorn size={24} style={{ color: '#e5a93c' }} />
-              <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#e5a93c', letterSpacing: '1px', textTransform: 'uppercase' }}>
-                Cinem Luxe Concession
-              </h2>
+          <div className="fnb-receipt-header">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 4 }}>
+              <div
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: '50%',
+                  background: 'rgba(229, 169, 60, 0.15)',
+                  border: '1px solid rgba(229, 169, 60, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#fbbf24'
+                }}
+              >
+                <Popcorn size={20} />
+              </div>
+              <div style={{ textAlign: 'left' }}>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontSize: '1.2rem',
+                    fontWeight: 800,
+                    color: '#fbbf24',
+                    letterSpacing: '1px',
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  Cinem Concession Pass
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
+                  Phiếu nhận bắp nước &amp; đồ uống tại quầy
+                </p>
+              </div>
             </div>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8' }}>
-              Phiếu nhận bắp nước &amp; đồ uống tại quầy
-            </p>
+            {/* Notches */}
+            <div className="fnb-receipt-notch-left" />
+            <div className="fnb-receipt-notch-right" />
           </div>
 
-          <div style={{ padding: '24px 20px' }}>
-            {/* Status Banner */}
+          <div style={{ padding: '20px' }}>
+            {/* Fulfillment Status Pill */}
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
               {isFulfilled ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', border: '1px solid rgba(34, 197, 94, 0.4)', padding: '6px 14px', borderRadius: 20, fontSize: '0.85rem', fontWeight: 600 }}>
-                  <CheckCircle2 size={16} />
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    background: 'rgba(34, 197, 94, 0.15)',
+                    color: '#4ade80',
+                    border: '1px solid rgba(34, 197, 94, 0.4)',
+                    padding: '6px 16px',
+                    borderRadius: 999,
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.5px'
+                  }}
+                >
+                  <CheckCircle2 size={15} />
                   <span>ĐÃ NHẬN MÓN TẠI QUẦY</span>
                 </div>
               ) : (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(229, 169, 60, 0.15)', color: '#fbbf24', border: '1px solid rgba(229, 169, 60, 0.4)', padding: '6px 14px', borderRadius: 20, fontSize: '0.85rem', fontWeight: 600 }}>
-                  <Clock size={16} />
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    background: 'rgba(229, 169, 60, 0.15)',
+                    color: '#fbbf24',
+                    border: '1px solid rgba(229, 169, 60, 0.4)',
+                    padding: '6px 16px',
+                    borderRadius: 999,
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.5px'
+                  }}
+                >
+                  <Clock size={15} />
                   <span>CHỜ NHẬN TẠI QUẦY CONCESSION</span>
                 </div>
               )}
             </div>
 
             {/* Receipt Code Box */}
-            <div
-              style={{
-                background: '#1e293b',
-                border: '1px dashed #e5a93c',
-                borderRadius: 12,
-                padding: '16px',
-                textAlign: 'center',
-                marginBottom: 20
-              }}
-            >
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 4 }}>
-                Mã Nhận Món (Receipt Code)
+            <div className="concession-code-box">
+              <div className="concession-code-title">
+                MÃ NHẬN MÓN (RECEIPT CODE)
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fbbf24', letterSpacing: '2px', fontFamily: 'monospace' }}>
-                  {order.posReceiptCode}
-                </span>
+              <div className="concession-code-value">
+                <span>{order.posReceiptCode}</span>
                 <button
                   type="button"
                   onClick={handleCopyCode}
                   style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#94a3b8',
+                    background: 'rgba(255, 255, 255, 0.1)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    borderRadius: 8,
+                    color: copied ? '#4ade80' : '#cbd5e1',
                     cursor: 'pointer',
-                    padding: 4,
+                    padding: '5px 8px',
                     display: 'flex',
-                    alignItems: 'center'
+                    alignItems: 'center',
+                    transition: 'all 0.2s'
                   }}
                   title="Sao chép mã"
                 >
-                  {copied ? <Check size={18} style={{ color: '#4ade80' }} /> : <Copy size={18} />}
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
                 </button>
               </div>
             </div>
 
-            {/* QR Code */}
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
-              <div style={{ background: '#ffffff', padding: 12, borderRadius: 12, boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}>
+            {/* QR Code Container */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 20 }}>
+              <div className="concession-qr-wrapper">
                 <QRCodeSVG
                   value={order.posReceiptCode}
-                  size={140}
+                  size={144}
                   level="H"
                   includeMargin={false}
                 />
               </div>
+              <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8, letterSpacing: '0.5px' }}>
+                QUÉT TẠI MÁY ĐỌC QUẦY CONCESSION
+              </span>
             </div>
 
-            {/* Customer Info */}
-            <div style={{ background: '#131b2e', borderRadius: 8, padding: '12px 16px', marginBottom: 20, fontSize: '0.85rem' }}>
+            {/* Customer Details Box */}
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid rgba(255, 255, 255, 0.06)',
+                borderRadius: 12,
+                padding: '12px 16px',
+                marginBottom: 16,
+                fontSize: '0.84rem'
+              }}
+            >
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                 <span style={{ color: '#94a3b8' }}>Khách hàng:</span>
                 <span style={{ fontWeight: 600, color: '#f1f5f9' }}>{order.customerName || 'Khách vãng lai'}</span>
@@ -249,28 +291,42 @@ export function FnbReceiptModal({ order, onClose }) {
               </div>
             </div>
 
-            {/* Items Summary Table */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#e2e8f0', marginBottom: 8, borderBottom: '1px solid #1e293b', paddingBottom: 6 }}>
-                Danh sách phần bắp nước
+            {/* Items Summary */}
+            <div style={{ marginBottom: 16 }}>
+              <div
+                style={{
+                  fontSize: '0.86rem',
+                  fontWeight: 700,
+                  color: '#e2e8f0',
+                  marginBottom: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
+              >
+                <UtensilsCrossed size={14} style={{ color: '#fbbf24' }} />
+                <span>Danh sách phần bắp nước ({items.length})</span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="concession-items-list" style={{ margin: 0 }}>
                 {items.map((it, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      fontSize: '0.875rem',
-                      padding: '4px 0'
-                    }}
-                  >
+                  <div key={idx} className="concession-item-row">
                     <div>
-                      <span style={{ fontWeight: 600, color: '#f8fafc' }}>{it.itemName}</span>
-                      <span style={{ color: '#94a3b8', marginLeft: 8 }}>x{it.quantity}</span>
+                      <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.88rem' }}>{it.itemName}</span>
+                      <span
+                        style={{
+                          background: 'rgba(229, 169, 60, 0.15)',
+                          color: '#fbbf24',
+                          padding: '1px 8px',
+                          borderRadius: 999,
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          marginLeft: 8
+                        }}
+                      >
+                        x{it.quantity}
+                      </span>
                     </div>
-                    <span style={{ fontWeight: 600, color: '#fbbf24' }}>
+                    <span style={{ fontWeight: 600, color: '#fbbf24', fontSize: '0.88rem' }}>
                       {formatPrice(it.subtotalPrice || it.unitPrice * it.quantity)}
                     </span>
                   </div>
@@ -278,59 +334,67 @@ export function FnbReceiptModal({ order, onClose }) {
               </div>
             </div>
 
-            {/* Price Breakdown */}
-            <div style={{ borderTop: '1px solid #1e293b', paddingTop: 12, marginBottom: 20 }}>
+            {/* Total Summary */}
+            <div
+              style={{
+                background: 'rgba(0, 0, 0, 0.35)',
+                border: '1px solid rgba(229, 169, 60, 0.25)',
+                borderRadius: 12,
+                padding: '12px 16px',
+                marginBottom: 16
+              }}
+            >
               {order.discountAmount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', color: '#4ade80', marginBottom: 6 }}>
-                  <span>Voucher giảm giá ({order.couponCode || 'Ưu đãi'}):</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', color: '#4ade80', marginBottom: 6 }}>
+                  <span>Voucher giảm giá:</span>
                   <span>-{formatPrice(order.discountAmount)}</span>
                 </div>
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '1.05rem', fontWeight: 700 }}>
-                <span>Tổng thanh toán:</span>
-                <span style={{ color: '#fbbf24', fontSize: '1.25rem' }}>{formatPrice(order.totalAmount)}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#e2e8f0' }}>Tổng thanh toán:</span>
+                <span style={{ color: '#fbbf24', fontSize: '1.3rem', fontWeight: 800 }}>{formatPrice(order.totalAmount)}</span>
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', textAlign: 'right', marginTop: 2 }}>
-                Phương thức: {order.paymentMethod || 'MOMO'}
+              <div style={{ fontSize: '0.75rem', color: '#64748b', textAlign: 'right', marginTop: 4 }}>
+                Phương thức: <strong style={{ color: '#94a3b8' }}>{order.paymentMethod || 'MOMO'}</strong>
               </div>
             </div>
 
-            {/* Notice Guide */}
+            {/* Instruction Guide */}
             <div
               style={{
                 background: 'rgba(229, 169, 60, 0.08)',
                 border: '1px solid rgba(229, 169, 60, 0.2)',
-                borderRadius: 8,
-                padding: '12px 14px',
-                fontSize: '0.8rem',
+                borderRadius: 10,
+                padding: '10px 14px',
+                fontSize: '0.78rem',
                 color: '#cbd5e1',
                 lineHeight: 1.5,
                 display: 'flex',
                 gap: 10
               }}
             >
-              <AlertCircle size={20} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 2 }} />
+              <AlertCircle size={18} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 2 }} />
               <div>
-                <strong>Hướng dẫn nhận món tại rạp:</strong>
-                <p style={{ margin: '4px 0 0', color: '#94a3b8' }}>
-                  Quý khách vui lòng đến trực tiếp <strong>Quầy Bắp Nước (Concession Bar)</strong> của cụm rạp Cinem, xuất trình mã QR hoặc đọc mã <strong>{order.posReceiptCode}</strong> để nhận phần bắp nước nhanh chóng nhất.
+                <strong style={{ color: '#fbbf24' }}>Hướng dẫn nhận bắp nước:</strong>
+                <p style={{ margin: '3px 0 0', color: '#94a3b8' }}>
+                  Quý khách vui lòng đến <strong>Quầy Concession</strong> của rạp, đọc mã <strong>{order.posReceiptCode}</strong> hoặc đưa mã QR cho nhân viên để nhận món nhanh nhất.
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Card Footer */}
+          {/* Footer Barcode Emblem */}
           <div
             style={{
-              background: '#0a0f1d',
+              background: '#0d111a',
               padding: '12px 20px',
               textAlign: 'center',
-              borderTop: '1px solid #1e293b',
+              borderTop: '1px solid rgba(255, 255, 255, 0.06)',
               fontSize: '0.75rem',
               color: '#64748b'
             }}
           >
-            Cinem Luxe Cinema &bull; www.cinem.vn
+            Cinem Luxe Cinema &bull; Hệ Thống Rạp Chiếu Phim Đẳng Cấp
           </div>
         </div>
       </div>

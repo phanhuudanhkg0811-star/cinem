@@ -51,8 +51,15 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
   // Select active ticket
   const activeTicket = ticketsList[activeTicketIndex] || order?.tickets?.[0] || null
 
-  const movie = ticketDetail?.movie || order?.movie || {}
-  const showtime = ticketDetail?.showtime || order?.showtime || {}
+  const movie = ticketDetail?.movie || order?.movie || {
+    title: order?.movieTitle,
+    posterUrl: order?.moviePoster
+  }
+  const showtime = ticketDetail?.showtime || order?.showtime || {
+    roomName: order?.roomName,
+    roomType: order?.roomType,
+    startTime: order?.startTime
+  }
 
   // Helper capturing canvas with font-ready guarantee & Canvas fillText baseline interceptor
   const captureTicketCanvas = async (element) => {

@@ -26,5 +26,15 @@ export const ticketService = {
   async getTicketDetail(ticketUuid) {
     const response = await apiClient.get(`/v1/tickets/${ticketUuid}`)
     return response.data?.data
+  },
+
+  /**
+   * Lookup booking order by orderCode (for guest lookup)
+   * @param {string} orderCode
+   * @returns {Promise<Object>}
+   */
+  async getOrderByCode(orderCode) {
+    const response = await apiClient.get(`/v1/bookings/${orderCode}`)
+    return response.data?.data
   }
 }

@@ -173,12 +173,12 @@ export function BookingHistoryPage() {
 
           <button
             type="button"
-            className="btn btn-outline"
+            className="lookup-trigger-btn"
             onClick={() => setShowLookupModal(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: 8, borderColor: 'rgba(229, 169, 60, 0.4)', color: '#fbbf24' }}
+            title="Tra cứu nhanh vé xem phim hoặc đơn bắp nước dành cho khách vãng lai"
           >
             <Search size={16} />
-            <span>Tra cứu đơn khách (Guest)</span>
+            <span>Tra cứu đơn khách &amp; bắp nước</span>
           </button>
         </div>
 
@@ -211,7 +211,7 @@ export function BookingHistoryPage() {
             }}
           >
             <Ticket size={18} />
-            <span>🎬 Vé Xem Phim</span>
+            <span>Vé Xem Phim</span>
           </button>
 
           <button
@@ -233,7 +233,7 @@ export function BookingHistoryPage() {
             }}
           >
             <Popcorn size={18} />
-            <span>🍿 Đơn Bắp Nước</span>
+            <span>Đơn Bắp Nước</span>
           </button>
         </div>
 
