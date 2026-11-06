@@ -6,6 +6,8 @@
 --              price breakdown snapshot on tickets. Safe to re-run.
 -- ====================================================================
 
+BEGIN;
+
 -- 1. Drop the legacy rule layout (only demo rows, nothing reads them).
 --    Runs only while the legacy column still exists, so re-runs keep data.
 DO $$
@@ -57,9 +59,11 @@ CREATE TABLE IF NOT EXISTS pricing_base_matrix (
     seat_type VARCHAR(20) NOT NULL,
     amount INT NOT NULL CHECK (amount > 0),
     updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (room_type, seat_type)
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_pricing_base_matrix_room_seat
+    ON pricing_base_matrix (room_type, seat_type);
 
 INSERT INTO pricing_base_matrix (room_type, seat_type, amount) VALUES
     ('ROOM_2D', 'STANDARD', 90000),
@@ -75,3 +79,5 @@ ON CONFLICT (room_type, seat_type) DO NOTHING;
 
 -- 4. Price breakdown snapshot per ticket.
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS price_breakdown TEXT;
+
+COMMIT;

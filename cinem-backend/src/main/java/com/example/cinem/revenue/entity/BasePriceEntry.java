@@ -5,7 +5,12 @@ import java.time.Instant;
 import lombok.*;
 
 @Entity
-@Table(name = "pricing_base_matrix")
+@Table(
+        name = "pricing_base_matrix",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_pricing_base_matrix_room_seat",
+                        columnNames = {"room_type", "seat_type"}))
 @Getter
 @Setter
 @NoArgsConstructor
