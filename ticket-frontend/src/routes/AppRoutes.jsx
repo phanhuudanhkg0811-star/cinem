@@ -15,6 +15,7 @@ import { AdminGenresPage } from '../pages/admin/AdminGenresPage'
 import { AdminRoomsPage } from '../pages/admin/AdminRoomsPage'
 import { AdminShowtimesPage } from '../pages/admin/AdminShowtimesPage'
 import { AdminPricingRulesPage } from '../pages/admin/AdminPricingRulesPage'
+import { AdminUsersPage } from '../pages/admin/AdminUsersPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
@@ -44,6 +45,7 @@ export function AppRoutes() {
           <Route path="rooms" element={<AdminRoomsPage />} />
           <Route path="showtimes" element={<AdminShowtimesPage />} />
           <Route path="pricing" element={<AdminPricingRulesPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
         </Route>
       </Route>
       {/* Fallback route */}

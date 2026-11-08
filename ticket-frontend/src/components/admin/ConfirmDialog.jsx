@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import '../../styles/admin.css'
 
-export function ConfirmDialog({ title, message, confirmLabel = 'Xác nhận', busy = false, onConfirm, onCancel }) {
+export function ConfirmDialog({ title, message, confirmLabel = 'Xác nhận', busy = false, tone = 'default', onConfirm, onCancel }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') onCancel()
@@ -27,7 +27,7 @@ export function ConfirmDialog({ title, message, confirmLabel = 'Xác nhận', bu
           <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel} disabled={busy}>
             Hủy
           </button>
-          <button type="button" className="btn btn-gold btn-sm" onClick={onConfirm} disabled={busy}>
+          <button type="button" className={`btn btn-sm ${tone === 'danger' ? 'btn-danger' : 'btn-gold'}`} onClick={onConfirm} disabled={busy}>
             {busy ? 'Đang xử lý...' : confirmLabel}
           </button>
         </div>
