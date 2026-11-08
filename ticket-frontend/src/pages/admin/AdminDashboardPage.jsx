@@ -12,7 +12,7 @@ import '../../styles/admin.css'
 
 function DashboardSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Đang tải số liệu">
+    <div role="status" aria-busy="true" aria-label="Đang tải số liệu">
       <div className="kpi-grid">
         {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="dash-skel kpi-skel" />
@@ -52,7 +52,7 @@ function DashboardView({ data }) {
         <KpiCard label="Đơn bắp nước" value={formatNumber(kpis.fnbOrders)} hint="Đơn F&B đã thanh toán" />
       </div>
 
-      {kpis.totalRevenue === 0 ? (
+      {kpis.totalRevenue === 0 && kpis.ticketsSold === 0 && kpis.fnbOrders === 0 ? (
         <EmptyState title="Chưa có doanh thu trong khoảng này">
           Không có vé hay đơn bắp nước nào được thanh toán. Hãy chọn khoảng ngày khác.
         </EmptyState>
