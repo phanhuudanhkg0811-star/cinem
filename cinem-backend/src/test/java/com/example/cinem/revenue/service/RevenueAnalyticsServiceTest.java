@@ -149,6 +149,21 @@ class RevenueAnalyticsServiceTest {
     }
 
     @Test
+    void genreShareIsSortedDescendingWithTiesByGenreId() {
+        when(queries.genreTickets(DEFAULT_FROM, DEFAULT_TO)).thenReturn(List.of(
+                new AnalyticsRows.GenreTickets(7, "Horror", 10),
+                new AnalyticsRows.GenreTickets(5, "Comedy", 10),
+                new AnalyticsRows.GenreTickets(2, "Action", 30)));
+
+        List<DashboardDTO.GenreShare> shares = service.getDashboard(null, null).genreShare();
+
+        assertThat(shares).containsExactly(
+                new DashboardDTO.GenreShare(2, "Action", 30, 0.6),
+                new DashboardDTO.GenreShare(5, "Comedy", 10, 0.2),
+                new DashboardDTO.GenreShare(7, "Horror", 10, 0.2));
+    }
+
+    @Test
     void genreShareIsEmptyWhenNoGenreTickets() {
         assertThat(service.getDashboard(null, null).genreShare()).isEmpty();
     }

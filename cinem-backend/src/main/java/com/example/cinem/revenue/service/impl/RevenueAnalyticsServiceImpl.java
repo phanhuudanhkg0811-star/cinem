@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +113,8 @@ public class RevenueAnalyticsServiceImpl implements RevenueAnalyticsService {
             return List.of();
         }
         return rows.stream()
+                .sorted(Comparator.comparingLong(AnalyticsRows.GenreTickets::ticketsSold).reversed()
+                        .thenComparingLong(AnalyticsRows.GenreTickets::genreId))
                 .map(g -> new DashboardDTO.GenreShare(g.genreId(), g.name(), g.ticketsSold(),
                         ratio(g.ticketsSold(), total)))
                 .toList();
