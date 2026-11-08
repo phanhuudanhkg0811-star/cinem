@@ -2,7 +2,8 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { formatNumber, formatPercent } from '../../../utils/format'
 import { foldGenres, OTHER_GENRE_KEY } from '../../../utils/dashboard'
 
-// Slots follow the slice order (largest first); the folded tail is always neutral gray.
+// Colors follow donut rank on purpose: the legend text carries the meaning, and genreId-based colors would collide.
+// The folded tail is always neutral gray.
 const sliceColor = (slice, index) =>
   slice.key === OTHER_GENRE_KEY ? 'var(--viz-other)' : `var(--viz-cat-${index + 1})`
 

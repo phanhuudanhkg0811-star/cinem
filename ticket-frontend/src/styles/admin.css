@@ -1054,26 +1054,16 @@
 /* ---------- dashboard ---------- */
 /* Chart colors. Dark is the default theme. Ticket and F&B are stepped from the brand tokens into the
    chart lightness band (checked with the dataviz palette validator against --surface in each theme).
-   The genre slots are a categorical palette validated in this order, adjacent pairs included. */
+   The genre slots (--viz-cat-1..5) are theme tokens defined in index.css. */
 .admin-shell {
   --viz-ticket: color-mix(in oklab, var(--gold) 86%, black);
   --viz-fnb: color-mix(in oklab, var(--emerald) 96%, black);
-  --viz-cat-1: #3987e5;
-  --viz-cat-2: #d95926;
-  --viz-cat-3: #199e70;
-  --viz-cat-4: #c98500;
-  --viz-cat-5: #d55181;
   --viz-other: color-mix(in srgb, var(--muted) 55%, var(--surface));
 }
 
 [data-theme="light"] .admin-shell {
   --viz-ticket: var(--gold);
   --viz-fnb: color-mix(in oklab, var(--emerald) 90%, black);
-  --viz-cat-1: #2a78d6;
-  --viz-cat-2: #eb6834;
-  --viz-cat-3: #1baf7a;
-  --viz-cat-4: #eda100;
-  --viz-cat-5: #e87ba4;
 }
 
 .dashboard-range {
