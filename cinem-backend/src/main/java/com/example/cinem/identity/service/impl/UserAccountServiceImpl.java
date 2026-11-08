@@ -44,7 +44,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     public PageResponse<AdminUserDTO> listUsers(Role role, UserStatus status, String keyword, int page, int limit) {
         int safePage = Math.max(page, 1);
         int safeLimit = Math.min(Math.max(limit, 1), 100);
-        Pageable pageable = PageRequest.of(safePage - 1, safeLimit, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(safePage - 1, safeLimit, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         Page<User> result = userRepository.findAll(buildSpec(role, status, keyword), pageable);
         List<AdminUserDTO> items = result.getContent().stream().map(this::toDto).toList();
         return PageResponse.of(items, result);
@@ -54,13 +54,14 @@ public class UserAccountServiceImpl implements UserAccountService {
     @Transactional
     public AdminUserDTO changeRole(Long targetId, Role role, Long actorId) {
         rejectSelf(targetId, actorId);
+        List<Long> activeAdminIds = lockActiveAdminIds();
         User target = findUser(targetId);
         Role old = target.getRole();
         if (old == role) {
             return toDto(target);
         }
         if (isActiveAdmin(target)) {
-            ensureNotLastActiveAdmin();
+            ensureNotLastActiveAdmin(activeAdminIds);
         }
         target.setRole(role);
         userRepository.save(target);
@@ -77,13 +78,14 @@ public class UserAccountServiceImpl implements UserAccountService {
             throw new BadRequestException("Chỉ có thể chuyển trạng thái sang ACTIVE hoặc LOCKED.");
         }
         rejectSelf(targetId, actorId);
+        List<Long> activeAdminIds = lockActiveAdminIds();
         User target = findUser(targetId);
         UserStatus old = target.getStatus();
         if (old == status) {
             return toDto(target);
         }
         if (status == UserStatus.LOCKED && isActiveAdmin(target)) {
-            ensureNotLastActiveAdmin();
+            ensureNotLastActiveAdmin(activeAdminIds);
         }
         target.setStatus(status);
         userRepository.save(target);
@@ -108,8 +110,13 @@ public class UserAccountServiceImpl implements UserAccountService {
         return user.getRole() == Role.ROLE_ADMIN && user.getStatus() == UserStatus.ACTIVE;
     }
 
-    private void ensureNotLastActiveAdmin() {
-        if (userRepository.countByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE) <= 1) {
+    /** Locks all active admin rows so concurrent admin mutations are serialized. */
+    private List<Long> lockActiveAdminIds() {
+        return userRepository.lockIdsByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE);
+    }
+
+    private void ensureNotLastActiveAdmin(List<Long> lockedActiveAdminIds) {
+        if (lockedActiveAdminIds.size() <= 1) {
             throw new ConflictException(LAST_ADMIN_MESSAGE);
         }
     }
@@ -125,14 +132,18 @@ public class UserAccountServiceImpl implements UserAccountService {
                 predicates.add(cb.equal(root.get("status"), status));
             }
             if (!kw.isEmpty()) {
-                String like = "%" + kw + "%";
+                String like = "%" + escapeLike(kw) + "%";
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("email")), like),
-                        cb.like(cb.lower(root.get("fullName")), like),
-                        cb.like(cb.lower(root.get("phoneNumber")), like)));
+                        cb.like(cb.lower(root.get("email")), like, '\\'),
+                        cb.like(cb.lower(root.get("fullName")), like, '\\'),
+                        cb.like(cb.lower(root.get("phoneNumber")), like, '\\')));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    public static String escapeLike(String raw) {
+        return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private AdminUserDTO toDto(User u) {

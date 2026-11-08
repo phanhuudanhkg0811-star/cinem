@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -75,7 +77,7 @@ class UserAccountServiceTest {
         ArgumentCaptor<Specification<User>> spec = ArgumentCaptor.forClass(Specification.class);
         verify(userRepository).findAll(spec.capture(), captor.capture());
         assertThat(spec.getValue()).isNotNull();
-        assertThat(captor.getValue()).isEqualTo(PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt")));
+        assertThat(captor.getValue()).isEqualTo(PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"))));
         assertThat(res.items()).hasSize(1);
         assertThat(res.page()).isEqualTo(1);
     }
@@ -117,12 +119,47 @@ class UserAccountServiceTest {
     void changeRole_rejectsDemotingLastActiveAdmin() {
         User target = user(7L, Role.ROLE_ADMIN, UserStatus.ACTIVE);
         when(userRepository.findById(7L)).thenReturn(Optional.of(target));
-        when(userRepository.countByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE)).thenReturn(1L);
+        when(userRepository.lockIdsByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE)).thenReturn(List.of(7L));
 
         assertThatThrownBy(() -> service.changeRole(7L, Role.ROLE_STAFF, ACTOR))
                 .isInstanceOf(ConflictException.class);
         verify(userRepository, never()).save(any());
         verifyNoInteractions(refreshTokenRepository, auditLogWriter);
+    }
+
+    @Test
+    void changeRole_allowsDemotingAdminWhenAnotherActiveAdminExists() {
+        User target = user(7L, Role.ROLE_ADMIN, UserStatus.ACTIVE);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(target));
+        when(userRepository.lockIdsByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE)).thenReturn(List.of(1L, 7L));
+
+        AdminUserDTO dto = service.changeRole(7L, Role.ROLE_STAFF, ACTOR);
+
+        assertThat(dto.role()).isEqualTo(Role.ROLE_STAFF);
+        verify(userRepository).save(target);
+    }
+
+    @Test
+    void mutations_lockActiveAdminsBeforeLoadingTarget() {
+        User target = user(7L, Role.ROLE_STAFF, UserStatus.ACTIVE);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(target));
+        when(userRepository.lockIdsByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE)).thenReturn(List.of(1L, 2L));
+
+        service.changeRole(7L, Role.ROLE_ADMIN, ACTOR);
+        service.changeStatus(7L, UserStatus.LOCKED, ACTOR);
+
+        InOrder order = inOrder(userRepository);
+        order.verify(userRepository).lockIdsByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE);
+        order.verify(userRepository).findById(7L);
+        order.verify(userRepository).save(target);
+        order.verify(userRepository).lockIdsByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE);
+        order.verify(userRepository).findById(7L);
+    }
+
+    @Test
+    void escapeLike_escapesBackslashPercentAndUnderscore() {
+        assertThat(UserAccountServiceImpl.escapeLike("a%b_c\\d")).isEqualTo("a\\%b\\_c\\\\d");
+        assertThat(UserAccountServiceImpl.escapeLike("plain")).isEqualTo("plain");
     }
 
     @Test
@@ -149,7 +186,7 @@ class UserAccountServiceTest {
     void changeStatus_rejectsLockingLastActiveAdmin() {
         User target = user(7L, Role.ROLE_ADMIN, UserStatus.ACTIVE);
         when(userRepository.findById(7L)).thenReturn(Optional.of(target));
-        when(userRepository.countByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE)).thenReturn(1L);
+        when(userRepository.lockIdsByRoleAndStatus(Role.ROLE_ADMIN, UserStatus.ACTIVE)).thenReturn(List.of(7L));
 
         assertThatThrownBy(() -> service.changeStatus(7L, UserStatus.LOCKED, ACTOR))
                 .isInstanceOf(ConflictException.class);
