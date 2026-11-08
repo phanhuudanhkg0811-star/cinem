@@ -1,21 +1,34 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { getToken, getUser, login, logout } from '../../services/adminSession'
+import { getToken, getUser } from '../../services/adminSession'
+import { useAuth } from '../../hooks/useAuth'
+import { STAFF_HOME, STAFF_ROLES } from '../../utils/staff'
 import '../../styles/admin.css'
 
-const ALLOWED_ROLES = ['ROLE_ADMIN', 'ROLE_STAFF']
+// Admins land in the admin shell; staff only have the gate check-in station (UC15).
+function homeFor(role, from) {
+  if (role === 'ROLE_ADMIN') {
+    return from && (from.startsWith('/admin') || from.startsWith('/staff')) ? from : '/admin/movies'
+  }
+  return from && from.startsWith('/staff') ? from : STAFF_HOME
+}
 
 export function AdminLoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { user: authUser, login, logout } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const from = location.state?.from
 
-  const existing = getUser()
-  if (getToken() && existing && ALLOWED_ROLES.includes(existing.role)) {
-    return <Navigate to="/admin/movies" replace />
+  // A stored admin session only counts for admins: AdminRoute rejects anything else,
+  // and staff pages read the in-memory session, so trusting it for staff would loop.
+  const storedAdmin = getToken() && getUser()?.role === 'ROLE_ADMIN' ? getUser() : null
+  const existing = authUser && STAFF_ROLES.includes(authUser.role) ? authUser : storedAdmin
+  if (existing) {
+    return <Navigate to={homeFor(existing.role, from)} replace />
   }
 
   const handleSubmit = async (e) => {
@@ -28,15 +41,14 @@ export function AdminLoginPage() {
     setError('')
     try {
       const user = await login(email.trim(), password)
-      if (!ALLOWED_ROLES.includes(user?.role)) {
-        logout()
+      if (!STAFF_ROLES.includes(user?.role)) {
+        await logout()
         setError('Tài khoản này không có quyền truy cập trang quản trị.')
         return
       }
-      const from = location.state?.from
-      navigate(from && from.startsWith('/admin') ? from : '/admin/movies', { replace: true })
+      navigate(homeFor(user.role, from), { replace: true })
     } catch (err) {
-      setError(err.message)
+      setError(err?.response?.data?.message || err.message || 'Đăng nhập thất bại.')
     } finally {
       setBusy(false)
     }
@@ -50,7 +62,7 @@ export function AdminLoginPage() {
           Cinem
         </div>
         <h1>Đăng nhập quản trị</h1>
-        <p className="admin-muted">Dành cho quản lý rạp và quản trị viên.</p>
+        <p className="admin-muted">Dành cho quản trị viên và nhân viên soát vé.</p>
 
         <label className="fld">
           <span>Email</span>
