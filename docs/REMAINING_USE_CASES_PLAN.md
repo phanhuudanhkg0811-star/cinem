@@ -23,15 +23,15 @@
 | **UC12** | Manage Rooms & Seats | `TheaterCatalog` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Admin CRUD Phòng chiếu, Ma trận ghế vật lý & Seat Studio Visualizer chế độ Cycle/Brush) | 100% |
 | **UC13** | Manage Flexible Pricing | `RevenueOptimization` | Cinema Manager | Medium | 🟢 **HOÀN THÀNH 100%** (Bảng giá động: Phụ thu phòng IMAX/3D, loại ghế VIP/Sweetbox, Giờ vàng 18h–22h, Cuối tuần, Kiểm tra xung đột & UI Admin Pricing) | 100% |
 | **UC14** | Schedule Showtimes | `TheaterCatalog` | Cinema Manager | **Critical** | 🟢 **HOÀN THÀNH 100%** (Xếp lịch chống xung đột + 15m cleaning buffer, Đổi trạng thái suất chiếu) | 100% |
-| **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | ⚪ **Chưa làm** (Nhân viên dùng camera quét vé QR vào cửa tại rạp) | 0% |
+| **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | 🟢 **HOÀN THÀNH 100%** (Quét QR HMAC bằng camera + nhập mã tay, khóa dòng chống quét trùng, cửa sổ -30/+20 phút, audit log, `StaffCheckinPage` `/staff/checkin`) | 100% |
 | **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | 🟡 **Đang dở dang** (Đã có Backend API tạo đơn, tra cứu, trạng thái PENDING/FULFILLED, gửi mail & Cuống vé Concession; **Thiếu Màn hình POS cảm ứng Staff**) | 50% |
 | **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Dự báo tỷ lệ lấp đầy & Gợi ý lịch chiếu bằng ML/AI) | 0% |
 | **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | ⚪ **Chưa làm** (Dashboard báo cáo doanh thu & Phân quyền Admin/Staff) | 0% |
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
-* **10 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14` (**55.6%** số lượng UC).
+* **11 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15` (**61.1%** số lượng UC).
 * **2 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%), `UC16` (~50%).
-* **6 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC08`, `UC15`, `UC17`, `UC18`.
+* **5 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC08`, `UC17`, `UC18`.
 * **Ước tính tiến độ toàn dự án hiện tại:** **~64% khối lượng công việc**.
 
 ---
@@ -127,9 +127,14 @@ flowchart TD
      - Trang kết quả **`BookingSuccessPage.jsx`**: Thông báo thành công, nút xem vé ngay, hướng dẫn check-in.
 * **Phụ trách:** **Member 2** (Backend) + **Member 3** (Frontend).
 
-#### 2. 🔹 UC15: Ứng Dụng Quét Mã QR Soát Vé Tại Rạp (Staff QR Check-in)
-* **Hiện trạng (0%):** Chưa làm.
-* **Nhiệm vụ cần làm:**
+#### 2. 🔹 UC15: Ứng Dụng Quét Mã QR Soát Vé Tại Rạp (Staff QR Check-in) — 🟢 HOÀN THÀNH 100%
+* **Hiện trạng (100%):** Đã hoàn thành. Contract thực tế:
+  - `POST /api/v1/tickets/checkin` `{qrPayload, gateId?}` và `POST /api/v1/tickets/manual-checkin` `{ticketCode, gateId?}` (`@PreAuthStaff` = STAFF + ADMIN).
+  - Mọi kết quả nghiệp vụ trả HTTP 200 với `outcome`: `ADMITTED`, `ALREADY_USED`, `TOO_EARLY`, `TOO_LATE`, `INVALID_QR`, `NOT_FOUND`, `TICKET_CANCELLED`, `SHOWTIME_CANCELLED`, `ORDER_NOT_PAID`.
+  - Vé bị khóa dòng (`PESSIMISTIC_WRITE`): nhiều cổng quét cùng lúc chỉ cho vào một lần. Mọi lượt quét được ghi `audit_logs`.
+  - Cửa sổ soát vé cấu hình qua `CHECKIN_EARLY_MINUTES` / `CHECKIN_LATE_MINUTES` (mặc định 30 / 20).
+  - Camera chỉ mở trên `localhost` hoặc HTTPS (dùng tunnel HTTPS khi test bằng điện thoại).
+* **Phạm vi ban đầu:**
   1. **Backend (`com.example.cinem.ticketing`):**
      - Endpoint `POST /api/v1/tickets/checkin` (yêu cầu role `ROLE_STAFF` hoặc `ROLE_ADMIN`):
        - Nhận chuỗi payload mã QR từ camera ➔ Giải mã và xác thực chữ ký HMAC-SHA256 (`TicketSecurityService`).
@@ -270,10 +275,11 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
 ---
 
 ### ⚪ Nhóm chuẩn bị triển khai (Upcoming)
-- [ ] **UC15: Ứng dụng quét mã QR soát vé tại rạp (Staff Check-in)**
-  - [ ] API xác thực chữ ký HMAC-SHA256 và đổi trạng thái vé sang `CHECKED_IN`
-  - [ ] Kiểm tra ràng buộc khung giờ soát vé (trước 30m, sau 20m) và chống quét trùng
-  - [ ] Màn hình quét QR bằng camera điện thoại/laptop cho nhân viên `StaffCheckinPage.jsx`
+- [x] **UC15: Ứng dụng quét mã QR soát vé tại rạp (Staff Check-in)**
+  - [x] API xác thực chữ ký HMAC-SHA256 và đổi trạng thái vé sang `CHECKED_IN`
+  - [x] Kiểm tra ràng buộc khung giờ soát vé (trước 30m, sau 20m) và chống quét trùng
+  - [x] Màn hình quét QR bằng camera điện thoại/laptop cho nhân viên `StaffCheckinPage.jsx`
+  - [x] Nhập mã vé thủ công khi QR không đọc được
 - [ ] **UC06: Trợ lý ảo CinemBot RAG (Gemini + pgvector)**
   - [ ] Kích hoạt extension `vector` trong PostgreSQL và lưu embedding tri thức rạp
   - [ ] RAG pipeline: Query vector tương đồng ➔ Gửi context tới Gemini 1.5 Flash
@@ -321,11 +327,11 @@ gantt
     UC09 Đánh giá phim bảo chứng người xem thực    :done, u9, 2026-11-04, 2026-11-06
     UC10 Hội viên, Tích điểm & Kho Voucher         :done, u10, 2026-11-05, 2026-11-06
     UC13 Bảng giá động & Phụ thu linh hoạt         :done, u13, 2026-11-05, 2026-11-06
+    UC15 Camera quét QR soát vé vào cửa (Staff)    :done, u15, 2026-11-06, 2026-11-08
 
     section Sprint 3 (Thanh Toán & Vận Hành Quầy)
     UC04 Tích hợp Cổng VNPAY / MoMo / Mock Gateway :active, p1, 2026-11-06, 2026-11-12
     UC04 Xây dựng Trang CheckoutPage & Success FE   :active, p2, 2026-11-07, 2026-11-13
-    UC15 Camera quét QR soát vé vào cửa (Staff)    :p8, 2026-11-10, 2026-11-16
     UC16 Màn hình POS Bắp nước tại quầy (Staff)    :p9, 2026-11-12, 2026-11-18
 
     section Sprint 4 (Trí Tuệ Nhân Tạo & Đặt Vé Nhóm)
