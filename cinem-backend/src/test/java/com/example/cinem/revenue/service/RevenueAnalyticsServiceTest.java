@@ -64,6 +64,36 @@ class RevenueAnalyticsServiceTest {
     }
 
     @Test
+    void defaultRangeUsesVietnamTodayAfterUtcMidnight() {
+        ReflectionTestUtils.setField(service, "clock",
+                Clock.fixed(Instant.parse("2026-11-08T20:00:00Z"), ZoneOffset.UTC));
+
+        DashboardDTO dto = service.getDashboard(null, null);
+
+        assertThat(dto.range().from()).isEqualTo(LocalDate.of(2026, 11, 3));
+        assertThat(dto.range().to()).isEqualTo(LocalDate.of(2026, 11, 9));
+        verify(queries).dailyRevenue(Instant.parse("2026-11-02T17:00:00Z"), Instant.parse("2026-11-09T17:00:00Z"));
+    }
+
+    @Test
+    void defaultRangeStaysOnVietnamDayBeforeVnMidnight() {
+        ReflectionTestUtils.setField(service, "clock",
+                Clock.fixed(Instant.parse("2026-11-08T16:59:59Z"), ZoneOffset.UTC));
+        assertThat(service.getDashboard(null, null).range().to()).isEqualTo(LocalDate.of(2026, 11, 8));
+
+        ReflectionTestUtils.setField(service, "clock",
+                Clock.fixed(Instant.parse("2026-11-08T17:00:00Z"), ZoneOffset.UTC));
+        assertThat(service.getDashboard(null, null).range().to()).isEqualTo(LocalDate.of(2026, 11, 9));
+    }
+
+    @Test
+    void occupancyIsClampedToOne() {
+        when(queries.occupancy(DEFAULT_FROM, NOW)).thenReturn(new AnalyticsRows.Occupancy(210, 200));
+
+        assertThat(service.getDashboard(null, null).kpis().occupancyRate()).isEqualTo(1.0);
+    }
+
+    @Test
     void occupancyIsCappedAtNow() {
         service.getDashboard(null, null);
 
