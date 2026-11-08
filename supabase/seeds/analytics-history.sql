@@ -3,6 +3,18 @@
 -- attached F&B orders and standalone (counter) F&B orders.
 -- Idempotent: exits immediately if any order with code 'HIST-%' already exists.
 -- Reproducible: setseed(0.42).
+-- Cleanup (return a demo DB to real-only numbers). Seeded showtimes have no marker of their own:
+-- they are the ones whose orders are all 'HIST-%'. Tickets/F&B lines cascade from their parents;
+-- showtimes are RESTRICTed, so delete them last. Run in one transaction:
+--   BEGIN;
+--   CREATE TEMP TABLE hist_st ON COMMIT DROP AS
+--     SELECT DISTINCT showtime_id AS id FROM booking_orders WHERE order_code LIKE 'HIST-%'
+--     EXCEPT SELECT showtime_id FROM booking_orders WHERE order_code NOT LIKE 'HIST-%';
+--   DELETE FROM fnb_orders WHERE pos_receipt_code LIKE 'HISTF-%' OR pos_receipt_code LIKE 'HISTS-%';
+--   DELETE FROM tickets WHERE ticket_code LIKE 'HST-%';
+--   DELETE FROM booking_orders WHERE order_code LIKE 'HIST-%';
+--   DELETE FROM showtimes WHERE id IN (SELECT id FROM hist_st) AND status = 'COMPLETED';
+--   COMMIT;
 DO $seed$
 DECLARE
     rec record;

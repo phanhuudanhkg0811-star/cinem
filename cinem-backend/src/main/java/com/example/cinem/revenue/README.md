@@ -33,7 +33,7 @@ Covers **UC13: Manage Flexible Pricing** and **UC18 (Dashboard): Executive Analy
 `GET /api/v1/admin/analytics/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD`
 
 * ADMIN only. `from`/`to` optional; default = last 7 days ending today (Asia/Ho_Chi_Minh). Range is inclusive, max 92 days; `from > to` or more than 92 days returns 400.
-* Response `DashboardDTO { range, kpis{totalRevenue, ticketRevenue, fnbRevenue, ticketsSold, fnbOrders, occupancyRate}, revenueByDay[], topMovies[<=5], genreShare[] }`.
+* Response `DashboardDTO { range, kpis{totalRevenue, ticketRevenue, fnbRevenue, ticketsSold, fnbOrders, occupancyRate}, revenueByDay[], topMovies[<=5], genreShare[] }`. `occupancyRate` and `genreShare[].share` are fractions in 0..1 (not percentages).
 
 | Metric | Definition |
 |---|---|
