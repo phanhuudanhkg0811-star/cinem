@@ -35,6 +35,7 @@ export function AdminUsersPage() {
     const timer = setTimeout(() => {
       setKeyword(text.trim())
       setPage(1)
+      setActionError('')
     }, 300)
     return () => clearTimeout(timer)
   }, [text])
@@ -49,6 +50,12 @@ export function AdminUsersPage() {
   const changeFilter = (setter) => (e) => {
     setter(e.target.value)
     setPage(1)
+    setActionError('')
+  }
+
+  const changePage = (next) => {
+    setPage(next)
+    setActionError('')
   }
 
   // Runs a mutation, shows server errors inline and refreshes the list on success.
@@ -86,7 +93,7 @@ export function AdminUsersPage() {
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Tìm theo email hoặc họ tên..."
+            placeholder="Tìm theo email, họ tên hoặc SĐT"
             aria-label="Tìm người dùng"
           />
         </div>
@@ -190,7 +197,7 @@ export function AdminUsersPage() {
         </div>
       )}
 
-      {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={setPage} />}
+      {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={changePage} />}
 
       {roleTarget && (
         <UserRoleModal

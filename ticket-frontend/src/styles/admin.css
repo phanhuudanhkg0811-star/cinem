@@ -1516,11 +1516,11 @@
 }
 
 .btn.btn-danger {
-  color: var(--text);
-  background: var(--crimson);
-  border-color: var(--crimson);
+  color: white;
+  background: color-mix(in srgb, var(--crimson) 80%, black);
+  border-color: color-mix(in srgb, var(--crimson) 80%, black);
 }
 
 .btn.btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--crimson) 85%, var(--text));
+  background: color-mix(in srgb, var(--crimson) 70%, black);
 }
