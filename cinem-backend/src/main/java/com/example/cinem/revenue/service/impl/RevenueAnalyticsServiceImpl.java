@@ -104,7 +104,7 @@ public class RevenueAnalyticsServiceImpl implements RevenueAnalyticsService {
         if (occupancy.capacity() <= 0) {
             return 0.0;
         }
-        return ratio(occupancy.seatsSold(), occupancy.capacity());
+        return Math.min(1.0, ratio(occupancy.seatsSold(), occupancy.capacity()));
     }
 
     private static List<DashboardDTO.GenreShare> genreShare(List<AnalyticsRows.GenreTickets> rows) {
