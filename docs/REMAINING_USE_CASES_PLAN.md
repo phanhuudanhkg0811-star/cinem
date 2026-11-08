@@ -30,8 +30,8 @@
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
 * **10 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14` (**55.6%** số lượng UC).
-* **2 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%), `UC16` (~50%).
-* **6 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC08`, `UC15`, `UC17`, `UC18`.
+* **3 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%), `UC16` (~50%), `UC18` (~50%).
+* **5 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC08`, `UC15`, `UC17`.
 * **Ước tính tiến độ toàn dự án hiện tại:** **~64% khối lượng công việc**.
 
 ---
