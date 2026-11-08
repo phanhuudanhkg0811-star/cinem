@@ -37,7 +37,8 @@ public class UserManagementController {
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return ResponseEntity.ok(ApiResponse.ok(userAccountService.listUsers(role, status, keyword, page, limit)));
+        return ResponseEntity.ok(ApiResponse.ok("Lấy danh sách người dùng thành công.",
+                userAccountService.listUsers(role, status, keyword, page, limit)));
     }
 
     @PutMapping("/{id}/role")
