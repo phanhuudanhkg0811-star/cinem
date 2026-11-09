@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { HomePage } from '../pages/customer/HomePage'
 import { SeatSelectionPage } from '../pages/customer/SeatSelectionPage'
@@ -7,6 +8,7 @@ import { MovieDetailPage } from '../pages/customer/MovieDetailPage'
 import { BookingHistoryPage } from '../pages/customer/BookingHistoryPage'
 import { MemberProfilePage } from '../pages/customer/MemberProfilePage'
 import { AdminRoute } from './AdminRoute'
+import { StaffRoute } from './StaffRoute'
 import { AdminLayout } from '../components/admin/AdminLayout'
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage'
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage'
@@ -18,6 +20,11 @@ import { AdminPricingRulesPage } from '../pages/admin/AdminPricingRulesPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
+
+// The QR scanner bundle is only needed at the gate, so keep it out of the customer bundle.
+const StaffCheckinPage = lazy(() =>
+  import('../pages/staff/StaffCheckinPage').then((m) => ({ default: m.StaffCheckinPage }))
+)
 
 export function AppRoutes() {
   return (
@@ -45,6 +52,17 @@ export function AppRoutes() {
           <Route path="showtimes" element={<AdminShowtimesPage />} />
           <Route path="pricing" element={<AdminPricingRulesPage />} />
         </Route>
+      </Route>
+      <Route path="/staff" element={<StaffRoute />}>
+        <Route index element={<Navigate to="checkin" replace />} />
+        <Route
+          path="checkin"
+          element={
+            <Suspense fallback={<div className="staff-gate-loading">Đang tải trạm soát vé...</div>}>
+              <StaffCheckinPage />
+            </Suspense>
+          }
+        />
       </Route>
       {/* Fallback route */}
       <Route path="*" element={<HomePage />} />
