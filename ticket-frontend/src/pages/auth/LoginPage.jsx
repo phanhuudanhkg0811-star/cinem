@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { useAuth } from '../../hooks/useAuth'
+import { STAFF_HOME } from '../../utils/staff'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -77,8 +78,9 @@ export function LoginPage() {
     setErrorMsg('')
 
     try {
-      await login(email.trim(), password)
-      navigate('/')
+      const user = await login(email.trim(), password)
+      // Staff accounts exist to run the gate, so send them straight to the check-in station.
+      navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : '/')
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Email hoặc mật khẩu không chính xác.'
       setErrorMsg(msg)
