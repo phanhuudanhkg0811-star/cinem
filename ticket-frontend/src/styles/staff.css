@@ -495,3 +495,204 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* UC16 F&B handover */
+.staff-nav {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.staff-nav a {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.staff-nav a:hover {
+  border-color: var(--gold);
+}
+
+.staff-nav a.active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--gold-ink);
+}
+
+.staff-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 16px var(--gutter) 0;
+  width: 100%;
+  max-width: var(--max);
+  margin: 0 auto;
+}
+
+.staff-tabs button {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.staff-tabs button.active {
+  border-color: var(--gold);
+  color: var(--text);
+  background: var(--elev);
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.fnb-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+.fnb-card .checkin-result-title {
+  font-size: 28px;
+  overflow-wrap: anywhere;
+}
+
+.fnb-code {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fnb-action {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.fnb-badge {
+  justify-self: start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.fnb-badge-pending {
+  background: color-mix(in srgb, var(--amber) 22%, var(--surface));
+  color: var(--text);
+  border: 1px solid var(--amber);
+}
+
+.fnb-badge-done {
+  background: color-mix(in srgb, var(--emerald) 20%, var(--surface));
+  color: var(--text);
+  border: 1px solid var(--emerald);
+}
+
+.fnb-confirm {
+  padding: 16px 20px;
+  font-size: 18px;
+}
+
+.staff-main-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fnb-history {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fnb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.fnb-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fnb-filters input,
+.fnb-filters select {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--elev);
+  color: var(--text);
+  font: inherit;
+}
+
+.fnb-filter-q {
+  flex: 1;
+  min-width: 180px;
+}
+
+.fnb-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.fnb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.fnb-table th,
+.fnb-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.fnb-table th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.fnb-table td.mono {
+  white-space: nowrap;
+}
+
+.fnb-table .fnb-table-note {
+  text-align: center;
+  color: var(--muted);
+  padding: 28px 12px;
+}
+
+.fnb-sub {
+  display: block;
+  color: var(--muted);
+}
+
+.fnb-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fnb-pager > div {
+  display: flex;
+  gap: 8px;
+}

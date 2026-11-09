@@ -12,6 +12,8 @@ import {
   Popcorn,
   ScanLine
 } from 'lucide-react'
+import { StaffNav } from '../../components/staff/StaffNav'
+import { FnbHandoverAction } from '../../components/staff/FnbHandoverStatus'
 import { useAuth } from '../../hooks/useAuth'
 import { ticketService } from '../../services/ticketService'
 import { playAdmitFeedback, playDenyFeedback } from '../../utils/scanFeedback'
@@ -34,7 +36,7 @@ function requestErrorMessage(err) {
   return err?.response?.data?.message || 'Không kết nối được máy chủ. Vui lòng thử lại.'
 }
 
-function ResultCard({ result, onNext }) {
+function ResultCard({ result, onNext, onFnbChange }) {
   if (!result) {
     return (
       <div className="checkin-result idle" aria-live="polite">
@@ -45,7 +47,16 @@ function ResultCard({ result, onNext }) {
     )
   }
 
-  const { admitted, outcome, message, ticket, fnbLines = [], checkedInAt, checkedInByName } = result
+  const {
+    admitted,
+    outcome,
+    message,
+    ticket,
+    fnbLines = [],
+    fnbOrder,
+    checkedInAt,
+    checkedInByName
+  } = result
   const tone = admitted ? 'admit' : 'deny'
 
   return (
@@ -105,19 +116,23 @@ function ResultCard({ result, onNext }) {
         </p>
       )}
 
-      {admitted && fnbLines.length > 0 && (
+      {fnbOrder && (
         <div className="checkin-fnb">
           <p className="checkin-fnb-title">
-            <Popcorn aria-hidden="true" /> Combo cần giao cho khách
+            <Popcorn aria-hidden="true" /> Combo bắp nước
+            <span className="mono fnb-code">{fnbOrder.receiptCode}</span>
           </p>
-          <ul>
-            {fnbLines.map((line) => (
-              <li key={line.itemName}>
-                <span>{line.itemName}</span>
-                <strong>× {line.quantity}</strong>
-              </li>
-            ))}
-          </ul>
+          {fnbLines.length > 0 && (
+            <ul>
+              {fnbLines.map((line) => (
+                <li key={line.itemName}>
+                  <span>{line.itemName}</span>
+                  <strong>× {line.quantity}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          <FnbHandoverAction order={fnbOrder} onChange={onFnbChange} />
         </div>
       )}
 
@@ -147,6 +162,23 @@ export function StaffCheckinPage() {
     lastPayloadRef.current = ''
     setResult(null)
     setRequestError('')
+  }, [])
+
+  const handleFnbChange = useCallback((data) => {
+    if (!data) return
+    setResult((prev) =>
+      prev?.fnbOrder
+        ? {
+            ...prev,
+            fnbOrder: {
+              ...prev.fnbOrder,
+              fulfillmentStatus: data.fulfillmentStatus,
+              fulfilledAt: data.fulfilledAt,
+              fulfilledByName: data.fulfilledByName
+            }
+          }
+        : prev
+    )
   }, [])
 
   const submit = useCallback(async (request) => {
@@ -240,6 +272,7 @@ export function StaffCheckinPage() {
             Về trang chủ
           </Link>
         </div>
+        <StaffNav />
       </header>
 
       <main className="staff-main">
@@ -308,7 +341,7 @@ export function StaffCheckinPage() {
               {requestError}
             </p>
           )}
-          <ResultCard result={result} onNext={handleNext} />
+          <ResultCard result={result} onNext={handleNext} onFnbChange={handleFnbChange} />
 
           <div className="scan-history">
             <h2>

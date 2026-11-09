@@ -62,13 +62,5 @@ export const fnbService = {
       params: { code, email }
     })
     return response.data.data
-  },
-
-  /**
-   * Nhân viên xác nhận hoàn thành nhận món tại quầy
-   */
-  async fulfillOrder(receiptCode) {
-    const response = await apiClient.put(`/v1/fnb/orders/${receiptCode}/fulfill`)
-    return response.data.data
   }
 }

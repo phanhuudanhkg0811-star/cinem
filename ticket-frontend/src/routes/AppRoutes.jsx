@@ -28,6 +28,10 @@ const StaffCheckinPage = lazy(() =>
   import('../pages/staff/StaffCheckinPage').then((m) => ({ default: m.StaffCheckinPage }))
 )
 
+const StaffFnbPage = lazy(() =>
+  import('../pages/staff/StaffFnbPage').then((m) => ({ default: m.StaffFnbPage }))
+)
+
 export function AppRoutes() {
   return (
     <>
@@ -65,6 +69,14 @@ export function AppRoutes() {
             element={
               <Suspense fallback={<div className="staff-gate-loading">Đang tải trạm soát vé...</div>}>
                 <StaffCheckinPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="fnb"
+            element={
+              <Suspense fallback={<div className="staff-gate-loading">Đang tải trạm giao bắp nước...</div>}>
+                <StaffFnbPage />
               </Suspense>
             }
           />
