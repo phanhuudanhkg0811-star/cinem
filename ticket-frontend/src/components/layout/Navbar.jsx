@@ -195,7 +195,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       top: 'calc(100% + 8px)',
                       right: 0,
                       width: 240,
-                      background: 'var(--card-bg, #16181f)',
+                      background: 'var(--surface)',
                       backdropFilter: 'blur(16px)',
                       WebkitBackdropFilter: 'blur(16px)',
                       border: '1px solid var(--line)',
@@ -213,8 +213,8 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       style={{
                         padding: '10px 12px',
                         borderRadius: 10,
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.04)',
+                        background: 'color-mix(in srgb, var(--text) 4%, transparent)',
+                        border: '1px solid var(--line)',
                         marginBottom: 4
                       }}
                     >
@@ -379,7 +379,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         boxSizing: 'border-box',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <Icon name="ticket" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
@@ -407,7 +407,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         boxSizing: 'border-box',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <Icon name="popcorn" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
@@ -435,7 +435,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         boxSizing: 'border-box',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -467,7 +467,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         textAlign: 'left',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <Icon name="edit" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
@@ -577,7 +577,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
               style={{
                 padding: '12px 14px',
                 borderRadius: 12,
-                background: 'rgba(255, 255, 255, 0.03)',
+                background: 'color-mix(in srgb, var(--text) 4%, transparent)',
                 border: '1px solid var(--line)',
                 marginBottom: 6
               }}

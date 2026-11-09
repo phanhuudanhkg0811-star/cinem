@@ -10,6 +10,15 @@
   --emerald: #10B981;
   --amber: #F59E0B;
   --crimson: #EF4444;
+  /* readable accent inks (overridden in light theme) */
+  --ink-amber: #f59e0b;
+  --ink-amber-bright: #fbbf24;
+  --ink-pink: #f472b6;
+  --ink-red: #f87171;
+  --ink-blue: #60a5fa;
+  --ink-sky: #38bdf8;
+  --ink-green: #34d399;
+  --ink-faint: rgba(255, 255, 255, 0.2);
   /* categorical chart slots, validated as an ordered set against --surface (dataviz palette check) */
   --viz-cat-1: #3987e5;
   --viz-cat-2: #d95926;
@@ -32,6 +41,14 @@
   --muted: #556072;
   --gold: #B87D14;
   --gold-ink: #FFFFFF;
+  --ink-amber: #8a5300;
+  --ink-amber-bright: #8a5300;
+  --ink-pink: #be185d;
+  --ink-red: #b91c1c;
+  --ink-blue: #1d4ed8;
+  --ink-sky: #0369a1;
+  --ink-green: #047857;
+  --ink-faint: #667085;
   --viz-cat-1: #2a78d6;
   --viz-cat-2: #eb6834;
   --viz-cat-3: #1baf7a;
@@ -2206,7 +2223,7 @@ footer {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(15, 18, 26, 0.88);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);
@@ -2251,8 +2268,8 @@ footer {
 
 .booking-back-btn:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  border-color: var(--line);
 }
 
 .booking-movie-meta {
@@ -2287,7 +2304,7 @@ footer {
   padding: 1px 6px;
   border-radius: 4px;
   background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
+  color: var(--ink-red);
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
@@ -2337,7 +2354,7 @@ footer {
 .booking-timer-pill.warning {
   background: rgba(239, 68, 68, 0.18);
   border: 1.5px solid #ef4444;
-  color: #f87171;
+  color: var(--ink-red);
   animation: pulse 1s infinite;
 }
 
@@ -2436,4 +2453,9 @@ footer {
     padding: 4px 10px;
     font-size: 12px;
   }
+}
+
+/* Light theme: booking header legibility */
+:root[data-theme="light"] .booking-step-arrow {
+  opacity: 0.85;
 }

@@ -253,7 +253,7 @@ export function FnbReceiptModal({ order, onClose }) {
                   includeMargin={false}
                 />
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8, letterSpacing: '0.5px' }}>
+              <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 8, letterSpacing: '0.5px' }}>
                 QUÉT TẠI MÁY ĐỌC QUẦY CONCESSION
               </span>
             </div>
@@ -354,7 +354,7 @@ export function FnbReceiptModal({ order, onClose }) {
                 <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#e2e8f0' }}>Tổng thanh toán:</span>
                 <span style={{ color: '#fbbf24', fontSize: '1.3rem', fontWeight: 800 }}>{formatPrice(order.totalAmount)}</span>
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', textAlign: 'right', marginTop: 4 }}>
+              <div style={{ fontSize: '0.75rem', color: '#94a3b8', textAlign: 'right', marginTop: 4 }}>
                 Phương thức: <strong style={{ color: '#94a3b8' }}>{order.paymentMethod || 'MOMO'}</strong>
               </div>
             </div>
@@ -391,7 +391,7 @@ export function FnbReceiptModal({ order, onClose }) {
               textAlign: 'center',
               borderTop: '1px solid rgba(255, 255, 255, 0.06)',
               fontSize: '0.75rem',
-              color: '#64748b'
+              color: '#94a3b8'
             }}
           >
             Cinem Luxe Cinema &bull; Hệ Thống Rạp Chiếu Phim Đẳng Cấp
