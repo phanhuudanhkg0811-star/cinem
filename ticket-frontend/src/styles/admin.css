@@ -443,6 +443,18 @@
   border-color: color-mix(in srgb, var(--amber) 50%, transparent);
 }
 
+/* Emerald and amber are dark-theme tokens and fade on the light surface:
+   darken the movie, room and pricing-rule badges so the label stays readable. */
+[data-theme="light"] .status-NOW_SHOWING,
+[data-theme="light"] .status-ACTIVE {
+  color: color-mix(in oklab, var(--emerald) 62%, black);
+}
+
+[data-theme="light"] .status-COMING_SOON,
+[data-theme="light"] .status-MAINTENANCE {
+  color: color-mix(in oklab, var(--amber) 62%, black);
+}
+
 .room-modal {
   width: min(980px, calc(100% - 32px));
   max-height: calc(100vh - 32px);
