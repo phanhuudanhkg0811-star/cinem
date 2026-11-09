@@ -825,3 +825,113 @@
   }
 }
 
+
+/* ==========================================================================
+   Light theme contrast adjustments
+   (the metal member card face and the redeem modal stay dark on purpose)
+   ========================================================================== */
+:root[data-theme="light"] .member-title {
+  background: linear-gradient(135deg, var(--text) 30%, var(--muted) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+:root[data-theme="light"] .tier-progress-card,
+:root[data-theme="light"] .reward-card,
+:root[data-theme="light"] .txns-history-card,
+:root[data-theme="light"] .member-voucher-ticket {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 4px 18px rgba(11, 15, 25, 0.07);
+}
+
+:root[data-theme="light"] .txn-row {
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+:root[data-theme="light"] .progress-track {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+:root[data-theme="light"] .tier-benefits-list,
+:root[data-theme="light"] .voucher-ticket-actions {
+  border-color: var(--line);
+}
+
+:root[data-theme="light"] .tier-progress-badge {
+  color: #8a5300;
+}
+
+:root[data-theme="light"] .progress-caption,
+:root[data-theme="light"] .reward-card-desc,
+:root[data-theme="light"] .reward-cost-badge small,
+:root[data-theme="light"] .txn-time,
+:root[data-theme="light"] .txns-empty-state,
+:root[data-theme="light"] .voucher-ticket-meta {
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .benefit-item,
+:root[data-theme="light"] .voucher-ticket-desc {
+  color: var(--text);
+}
+
+:root[data-theme="light"] .benefit-icon {
+  color: #15803d;
+}
+
+:root[data-theme="light"] .reward-card-title,
+:root[data-theme="light"] .txn-reason {
+  color: var(--text);
+}
+
+:root[data-theme="light"] .reward-badge-tag,
+:root[data-theme="light"] .reward-cost-badge {
+  color: #8a5300;
+}
+
+:root[data-theme="light"] .reward-badge-tag {
+  background: rgba(184, 125, 20, 0.12);
+  border-color: rgba(184, 125, 20, 0.4);
+}
+
+:root[data-theme="light"] .txn-delta-badge.earned {
+  color: #15803d;
+}
+
+:root[data-theme="light"] .txn-delta-badge.spent {
+  color: #b91c1c;
+}
+
+:root[data-theme="light"] .voucher-ticket-badge {
+  color: #047857;
+}
+
+:root[data-theme="light"] .voucher-ticket-code,
+:root[data-theme="light"] .btn-copy-voucher {
+  color: #8a5300;
+}
+
+:root[data-theme="light"] .member-tab-btn {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+:root[data-theme="light"] .member-tab-btn:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+:root[data-theme="light"] .member-tab-btn.active {
+  color: #8a5300;
+}
+
+:root[data-theme="light"] .btn-redeem:disabled {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--muted);
+}
+
+/* Redeem modal is an always-dark dialog: give inherited text a light colour */
+.redeem-modal-dialog {
+  color: #f8fafc;
+}

@@ -349,7 +349,7 @@ export function FnbSelectionPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #0b0d13)', color: 'var(--text)', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', display: 'flex', flexDirection: 'column' }}>
       {/* Top Bar Header */}
       <header className="booking-header">
         <div className="booking-header-wrap">
@@ -416,7 +416,7 @@ export function FnbSelectionPage() {
                   padding: 0
                 }}
               >
-                <span className="booking-step-num" style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#34d399' }}>
+                <span className="booking-step-num" style={{ background: 'rgba(16, 185, 129, 0.2)', color: 'var(--ink-green)' }}>
                   ✓
                 </span>
                 <span>Ghế ({selectedSeats.length})</span>
@@ -430,7 +430,7 @@ export function FnbSelectionPage() {
               </span>
               <span className="booking-step-arrow">&rarr;</span>
               <span className="booking-step-item" style={{ color: 'var(--muted)' }}>
-                <span className="booking-step-num" style={{ background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)' }}>
+                <span className="booking-step-num" style={{ background: 'color-mix(in srgb, var(--text) 8%, transparent)', color: 'var(--muted)' }}>
                   3
                 </span>
                 <span>Thanh toán</span>
@@ -454,7 +454,7 @@ export function FnbSelectionPage() {
               style={{
                 textAlign: 'center',
                 padding: '60px 24px',
-                background: 'rgba(255, 255, 255, 0.02)',
+                background: 'color-mix(in srgb, var(--text) 2%, transparent)',
                 borderRadius: 20,
                 border: '1px solid var(--line)',
                 maxWidth: 540,
@@ -499,7 +499,7 @@ export function FnbSelectionPage() {
                   style={{
                     padding: '16px 20px',
                     borderRadius: 16,
-                    background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.08) 0%, rgba(22, 31, 48, 0.6) 100%)',
+                    background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.08) 0%, color-mix(in srgb, var(--surface) 60%, transparent) 100%)',
                     border: '1px solid rgba(229, 169, 60, 0.25)',
                     display: 'flex',
                     alignItems: 'center',
@@ -539,7 +539,7 @@ export function FnbSelectionPage() {
                     className="btn btn-ghost btn-sm"
                     onClick={handleSkipFnb}
                     style={{
-                      borderColor: 'rgba(255, 255, 255, 0.15)',
+                      borderColor: 'color-mix(in srgb, var(--text) 15%, transparent)',
                       color: 'var(--text)',
                       flexShrink: 0
                     }}
@@ -567,7 +567,7 @@ export function FnbSelectionPage() {
                         fontWeight: 700,
                         cursor: 'pointer',
                         transition: 'all 0.2s ease',
-                        background: selectedCategory === tab.key ? 'var(--gold)' : 'rgba(255, 255, 255, 0.05)',
+                        background: selectedCategory === tab.key ? 'var(--gold)' : 'color-mix(in srgb, var(--text) 5%, transparent)',
                         color: selectedCategory === tab.key ? '#000' : 'var(--muted)',
                         border: selectedCategory === tab.key ? '1px solid var(--gold)' : '1px solid var(--line)'
                       }}
@@ -593,7 +593,7 @@ export function FnbSelectionPage() {
                         <div
                           key={item.id}
                           style={{
-                            background: isSelected ? 'rgba(229, 169, 60, 0.06)' : 'rgba(255, 255, 255, 0.02)',
+                            background: isSelected ? 'rgba(229, 169, 60, 0.06)' : 'color-mix(in srgb, var(--text) 2%, transparent)',
                             borderRadius: 16,
                             border: isSelected ? '1.5px solid var(--gold)' : '1px solid var(--line)',
                             padding: 16,
@@ -649,7 +649,7 @@ export function FnbSelectionPage() {
                                 justifyContent: 'space-between',
                                 marginTop: 14,
                                 paddingTop: 12,
-                                borderTop: '1px solid rgba(255, 255, 255, 0.06)'
+                                borderTop: '1px solid color-mix(in srgb, var(--text) 6%, transparent)'
                               }}
                             >
                               <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--gold)', fontFeatureSettings: "'tnum' on" }}>
@@ -661,7 +661,7 @@ export function FnbSelectionPage() {
                                 style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  background: 'rgba(255, 255, 255, 0.06)',
+                                  background: 'color-mix(in srgb, var(--text) 6%, transparent)',
                                   borderRadius: 999,
                                   padding: 3,
                                   border: '1px solid var(--line)'
@@ -679,7 +679,7 @@ export function FnbSelectionPage() {
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    color: qty > 0 ? 'var(--text)' : 'rgba(255, 255, 255, 0.2)',
+                                    color: qty > 0 ? 'var(--text)' : 'var(--ink-faint)',
                                     cursor: qty > 0 ? 'pointer' : 'not-allowed',
                                     fontSize: 16,
                                     fontWeight: 700
@@ -740,7 +740,7 @@ export function FnbSelectionPage() {
               >
                 <div
                   style={{
-                    background: 'rgba(255, 255, 255, 0.02)',
+                    background: 'color-mix(in srgb, var(--text) 2%, transparent)',
                     borderRadius: 20,
                     border: '1px solid var(--line)',
                     padding: 24,
@@ -848,7 +848,7 @@ export function FnbSelectionPage() {
                           color: 'var(--muted)',
                           padding: '10px 12px',
                           borderRadius: 8,
-                          background: 'rgba(255, 255, 255, 0.02)',
+                          background: 'color-mix(in srgb, var(--text) 2%, transparent)',
                           border: '1px dashed var(--line)'
                         }}
                       >
@@ -985,7 +985,7 @@ export function FnbSelectionPage() {
 
                 {/* Assurance note */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', color: 'var(--muted)', fontSize: 12 }}>
-                  <Icon name="shield-check" style={{ width: 18, height: 18, color: '#34d399' }} />
+                  <Icon name="shield-check" style={{ width: 18, height: 18, color: 'var(--ink-green)' }} />
                   <span>Cam kết bảo mật giao dịch & hoàn tiền nếu có lỗi hệ thống.</span>
                 </div>
               </div>
@@ -1023,7 +1023,7 @@ export function FnbSelectionPage() {
               maxHeight: 'min(88vh, 740px)',
               margin: 'auto',
               borderRadius: 20,
-              background: 'var(--surface, #161f30)',
+              background: 'var(--surface)',
               border: '1px solid var(--line)',
               overflow: 'hidden',
               boxShadow: '0 24px 60px rgba(0, 0, 0, 0.75)',
@@ -1040,7 +1040,7 @@ export function FnbSelectionPage() {
                 padding: '14px 20px',
                 borderBottom: '1px solid var(--line)',
                 flexShrink: 0,
-                background: 'rgba(255, 255, 255, 0.02)'
+                background: 'color-mix(in srgb, var(--text) 2%, transparent)'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1101,7 +1101,7 @@ export function FnbSelectionPage() {
                   style={{
                     padding: '12px 14px',
                     borderRadius: 12,
-                    background: 'rgba(255, 255, 255, 0.03)',
+                    background: 'color-mix(in srgb, var(--text) 3%, transparent)',
                     border: '1px solid var(--line)'
                   }}
                 >
@@ -1128,7 +1128,7 @@ export function FnbSelectionPage() {
                       style={{
                         padding: '12px 14px',
                         borderRadius: 12,
-                        background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.15), rgba(0, 0, 0, 0.3))',
+                        background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.15), color-mix(in srgb, var(--bg) 40%, transparent))',
                         border: '1px solid var(--gold)',
                         display: 'flex',
                         alignItems: 'center',
@@ -1167,7 +1167,7 @@ export function FnbSelectionPage() {
                             height: 42,
                             padding: '0 14px',
                             borderRadius: 8,
-                            background: 'rgba(255, 255, 255, 0.05)',
+                            background: 'color-mix(in srgb, var(--text) 5%, transparent)',
                             border: formErrors.fullName ? '1px solid #ef4444' : '1px solid var(--line)',
                             color: 'var(--text)',
                             fontSize: 13
@@ -1188,7 +1188,7 @@ export function FnbSelectionPage() {
                               height: 42,
                               padding: '0 14px',
                               borderRadius: 8,
-                              background: 'rgba(255, 255, 255, 0.05)',
+                              background: 'color-mix(in srgb, var(--text) 5%, transparent)',
                               border: formErrors.phoneNumber ? '1px solid #ef4444' : '1px solid var(--line)',
                               color: 'var(--text)',
                               fontSize: 13
@@ -1208,7 +1208,7 @@ export function FnbSelectionPage() {
                               height: 42,
                               padding: '0 14px',
                               borderRadius: 8,
-                              background: 'rgba(255, 255, 255, 0.05)',
+                              background: 'color-mix(in srgb, var(--text) 5%, transparent)',
                               border: formErrors.email ? '1px solid #ef4444' : '1px solid var(--line)',
                               color: 'var(--text)',
                               fontSize: 13
@@ -1242,7 +1242,7 @@ export function FnbSelectionPage() {
                             padding: '12px 8px',
                             borderRadius: 10,
                             border: isPicked ? '1.5px solid var(--gold)' : '1px solid var(--line)',
-                            background: isPicked ? 'rgba(229, 169, 60, 0.1)' : 'rgba(255, 255, 255, 0.03)',
+                            background: isPicked ? 'rgba(229, 169, 60, 0.1)' : 'color-mix(in srgb, var(--text) 3%, transparent)',
                             cursor: 'pointer',
                             textAlign: 'center',
                             transition: 'all 0.15s ease'
@@ -1288,7 +1288,7 @@ export function FnbSelectionPage() {
                             padding: '6px 10px',
                             borderRadius: 8,
                             border: couponTab === 'INPUT' ? '1px solid var(--gold)' : '1px solid var(--line)',
-                            background: couponTab === 'INPUT' ? 'rgba(229, 169, 60, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+                            background: couponTab === 'INPUT' ? 'rgba(229, 169, 60, 0.15)' : 'color-mix(in srgb, var(--text) 3%, transparent)',
                             color: couponTab === 'INPUT' ? 'var(--gold)' : 'var(--muted)',
                             fontSize: 12,
                             fontWeight: 700,
@@ -1306,7 +1306,7 @@ export function FnbSelectionPage() {
                             padding: '6px 10px',
                             borderRadius: 8,
                             border: couponTab === 'LIST' ? '1px solid var(--gold)' : '1px solid var(--line)',
-                            background: couponTab === 'LIST' ? 'rgba(229, 169, 60, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+                            background: couponTab === 'LIST' ? 'rgba(229, 169, 60, 0.15)' : 'color-mix(in srgb, var(--text) 3%, transparent)',
                             color: couponTab === 'LIST' ? 'var(--gold)' : 'var(--muted)',
                             fontSize: 12,
                             fontWeight: 700,
@@ -1358,7 +1358,7 @@ export function FnbSelectionPage() {
                                 height: 42,
                                 padding: '0 14px',
                                 borderRadius: 8,
-                                background: 'rgba(255, 255, 255, 0.05)',
+                                background: 'color-mix(in srgb, var(--text) 5%, transparent)',
                                 border: couponError ? '1px solid #ef4444' : '1px solid var(--line)',
                                 color: 'var(--text)',
                                 fontSize: 13,
@@ -1420,7 +1420,7 @@ export function FnbSelectionPage() {
                                   style={{
                                     padding: '10px 12px',
                                     borderRadius: 8,
-                                    background: 'rgba(255, 255, 255, 0.03)',
+                                    background: 'color-mix(in srgb, var(--text) 3%, transparent)',
                                     border: '1px solid var(--line)',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -1487,10 +1487,10 @@ export function FnbSelectionPage() {
                     >
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontWeight: 800, fontSize: 13, color: '#10b981', letterSpacing: '0.05em' }}>
+                          <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--ink-green)', letterSpacing: '0.05em' }}>
                             {appliedCoupon.code}
                           </span>
-                          <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: '#10b981', color: '#000', fontWeight: 800 }}>
+                          <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'var(--ink-green)', color: '#000', fontWeight: 800 }}>
                             ĐÃ ÁP DỤNG
                           </span>
                         </div>
@@ -1515,7 +1515,7 @@ export function FnbSelectionPage() {
                   style={{
                     padding: '12px 14px',
                     borderRadius: 12,
-                    background: 'rgba(0, 0, 0, 0.25)',
+                    background: 'color-mix(in srgb, var(--bg) 50%, transparent)',
                     border: '1px solid var(--line)',
                     display: 'flex',
                     flexDirection: 'column',
@@ -1534,7 +1534,7 @@ export function FnbSelectionPage() {
                     </div>
                   )}
                   {appliedCoupon && appliedCoupon.discountAmount > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', fontWeight: 600 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-green)', fontWeight: 600 }}>
                       <span>Ưu đãi voucher ({appliedCoupon.code}):</span>
                       <span>-{vnd(appliedCoupon.discountAmount)}</span>
                     </div>
@@ -1548,7 +1548,7 @@ export function FnbSelectionPage() {
                   flexShrink: 0,
                   padding: '14px 20px 16px',
                   borderTop: '1px solid var(--line)',
-                  background: 'rgba(15, 23, 42, 0.95)',
+                  background: 'color-mix(in srgb, var(--surface) 95%, transparent)',
                   backdropFilter: 'blur(10px)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -1570,7 +1570,7 @@ export function FnbSelectionPage() {
                       <span
                         style={{
                           fontSize: 11,
-                          color: '#10b981',
+                          color: 'var(--ink-green)',
                           background: 'rgba(16, 185, 129, 0.12)',
                           border: '1px solid rgba(16, 185, 129, 0.25)',
                           padding: '1px 6px',
@@ -1637,7 +1637,7 @@ export function FnbSelectionPage() {
               maxHeight: 'min(88vh, 720px)',
               margin: 'auto',
               borderRadius: 20,
-              background: 'var(--surface, #161f30)',
+              background: 'var(--surface)',
               border: '1px solid var(--line)',
               overflowY: 'auto',
               boxShadow: '0 24px 60px rgba(0, 0, 0, 0.75)',
@@ -1651,7 +1651,7 @@ export function FnbSelectionPage() {
                 height: 64,
                 borderRadius: '50%',
                 background: 'rgba(16, 185, 129, 0.15)',
-                color: '#10b981',
+                color: 'var(--ink-green)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1700,7 +1700,7 @@ export function FnbSelectionPage() {
                 Đã thanh toán:{' '}
                 <strong style={{ color: 'var(--gold)', fontSize: 15 }}>{vnd(bookingResult.totalAmount)}</strong>
                 {bookingResult.discountAmount > 0 && (
-                  <span style={{ color: '#10b981', fontSize: 12, marginLeft: 6 }}>
+                  <span style={{ color: 'var(--ink-green)', fontSize: 12, marginLeft: 6 }}>
                     (Tiết kiệm {vnd(bookingResult.discountAmount)})
                   </span>
                 )}
@@ -1746,7 +1746,7 @@ export function FnbSelectionPage() {
         >
           <div
             style={{
-              background: '#161f30',
+              background: 'var(--surface)',
               border: '1px solid var(--line)',
               borderRadius: 20,
               padding: 32,

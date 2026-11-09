@@ -372,7 +372,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                       />
                     </div>
                     {formErrors.fullName && (
-                      <span style={{ color: '#f87171', fontSize: 11 }}>{formErrors.fullName}</span>
+                      <span style={{ color: 'var(--ink-red)', fontSize: 11 }}>{formErrors.fullName}</span>
                     )}
                   </div>
 
@@ -388,7 +388,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                       />
                     </div>
                     {formErrors.phoneNumber && (
-                      <span style={{ color: '#f87171', fontSize: 11 }}>{formErrors.phoneNumber}</span>
+                      <span style={{ color: 'var(--ink-red)', fontSize: 11 }}>{formErrors.phoneNumber}</span>
                     )}
                   </div>
 
@@ -404,7 +404,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                       />
                     </div>
                     {formErrors.email && (
-                      <span style={{ color: '#f87171', fontSize: 11 }}>{formErrors.email}</span>
+                      <span style={{ color: 'var(--ink-red)', fontSize: 11 }}>{formErrors.email}</span>
                     )}
                   </div>
                 </div>
@@ -444,7 +444,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                     M
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>Ví MoMo</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Ví MoMo</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                       Thanh toán an toàn, quét mã tiện lợi qua MoMo
                     </div>
@@ -479,7 +479,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#34d399' }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-green)' }}>
                         🎉 Mã: {appliedCoupon.code} (-{vnd(appliedCoupon.discountAmount)})
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>
@@ -492,7 +492,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                       style={{
                         background: 'none',
                         border: 'none',
-                        color: '#f87171',
+                        color: 'var(--ink-red)',
                         fontSize: 12,
                         cursor: 'pointer',
                         fontWeight: 600
@@ -530,7 +530,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                   </form>
                 )}
                 {couponError && (
-                  <div style={{ color: '#f87171', fontSize: 12, marginTop: 6 }}>
+                  <div style={{ color: 'var(--ink-red)', fontSize: 12, marginTop: 6 }}>
                     {couponError}
                   </div>
                 )}
@@ -544,7 +544,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                     borderRadius: 10,
                     background: 'rgba(239, 68, 68, 0.15)',
                     border: '1px solid rgba(239, 68, 68, 0.4)',
-                    color: '#fca5a5',
+                    color: 'var(--ink-red)',
                     fontSize: 13,
                     marginBottom: 14
                   }}
@@ -562,7 +562,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                   <span>{vnd(subtotal)}</span>
                 </div>
                 {discountAmount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#34d399' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--ink-green)' }}>
                     <span>Giảm giá ({appliedCoupon?.code})</span>
                     <span>-{vnd(discountAmount)}</span>
                   </div>
@@ -652,7 +652,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
                 <span style={{ color: 'var(--muted)' }}>Hình thức:</span>
-                <span style={{ color: '#ec4899', fontWeight: 700 }}>MoMo E-Wallet</span>
+                <span style={{ color: 'var(--ink-pink)', fontWeight: 700 }}>MoMo E-Wallet</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 8 }}>
                 <span style={{ fontWeight: 700 }}>Tổng tiền đã thanh toán:</span>
