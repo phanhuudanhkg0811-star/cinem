@@ -11,6 +11,7 @@ import { AdminRoute } from './AdminRoute'
 import { StaffRoute } from './StaffRoute'
 import { AdminLayout } from '../components/admin/AdminLayout'
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage'
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage'
 import { AdminMoviesPage } from '../pages/admin/AdminMoviesPage'
 import { AdminGenresPage } from '../pages/admin/AdminGenresPage'
 import { AdminRoomsPage } from '../pages/admin/AdminRoomsPage'
@@ -43,7 +44,8 @@ export function AppRoutes() {
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/admin" element={<AdminRoute />}>
         <Route element={<AdminLayout />}>
-          <Route index element={<Navigate to="movies" replace />} />
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboardPage />} />
           <Route path="movies" element={<AdminMoviesPage />} />
           <Route path="genres" element={<AdminGenresPage />} />
           <Route path="rooms" element={<AdminRoomsPage />} />

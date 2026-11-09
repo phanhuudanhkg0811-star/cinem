@@ -8,7 +8,7 @@ import '../../styles/admin.css'
 // Admins land in the admin shell; staff only have the gate check-in station (UC15).
 function homeFor(role, from) {
   if (role === 'ROLE_ADMIN') {
-    return from && (from.startsWith('/admin') || from.startsWith('/staff')) ? from : '/admin/movies'
+    return from && (from.startsWith('/admin') || from.startsWith('/staff')) ? from : '/admin/dashboard'
   }
   return from && from.startsWith('/staff') ? from : STAFF_HOME
 }

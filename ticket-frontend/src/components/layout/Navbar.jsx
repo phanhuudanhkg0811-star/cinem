@@ -252,7 +252,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                     {/* Admin Dashboard Link */}
                     {user?.role === 'ROLE_ADMIN' && (
                       <Link
-                        to="/admin/movies"
+                        to="/admin/dashboard"
                         onClick={() => setIsDropdownOpen(false)}
                         style={{
                           display: 'flex',
