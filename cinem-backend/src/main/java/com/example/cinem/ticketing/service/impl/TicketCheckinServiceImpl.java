@@ -4,6 +4,7 @@ import com.example.cinem.catalog.entity.Showtime;
 import com.example.cinem.common.audit.AuditLogWriter;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
+import com.example.cinem.pos.entity.FnbOrder;
 import com.example.cinem.pos.repository.FnbOrderRepository;
 import com.example.cinem.ticketing.dto.CheckinOutcome;
 import com.example.cinem.ticketing.dto.CheckinResultDTO;
@@ -146,13 +147,15 @@ public class TicketCheckinServiceImpl implements TicketCheckinService {
         ticketRepository.save(ticket);
 
         audit("TICKET_CHECKIN", CheckinOutcome.ADMITTED, ticket, method, gateId, staffId);
+        Optional<FnbOrder> fnbOrder = fnbOrderRepository.findByBookingOrderId(order.get().getId());
         return new CheckinResultDTO(
                 CheckinOutcome.ADMITTED,
                 true,
                 CheckinOutcome.ADMITTED.getDefaultMessage(),
                 method,
                 ticketInfo(ticket, order.get()),
-                fnbLines(order.get()),
+                fnbLines(fnbOrder),
+                fnbPickupInfo(fnbOrder),
                 now,
                 staffName(staffId));
     }
@@ -171,9 +174,12 @@ public class TicketCheckinServiceImpl implements TicketCheckinService {
                                   Instant previousCheckedInAt, String previousStaffName) {
         audit("TICKET_CHECKIN_DENIED", outcome, ticket, method, gateId, staffId);
         CheckinResultDTO.TicketInfo info = ticket == null ? null : ticketInfo(ticket, order);
-        List<CheckinResultDTO.FnbLine> lines = order == null ? List.of() : fnbLines(order);
-        return new CheckinResultDTO(outcome, false, message, method, info, lines,
-                previousCheckedInAt, previousStaffName);
+        // Handover is independent of admission (UC16 R6), so the F&B state is reported on denials too.
+        Optional<FnbOrder> fnbOrder = order == null
+                ? Optional.empty()
+                : fnbOrderRepository.findByBookingOrderId(order.getId());
+        return new CheckinResultDTO(outcome, false, message, method, info, fnbLines(fnbOrder),
+                fnbPickupInfo(fnbOrder), previousCheckedInAt, previousStaffName);
     }
 
     private void audit(String action, CheckinOutcome outcome, Ticket ticket, String method,
@@ -200,12 +206,22 @@ public class TicketCheckinServiceImpl implements TicketCheckinService {
                 order == null ? null : customerName(order));
     }
 
-    private List<CheckinResultDTO.FnbLine> fnbLines(BookingOrder order) {
-        return fnbOrderRepository.findByBookingOrderId(order.getId())
-                .map(fnbOrder -> fnbOrder.getOrderLines().stream()
+    private List<CheckinResultDTO.FnbLine> fnbLines(Optional<FnbOrder> fnbOrder) {
+        return fnbOrder
+                .map(o -> o.getOrderLines().stream()
                         .map(line -> new CheckinResultDTO.FnbLine(line.getFnbItem().getItemName(), line.getQuantity()))
                         .toList())
                 .orElse(List.of());
+    }
+
+    private CheckinResultDTO.FnbPickupInfo fnbPickupInfo(Optional<FnbOrder> fnbOrder) {
+        return fnbOrder
+                .map(o -> new CheckinResultDTO.FnbPickupInfo(
+                        o.getPosReceiptCode(),
+                        o.getFulfillmentStatus(),
+                        o.getFulfilledAt(),
+                        o.getStaff() == null ? null : o.getStaff().getFullName()))
+                .orElse(null);
     }
 
     private String customerName(BookingOrder order) {

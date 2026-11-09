@@ -280,28 +280,6 @@ public class FnbServiceImpl implements FnbService {
         return mapToOrderResponse(order, customerName, customerPhone, guestEmail, subtotal, null);
     }
 
-    @Override
-    @Transactional
-    public FnbOrderResponse fulfillOrder(String receiptCode, Long staffId) {
-        FnbOrder order = fnbOrderRepository.findByPosReceiptCode(receiptCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng bắp nước với mã: " + receiptCode));
-
-        order.setFulfillmentStatus("FULFILLED");
-        if (staffId != null) {
-            order.setStaff(userRepository.findById(staffId).orElse(null));
-        }
-
-        FnbOrder updated = fnbOrderRepository.save(order);
-        log.info("FnbOrder #{} fulfilled by staff {}", receiptCode, staffId);
-
-        String customerName = updated.getUser() != null ? updated.getUser().getFullName() : updated.getGuestName();
-        String customerPhone = updated.getUser() != null ? updated.getUser().getPhoneNumber() : updated.getGuestPhone();
-        String customerEmail = updated.getUser() != null ? updated.getUser().getEmail() : updated.getGuestEmail();
-        int subtotal = updated.getTotalAmount() + updated.getDiscountAmount();
-
-        return mapToOrderResponse(updated, customerName, customerPhone, customerEmail, subtotal, null);
-    }
-
     private FnbItemResponse mapToItemResponse(FnbItem item) {
         return new FnbItemResponse(
                 item.getId(),

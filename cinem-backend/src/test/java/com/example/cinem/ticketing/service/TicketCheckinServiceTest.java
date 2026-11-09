@@ -86,7 +86,7 @@ class TicketCheckinServiceTest {
                 .totalAmount(140000).build();
 
         FnbItem popcorn = FnbItem.builder().id(1L).itemName("Combo Bắp Nước").unitPrice(89000).build();
-        FnbOrder fnbOrder = FnbOrder.builder().id(9L).bookingOrderId(100L)
+        FnbOrder fnbOrder = FnbOrder.builder().id(9L).bookingOrderId(100L).posReceiptCode("FNB-AAAA1111").fulfillmentStatus("PENDING")
                 .orderLines(List.of(FnbOrderLine.builder().fnbItem(popcorn).quantity(2).build())).build();
 
         lenient().when(ticketRepository.findByTicketUuidForUpdate(TICKET_UUID)).thenReturn(Optional.of(ticket));
@@ -128,6 +128,7 @@ class TicketCheckinServiceTest {
         assertThat(result.ticket().roomType()).isEqualTo("ROOM_IMAX");
         assertThat(result.ticket().customerName()).isEqualTo("Nguyễn Văn An");
         assertThat(result.fnbLines()).containsExactly(new CheckinResultDTO.FnbLine("Combo Bắp Nước", 2));
+        assertThat(result.fnbOrder()).isEqualTo(new CheckinResultDTO.FnbPickupInfo("FNB-AAAA1111", "PENDING", null, null));
         verify(ticketRepository).save(ticket);
         verify(auditLogWriter).record(eq(STAFF_ID), eq("TICKET_CHECKIN"), eq("tickets"),
                 eq(TICKET_UUID.toString()), anyString());
@@ -181,6 +182,8 @@ class TicketCheckinServiceTest {
         assertThat(result.checkedInAt()).isEqualTo(firstScan);
         assertThat(result.checkedInByName()).isEqualTo("Trần Soát Vé");
         assertThat(result.ticket().seatCode()).isEqualTo("A5");
+        // F&B handover stays available when admission is denied (UC16 R6)
+        assertThat(result.fnbOrder()).isEqualTo(new CheckinResultDTO.FnbPickupInfo("FNB-AAAA1111", "PENDING", null, null));
         assertThat(ticket.getCheckedInAt()).isEqualTo(firstScan);
         verify(ticketRepository, never()).save(any());
         verify(auditLogWriter).record(eq(STAFF_ID), eq("TICKET_CHECKIN_DENIED"), eq("tickets"),
