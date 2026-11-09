@@ -29,10 +29,10 @@
 | **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Dashboard doanh thu `/admin/dashboard` + Quản lý người dùng & phân quyền `/admin/users`) | 100% |
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
-* **12 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15` (**66.7%** số lượng UC).
-* **3 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%), `UC16` (~50%), `UC18` (~50%).
+* **13 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15`, `UC18` (**72.2%** số lượng UC).
+* **2 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%), `UC16` (~50%).
 * **3 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC17`.
-* **Ước tính tiến độ toàn dự án hiện tại:** **~76% khối lượng công việc**.
+* **Ước tính tiến độ toàn dự án hiện tại:** **~82% khối lượng công việc**.
 
 ---
 
@@ -291,10 +291,10 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
   - [x] Thuật toán sliding window tìm dãy N ghế trống liên kề tối ưu khoảng cách tới tâm màn hình
   - [x] Endpoint `POST /api/v1/showtimes/{id}/seats/auto-allocate` tích hợp tính giá động và Redis auto-lock
   - [x] Bảng chọn vé nhóm 2–8 người và tự động highlight cụm ghế tại sơ đồ ghế `SeatSelectionPage.jsx`
-- [ ] **UC18: Executive Dashboard & Phân quyền Admin** (~50%)
-  - [x] API thống kê doanh thu vé, F&B, tỷ lệ lấp đầy, top phim
-  - [x] Trang Dashboard trực quan hóa dữ liệu biểu đồ `recharts`
-  - [x] Trang quản lý người dùng và phân quyền `ROLE_STAFF` / `ROLE_ADMIN`
+- [x] **UC18: Executive Dashboard & Phân quyền Admin** (🟢 100%)
+  - [x] API thống kê doanh thu vé, F&B, tỷ lệ lấp đầy, top phim (`AnalyticsDashboardController`, `RevenueAnalyticsService`)
+  - [x] Trang Dashboard trực quan hóa dữ liệu biểu đồ `recharts` (`AdminDashboardPage.jsx`, KPI Cards, Revenue Chart)
+  - [x] Trang quản lý người dùng và phân quyền `ROLE_STAFF` / `ROLE_ADMIN` (`AdminUsersPage.jsx`, `UserRoleModal.jsx`, `UserManagementController`)
 - [ ] **UC17: AI Showtime Optimization (Tối ưu hóa lịch chiếu)**
   - [ ] Thuật toán dự báo tỷ lệ lấp đầy và prompt gợi ý lịch chiếu bằng Gemini AI
 
@@ -304,10 +304,10 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
 
 | Thành viên | Role chính | Use Cases đã hoàn thành | Use Cases phụ trách tiếp theo | Nhiệm vụ trọng tâm các giai đoạn tới |
 |:---|:---|:---:|:---:|:---|
-| **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC12`, `UC14` | **Hỗ trợ Code review, Optimize Catalog** | Hỗ trợ tối ưu hóa hiệu năng cơ sở dữ liệu, rà soát xung đột lịch chiếu và tham gia review code hệ thống. |
-| **Member 2** | **Core Backend Engineer** | `UC03`, `UC05`, `FnbHistory & Email BE` | **UC04 (Payment BE), UC15 (Checkin BE), UC08** | Xây dựng cổng thanh toán VNPAY/MoMo + Mock Payment Gateway; API kiểm tra và xác thực chữ ký soát vé QR; Thuật toán phân bổ vé nhóm ghế liền kề. |
-| **Member 3** | **Frontend / UI-UX Lead** | `UC01`, `UC02, UC03 (FE)`, `UC05` (Ticket Stub & Modals), `UC10 (FE)`, `UC13 (FE)` | **UC04 (Checkout UI), UC15 (Scan UI), UC16 (Staff POS), UC18 (Dashboard)** | Xây dựng trang thanh toán CheckoutPage, StaffCheckinPage (quét camera), StaffPosPage (giao diện POS cảm ứng), và AdminDashboard. |
-| **Member 4** | **AI & Business Logic Engineer** | `UC09`, `UC10 (BE)`, `UC13 (BE)` | **UC06 (RAG CinemBot), UC07 (AI Summary), UC17, UC18 (Analytics BE)** | Tích hợp Google Gemini 1.5 Flash + pgvector cho CinemBot RAG; Tóm tắt đánh giá phim bằng AI; APIs thống kê báo cáo doanh thu Dashboard. |
+| **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC12`, `UC14` | **Hỗ trợ Code review & DB Indexing** | Rà soát hiệu năng queries, tối ưu database indexing, kiểm tra xung đột lịch chiếu và tham gia review code hệ thống. |
+| **Member 2** | **Core Backend Engineer** | `UC03`, `UC05`, `UC08 (BE)`, `UC15 (BE)`, `FnbHistory & Email BE` | **UC04 (Payment BE Gateway), UC16 (POS Order BE)** | Xây dựng cổng thanh toán VNPAY/MoMo + Mock Payment Gateway (xử lý IPN/Webhook & chữ ký bảo mật checksum); API quản lý xuất kho/trả món tại quầy F&B. |
+| **Member 3** | **Frontend / UI-UX Lead** | `UC01`, `UC02, UC03 (FE)`, `UC05` (Ticket Stub & Modals), `UC08 (FE)`, `UC10 (FE)`, `UC13 (FE)`, `UC15 (FE)`, `UC18 (FE)` | **UC04 (Checkout Page FE), UC16 (Staff POS Touch UI)** | Xây dựng trang thanh toán chính thức Checkout/Payment Callback, và màn hình quầy bán bắp nước POS cảm ứng `StaffPosPage.jsx` cho nhân viên tại rạp. |
+| **Member 4** | **AI & Business Logic Engineer** | `UC09`, `UC10 (BE)`, `UC13 (BE)`, `UC18 (Analytics BE)` | **UC06 (RAG CinemBot), UC07 (AI Summary), UC17 (AI Scheduling)** | Tích hợp Google Gemini 1.5 Flash + PostgreSQL pgvector cho CinemBot RAG; Tóm tắt đánh giá phim bằng AI; Thuật toán ML/AI dự báo tỷ lệ lấp đầy và gợi ý xếp lịch chiếu. |
 
 ---
 
@@ -328,21 +328,19 @@ gantt
     UC09 Đánh giá phim bảo chứng người xem thực    :done, u9, 2026-11-04, 2026-11-06
     UC10 Hội viên, Tích điểm & Kho Voucher         :done, u10, 2026-11-05, 2026-11-06
     UC13 Bảng giá động & Phụ thu linh hoạt         :done, u13, 2026-11-05, 2026-11-06
+    UC08 Đặt vé nhóm ghế liền kề Contiguous        :done, u8, 2026-11-06, 2026-11-07
     UC15 Camera quét QR soát vé vào cửa (Staff)    :done, u15, 2026-11-06, 2026-11-08
+    UC18 Dashboard Doanh thu & Quản lý User RBAC   :done, u18, 2026-11-07, 2026-11-09
 
-    section Sprint 3 (Thanh Toán & Vận Hành Quầy)
-    UC04 Tích hợp Cổng VNPAY / MoMo / Mock Gateway :active, p1, 2026-11-06, 2026-11-12
-    UC04 Xây dựng Trang CheckoutPage & Success FE   :active, p2, 2026-11-07, 2026-11-13
+    section Sprint 3 (Thanh Toán & Vận Hành Quầy POS)
+    UC04 Tích hợp Cổng VNPAY / MoMo / Mock Gateway :active, p1, 2026-11-09, 2026-11-14
+    UC04 Trang Thanh toán Checkout & Callback FE   :active, p2, 2026-11-09, 2026-11-14
     UC16 Màn hình POS Bắp nước tại quầy (Staff)    :p9, 2026-11-12, 2026-11-18
 
-    section Sprint 4 (Trí Tuệ Nhân Tạo & Đặt Vé Nhóm)
+    section Sprint 4 (Trí Tuệ Nhân Tạo & Tối Ưu Lịch Chiếu)
     UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-16, 2026-11-23
-    UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-21, 2026-11-26
-    UC08 Đặt vé nhóm tự động phân bổ ghế liền kề   :p7, 2026-11-23, 2026-11-28
-
-    section Sprint 5 (Báo Cáo Quản Trị & Tối Ưu Lịch Chiếu)
-    UC18 Dashboard Báo cáo Doanh thu & Quản lý User:done, p13, 2026-11-27, 2026-12-04
-    UC17 Gợi ý lịch chiếu tối ưu AI                :p12, 2026-12-02, 2026-12-07
+    UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-20, 2026-11-25
+    UC17 AI Showtime Optimization (Gợi ý lịch)     :p12, 2026-11-24, 2026-11-30
 ```
 
 ---
