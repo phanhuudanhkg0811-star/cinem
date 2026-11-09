@@ -15,7 +15,7 @@ export function AdminLoginPage() {
 
   const existing = getUser()
   if (getToken() && existing && ALLOWED_ROLES.includes(existing.role)) {
-    return <Navigate to="/admin/movies" replace />
+    return <Navigate to="/admin/dashboard" replace />
   }
 
   const handleSubmit = async (e) => {
@@ -34,7 +34,7 @@ export function AdminLoginPage() {
         return
       }
       const from = location.state?.from
-      navigate(from && from.startsWith('/admin') ? from : '/admin/movies', { replace: true })
+      navigate(from && from.startsWith('/admin') ? from : '/admin/dashboard', { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {

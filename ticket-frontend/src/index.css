@@ -10,6 +10,12 @@
   --emerald: #10B981;
   --amber: #F59E0B;
   --crimson: #EF4444;
+  /* categorical chart slots, validated as an ordered set against --surface (dataviz palette check) */
+  --viz-cat-1: #3987e5;
+  --viz-cat-2: #d95926;
+  --viz-cat-3: #199e70;
+  --viz-cat-4: #c98500;
+  --viz-cat-5: #d55181;
   --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
   --body: "Be Vietnam Pro", system-ui, sans-serif;
   --gutter: clamp(16px, 4vw, 56px);
@@ -26,6 +32,11 @@
   --muted: #556072;
   --gold: #B87D14;
   --gold-ink: #FFFFFF;
+  --viz-cat-1: #2a78d6;
+  --viz-cat-2: #eb6834;
+  --viz-cat-3: #1baf7a;
+  --viz-cat-4: #eda100;
+  --viz-cat-5: #e87ba4;
   color-scheme: light;
 }
 
