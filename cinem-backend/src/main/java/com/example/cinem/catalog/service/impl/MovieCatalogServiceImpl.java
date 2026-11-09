@@ -22,6 +22,7 @@ import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ConflictException;
 import com.example.cinem.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -45,6 +46,7 @@ import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class MovieCatalogServiceImpl implements MovieCatalogService {
 
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -117,8 +119,28 @@ public class MovieCatalogServiceImpl implements MovieCatalogService {
         if (!from.isBefore(dayEnd)) {
             return List.of();
         }
-        return showtimeRepository.findForMovieBetween(movieId, from, dayEnd).stream()
-                .map(this::toShowtime)
+        List<Showtime> showtimes = showtimeRepository.findForMovieBetween(movieId, from, dayEnd);
+        if (showtimes.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> showtimeIds = showtimes.stream().map(Showtime::getId).toList();
+        Map<Long, Integer> bookedCounts = new HashMap<>();
+        try {
+            List<Object[]> rows = showtimeRepository.countActiveTicketsByShowtimeIds(showtimeIds);
+            for (Object[] r : rows) {
+                if (r[0] != null && r[1] != null) {
+                    Long stId = ((Number) r[0]).longValue();
+                    int count = ((Number) r[1]).intValue();
+                    bookedCounts.put(stId, count);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to query booked ticket counts for showtimes: {}", ex.getMessage());
+        }
+
+        return showtimes.stream()
+                .map(s -> toShowtime(s, bookedCounts.getOrDefault(s.getId(), 0)))
                 .toList();
     }
 
@@ -441,10 +463,17 @@ public class MovieCatalogServiceImpl implements MovieCatalogService {
     }
 
     private ShowtimeDTO toShowtime(Showtime s) {
+        return toShowtime(s, 0);
+    }
+
+    private ShowtimeDTO toShowtime(Showtime s, int bookedCount) {
+        int totalSeats = (s.getRoom() != null && s.getRoom().getTotalSeats() != null)
+                ? s.getRoom().getTotalSeats() : 40;
+        int availableSeats = Math.max(0, totalSeats - bookedCount);
         return new ShowtimeDTO(
                 s.getId(), s.getMovie().getId(), s.getRoom().getId(), s.getRoom().getName(),
                 formatOf(s.getRoom().getRoomType()), s.getStartTime(), s.getEndTime(),
-                s.getBasePrice(), s.getStatus());
+                s.getBasePrice(), s.getStatus(), totalSeats, availableSeats);
     }
 
     private static String formatOf(String roomType) {

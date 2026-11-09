@@ -63,6 +63,25 @@ export const ticketingService = {
   },
 
   /**
+   * Tự động tìm và phân bổ cụm ghế liền kề tối ưu cho nhóm khách (UC08)
+   * @param {number|string} showtimeId
+   * @param {Object} options { groupSize, preferredSeatType, clientToken, autoLock }
+   * @returns {Promise<Object>} { showtimeId, groupSize, allocatedSeats, totalSubtotal, lockExpiresAt, remainingSeconds, message }
+   */
+  async autoAllocateSeats(showtimeId, { groupSize, preferredSeatType = 'ANY', clientToken, autoLock = true } = {}) {
+    const response = await apiClient.post(`/v1/showtimes/${showtimeId}/seats/auto-allocate`, {
+      groupSize,
+      preferredSeatType,
+      clientToken,
+      autoLock
+    })
+    if (response.data && response.data.data) {
+      return response.data.data
+    }
+    return response.data
+  },
+
+  /**
    * Tạo đơn đặt vé và lưu vào Database, tự động chuyển trạng thái ghế sang BOOKED
    * và giải phóng các khóa ghế trên Redis.
    * @param {Object} payload { showtimeId, seatIds, clientToken, paymentMethod, guestName, guestEmail, guestPhone, fnbItems }

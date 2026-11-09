@@ -2198,3 +2198,242 @@ footer {
 .auth-form-card-enter {
   animation: pop 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* ==========================================================================
+   Booking Flow Responsive Header (SeatSelection & FnbSelection)
+   ========================================================================== */
+.booking-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(15, 18, 26, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+
+.booking-header-wrap {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.booking-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.booking-back-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.booking-back-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.booking-movie-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.booking-movie-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.booking-movie-title {
+  font-size: 16px;
+  font-weight: 800;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+  color: var(--text);
+}
+
+.booking-age-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.booking-movie-sub-row {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.booking-movie-sub-row span {
+  white-space: nowrap;
+}
+
+.booking-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.booking-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  transition: all 0.2s ease;
+}
+
+.booking-timer-pill.normal {
+  background: rgba(229, 169, 60, 0.12);
+  border: 1.5px solid var(--gold);
+  color: var(--gold);
+}
+
+.booking-timer-pill.warning {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1.5px solid #ef4444;
+  color: #f87171;
+  animation: pulse 1s infinite;
+}
+
+.booking-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.booking-step-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.booking-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.booking-step-arrow {
+  color: var(--muted);
+  opacity: 0.4;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.booking-header-logo {
+  font-size: 18px;
+  font-weight: 800;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1080px) {
+  .booking-movie-title {
+    max-width: 260px;
+  }
+  .booking-header-logo {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .booking-stepper {
+    display: none !important;
+  }
+  .booking-movie-title {
+    max-width: 220px;
+    font-size: 15px;
+  }
+  .booking-header-wrap {
+    padding: 0 16px;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .booking-header {
+    padding: 8px 0;
+  }
+  .booking-header-wrap {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .booking-back-btn {
+    padding: 6px 8px;
+  }
+  .booking-back-btn span {
+    display: none;
+  }
+  .booking-movie-title {
+    max-width: 160px;
+    font-size: 14px;
+  }
+  .booking-cinema-name {
+    display: none !important;
+  }
+  .booking-timer-label {
+    display: none;
+  }
+  .booking-timer-pill {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+}
