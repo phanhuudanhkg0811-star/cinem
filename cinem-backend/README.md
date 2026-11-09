@@ -40,7 +40,7 @@ src/main/java/com/example/cinem/
 │
 ├── pos/                     # 4.4 PointOfSale Bounded Context (UC16)
 │   ├── controller/          # FnbPosController
-│   ├── dto/                 # FnbItemDTO, PosOrderRequest, PosOrderResponseDTO, FulfillmentResultDTO
+│   ├── dto/                 # FnbItemDTO, PosOrderRequest, PosOrderResponseDTO
 │   ├── entity/              # FnbItem, FnbOrder, FnbOrderLine
 │   ├── repository/          # FnbItemRepository, FnbOrderRepository, FnbOrderLineRepository
 │   └── service/             # FnbPosService, InventoryService

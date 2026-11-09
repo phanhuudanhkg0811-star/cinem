@@ -64,6 +64,10 @@ public class FnbOrder {
     @Builder.Default
     private String fulfillmentStatus = "PENDING"; // PENDING, FULFILLED
 
+    /** Set when staff hand the order over; null while PENDING. */
+    @Column(name = "fulfilled_at")
+    private Instant fulfilledAt;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

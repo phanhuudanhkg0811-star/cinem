@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -37,6 +38,8 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     Optional<Ticket> findByTicketCode(String ticketCode);
 
     List<Ticket> findByBookingOrderId(Long bookingOrderId);
+
+    List<Ticket> findByBookingOrderIdIn(Collection<Long> bookingOrderIds);
 
     /** Row lock so two gates scanning the same ticket cannot both admit it (UC15). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

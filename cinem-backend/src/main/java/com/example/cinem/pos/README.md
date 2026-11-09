@@ -10,7 +10,6 @@ Covers **UC16: Manage F&B POS** (Concession counter operations and inventory man
   * `FnbPosController.java`: Mapped under `/api/v1/pos/fnb`:
     * `GET /menu`: Active concession menu (popcorn, soft drinks, combo packages).
     * `POST /orders`: Direct counter point-of-sale checkout (cash or card) for walk-in patrons.
-    * `POST /orders/{orderCode}/fulfill`: Pickup fulfillment verification for online pre-ordered combos.
     * `PATCH /items/{id}/stock`: Inventory stock adjustments and audit updates.
 * **`service/`** & **`service/impl/`**:
   * `FnbPosService.java`: Counter order processing, stock deduction, and receipt generation.
@@ -20,5 +19,5 @@ Covers **UC16: Manage F&B POS** (Concession counter operations and inventory man
 * **`entity/`**:
   * `FnbItem.java`, `FnbOrder.java`, `FnbOrderLine.java`.
 * **`dto/`** (Java 21 Records):
-  * `FnbItemDTO.java`, `PosOrderRequest.java`, `PosOrderResponseDTO.java`, `FulfillmentResultDTO.java`.
+  * `FnbItemDTO.java`, `PosOrderRequest.java`, `PosOrderResponseDTO.java`.
 

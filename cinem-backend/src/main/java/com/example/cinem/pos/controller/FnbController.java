@@ -71,13 +71,5 @@ public class FnbController {
             @RequestParam String email) {
         return ResponseEntity.ok(ApiResponse.ok("Tra cứu đơn hàng bắp nước thành công.", fnbService.lookupGuestOrder(code, email)));
     }
-
-    @PutMapping("/orders/{receiptCode}/fulfill")
-    public ResponseEntity<ApiResponse<FnbOrderResponse>> fulfillOrder(
-            @PathVariable String receiptCode,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        Long staffId = principal != null ? principal.getId() : null;
-        return ResponseEntity.ok(ApiResponse.ok("Xác nhận trả món thành công.", fnbService.fulfillOrder(receiptCode, staffId)));
-    }
 }
 

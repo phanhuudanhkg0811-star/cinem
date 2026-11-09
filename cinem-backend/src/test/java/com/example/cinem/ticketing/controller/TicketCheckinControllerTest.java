@@ -33,7 +33,7 @@ class TicketCheckinControllerTest {
 
     private static CheckinResultDTO result(CheckinOutcome outcome) {
         return new CheckinResultDTO(outcome, outcome.isAdmitted(), outcome.getDefaultMessage(), "QR",
-                null, List.of(), null, null);
+                null, List.of(), null, null, null);
     }
 
     @Test

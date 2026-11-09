@@ -115,25 +115,6 @@ class FnbServiceTest {
     }
 
     @Test
-    void fulfillOrder_updatesStatusToFulfilled() {
-        FnbOrder order = FnbOrder.builder()
-                .id(3L)
-                .posReceiptCode("FNB-FULFILL1")
-                .fulfillmentStatus("PENDING")
-                .totalAmount(60000)
-                .discountAmount(0)
-                .orderLines(new ArrayList<>())
-                .build();
-
-        when(fnbOrderRepository.findByPosReceiptCode("FNB-FULFILL1")).thenReturn(Optional.of(order));
-        when(fnbOrderRepository.save(any(FnbOrder.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        FnbOrderResponse response = fnbService.fulfillOrder("FNB-FULFILL1", 3L);
-        assertThat(response.fulfillmentStatus()).isEqualTo("FULFILLED");
-        verify(fnbOrderRepository).save(order);
-    }
-
-    @Test
     void createFnbOrder_triggersEmailReceipt() {
         FnbItem item = FnbItem.builder()
                 .id(10L)

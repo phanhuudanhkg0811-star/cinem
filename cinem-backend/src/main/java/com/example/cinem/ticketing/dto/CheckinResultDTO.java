@@ -16,6 +16,7 @@ public record CheckinResultDTO(
         String method,
         TicketInfo ticket,
         List<FnbLine> fnbLines,
+        FnbPickupInfo fnbOrder,
         Instant checkedInAt,
         String checkedInByName
 ) {
@@ -34,4 +35,12 @@ public record CheckinResultDTO(
     ) {}
 
     public record FnbLine(String itemName, Integer quantity) {}
+
+    /** Handover state of the booking's pre-ordered F&B; the whole object is null when there is no combo. */
+    public record FnbPickupInfo(
+            String receiptCode,
+            String fulfillmentStatus,
+            Instant fulfilledAt,
+            String fulfilledByName
+    ) {}
 }
