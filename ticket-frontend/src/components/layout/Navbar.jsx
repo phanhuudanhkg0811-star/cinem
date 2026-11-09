@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { Icon } from '../common/Icons'
 import { ProfileModal } from '../common/ProfileModal'
 import { useAuth } from '../../hooks/useAuth'
+import { STAFF_HOME, STAFF_ROLES } from '../../utils/staff'
 
 export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
   const { user, isAuthenticated, logout } = useAuth()
+  const canCheckin = STAFF_ROLES.includes(user?.role)
   const [isScrolled, setIsScrolled] = useState(false)
   const [theme, setTheme] = useState(() => {
     try {
@@ -95,6 +97,13 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
               <Icon name="popcorn" />
               <span className="label">Đặt bắp nước</span>
             </button>
+
+            {canCheckin && (
+              <Link to={STAFF_HOME} className="btn btn-ghost btn-sm hide-m">
+                <Icon name="shield-check" />
+                <span className="label">Soát vé</span>
+              </Link>
+            )}
 
             <button
               type="button"
@@ -252,7 +261,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                     {/* Admin Dashboard Link */}
                     {user?.role === 'ROLE_ADMIN' && (
                       <Link
-                        to="/admin/movies"
+                        to="/admin/dashboard"
                         onClick={() => setIsDropdownOpen(false)}
                         style={{
                           display: 'flex',
@@ -300,9 +309,9 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                     )}
 
                     {/* Staff Ticket Checkin Link */}
-                    {user?.role === 'ROLE_STAFF' && (
+                    {canCheckin && (
                       <Link
-                        to="/staff/checkin"
+                        to={STAFF_HOME}
                         onClick={() => setIsDropdownOpen(false)}
                         style={{
                           display: 'flex',
@@ -580,6 +589,20 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                 {user?.email} • <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{user?.role === 'ROLE_ADMIN' ? 'Admin' : user?.role === 'ROLE_STAFF' ? 'Staff' : `${user?.loyalty?.points || 0} PTS`}</span>
               </div>
             </div>
+
+            {canCheckin && (
+              <Link to={STAFF_HOME} className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="shield-check" />
+                <span>Trạm soát vé</span>
+              </Link>
+            )}
+
+            {user?.role === 'ROLE_ADMIN' && (
+              <Link to="/admin/dashboard" className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="dashboard" />
+                <span>Trang quản trị</span>
+              </Link>
+            )}
 
             <Link
               to="/my-tickets"
