@@ -1,0 +1,37 @@
+package com.example.cinem.ticketing.dto;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Response of a check-in attempt. {@code ticket} is null when the ticket could not be
+ * identified (forged QR, unknown code). {@code checkedInAt}/{@code checkedInByName}
+ * describe the admission on success, or the earlier admission for ALREADY_USED.
+ */
+public record CheckinResultDTO(
+        CheckinOutcome outcome,
+        boolean admitted,
+        String message,
+        String method,
+        TicketInfo ticket,
+        List<FnbLine> fnbLines,
+        Instant checkedInAt,
+        String checkedInByName
+) {
+    public record TicketInfo(
+            UUID ticketUuid,
+            String ticketCode,
+            String orderCode,
+            String seatCode,
+            String seatType,
+            String movieTitle,
+            String posterUrl,
+            String roomName,
+            String roomType,
+            Instant startTime,
+            String customerName
+    ) {}
+
+    public record FnbLine(String itemName, Integer quantity) {}
+}

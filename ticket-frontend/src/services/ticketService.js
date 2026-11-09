@@ -36,5 +36,32 @@ export const ticketService = {
   async getOrderByCode(orderCode) {
     const response = await apiClient.get(`/v1/bookings/${orderCode}`)
     return response.data?.data
+  },
+
+  /**
+   * Staff gate check-in from a scanned QR payload (UC15).
+   * Denied admissions still resolve: check `result.admitted` / `result.outcome`.
+   * @param {string} qrPayload
+   * @param {string} [gateId]
+   */
+  async checkin(qrPayload, gateId) {
+    const response = await apiClient.post('/v1/tickets/checkin', {
+      qrPayload,
+      gateId: gateId || null
+    })
+    return response.data?.data
+  },
+
+  /**
+   * Staff gate check-in by typing the ticket code (fallback for unreadable QR).
+   * @param {string} ticketCode
+   * @param {string} [gateId]
+   */
+  async manualCheckin(ticketCode, gateId) {
+    const response = await apiClient.post('/v1/tickets/manual-checkin', {
+      ticketCode,
+      gateId: gateId || null
+    })
+    return response.data?.data
   }
 }

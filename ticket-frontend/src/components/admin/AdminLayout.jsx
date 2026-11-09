@@ -77,6 +77,10 @@ export function AdminLayout() {
             <Icon name="user" />
             <span>Người dùng</span>
           </NavLink>
+          <NavLink to="/staff/checkin">
+            <Icon name="shield-check" />
+            <span>Soát vé</span>
+          </NavLink>
         </nav>
         <Link to="/" className="admin-back">
           Về trang khách hàng
