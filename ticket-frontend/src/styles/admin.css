@@ -1479,3 +1479,48 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- users ---------- */
+.role-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.role-ROLE_ADMIN {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+}
+
+.role-ROLE_STAFF {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 50%, transparent);
+}
+
+.role-ROLE_CUSTOMER {
+  color: var(--muted);
+}
+
+.status-LOCKED {
+  color: var(--crimson);
+  border-color: color-mix(in srgb, var(--crimson) 50%, transparent);
+}
+
+.status-SUSPENDED {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 50%, transparent);
+}
+
+.btn.btn-danger {
+  color: white;
+  background: color-mix(in srgb, var(--crimson) 80%, black);
+  border-color: color-mix(in srgb, var(--crimson) 80%, black);
+}
+
+.btn.btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--crimson) 70%, black);
+}

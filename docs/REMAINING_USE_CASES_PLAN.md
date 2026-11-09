@@ -26,7 +26,7 @@
 | **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | 🟢 **HOÀN THÀNH 100%** (Quét QR HMAC bằng camera + nhập mã tay, khóa dòng chống quét trùng, cửa sổ -30/+20 phút, audit log, `StaffCheckinPage` `/staff/checkin`) | 100% |
 | **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | 🟡 **Đang dở dang** (Đã có Backend API tạo đơn, tra cứu, trạng thái PENDING/FULFILLED, gửi mail & Cuống vé Concession; **Thiếu Màn hình POS cảm ứng Staff**) | 50% |
 | **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Dự báo tỷ lệ lấp đầy & Gợi ý lịch chiếu bằng ML/AI) | 0% |
-| **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | 🟡 **Đang dở dang** (Dashboard doanh thu xong (`/admin/dashboard`); Quản lý người dùng đang làm) | ~50% |
+| **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Dashboard doanh thu `/admin/dashboard` + Quản lý người dùng & phân quyền `/admin/users`) | 100% |
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
 * **12 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15` (**66.7%** số lượng UC).
@@ -194,10 +194,10 @@ flowchart TD
 ### GIAI ĐOẠN 3: BÁO CÁO ĐIỀU HÀNH & TỐI ƯU HÓA AI (Sprint 5)
 
 #### 7. 🔹 UC18: Executive Dashboard & Quản Trị Người Dùng (Admin Analytics & RBAC)
-* **Hiện trạng (~50%):** Dashboard doanh thu đã xong (`GET /api/v1/admin/analytics/dashboard`, trang `/admin/dashboard`); Quản lý người dùng đang làm.
+* **Hiện trạng (100% — hoàn thành):** Dashboard doanh thu (`GET /api/v1/admin/analytics/dashboard`, trang `/admin/dashboard`) và Quản lý người dùng & phân quyền (`GET/PUT /api/v1/admin/users`, trang `/admin/users`) đều đã xong.
 * **Nhiệm vụ cần làm:**
-  1. **Backend:** ✅ (dashboard) Endpoint thống kê `GET /api/v1/admin/analytics/dashboard` (doanh thu vé, doanh thu F&B, tỷ lệ lấp đầy, biểu đồ 7 ngày gần nhất, top phim ăn khách) và Quản trị người dùng `GET/PUT /api/v1/admin/users`.
-  2. **Frontend:** ✅ Trang **`AdminDashboardPage.jsx`** (KPI cards, biểu đồ `recharts`); còn lại **`AdminUsersPage.jsx`** (quản lý phân quyền role, khóa tài khoản).
+  1. **Backend:** ✅ Endpoint thống kê `GET /api/v1/admin/analytics/dashboard` (doanh thu vé, doanh thu F&B, tỷ lệ lấp đầy, biểu đồ 7 ngày gần nhất, top phim ăn khách) và ✅ Quản trị người dùng `GET/PUT /api/v1/admin/users`.
+  2. **Frontend:** ✅ Trang **`AdminDashboardPage.jsx`** (KPI cards, biểu đồ `recharts`); ✅ **`AdminUsersPage.jsx`** (quản lý phân quyền role, khóa tài khoản).
 * **Phụ trách:** **Member 3** (Frontend) + **Member 4** (Backend).
 
 #### 8. 🔹 UC17: AI Showtime Optimization (Tối Ưu Hóa Suất Chiếu Bằng AI)
@@ -294,7 +294,7 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
 - [ ] **UC18: Executive Dashboard & Phân quyền Admin** (~50%)
   - [x] API thống kê doanh thu vé, F&B, tỷ lệ lấp đầy, top phim
   - [x] Trang Dashboard trực quan hóa dữ liệu biểu đồ `recharts`
-  - [ ] Trang quản lý người dùng và phân quyền `ROLE_STAFF` / `ROLE_ADMIN`
+  - [x] Trang quản lý người dùng và phân quyền `ROLE_STAFF` / `ROLE_ADMIN`
 - [ ] **UC17: AI Showtime Optimization (Tối ưu hóa lịch chiếu)**
   - [ ] Thuật toán dự báo tỷ lệ lấp đầy và prompt gợi ý lịch chiếu bằng Gemini AI
 
@@ -341,7 +341,7 @@ gantt
     UC08 Đặt vé nhóm tự động phân bổ ghế liền kề   :p7, 2026-11-23, 2026-11-28
 
     section Sprint 5 (Báo Cáo Quản Trị & Tối Ưu Lịch Chiếu)
-    UC18 Dashboard Báo cáo Doanh thu & Quản lý User:p13, 2026-11-27, 2026-12-04
+    UC18 Dashboard Báo cáo Doanh thu & Quản lý User:done, p13, 2026-11-27, 2026-12-04
     UC17 Gợi ý lịch chiếu tối ưu AI                :p12, 2026-12-02, 2026-12-07
 ```
 

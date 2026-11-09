@@ -73,6 +73,10 @@ export function AdminLayout() {
             <Icon name="credit-card" />
             <span>Bảng giá</span>
           </NavLink>
+          <NavLink to="/admin/users">
+            <Icon name="user" />
+            <span>Người dùng</span>
+          </NavLink>
           <NavLink to="/staff/checkin">
             <Icon name="shield-check" />
             <span>Soát vé</span>
