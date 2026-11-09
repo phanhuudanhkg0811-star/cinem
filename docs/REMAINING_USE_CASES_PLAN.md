@@ -24,15 +24,15 @@
 | **UC13** | Manage Flexible Pricing | `RevenueOptimization` | Cinema Manager | Medium | 🟢 **HOÀN THÀNH 100%** (Bảng giá động: Phụ thu phòng IMAX/3D, loại ghế VIP/Sweetbox, Giờ vàng 18h–22h, Cuối tuần, Kiểm tra xung đột & UI Admin Pricing) | 100% |
 | **UC14** | Schedule Showtimes | `TheaterCatalog` | Cinema Manager | **Critical** | 🟢 **HOÀN THÀNH 100%** (Xếp lịch chống xung đột + 15m cleaning buffer, Đổi trạng thái suất chiếu) | 100% |
 | **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | 🟢 **HOÀN THÀNH 100%** (Quét QR HMAC bằng camera + nhập mã tay, khóa dòng chống quét trùng, cửa sổ -30/+20 phút, audit log, `StaffCheckinPage` `/staff/checkin`) | 100% |
-| **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | 🟡 **Đang dở dang** (Đã có Backend API tạo đơn, tra cứu, trạng thái PENDING/FULFILLED, gửi mail & Cuống vé Concession; **Thiếu Màn hình POS cảm ứng Staff**) | 50% |
+| **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | 🟢 **HOÀN THÀNH 100%** (Quầy giao nhận bắp nước Staff `/staff/fnb`, Quét QR vé/nhập mã FNB-xxxx, 1-click fulfill, Khóa dòng chống nhận trùng & Lịch sử giao món) | 100% |
 | **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Dự báo tỷ lệ lấp đầy & Gợi ý lịch chiếu bằng ML/AI) | 0% |
 | **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Dashboard doanh thu `/admin/dashboard` + Quản lý người dùng & phân quyền `/admin/users`) | 100% |
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
-* **13 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15`, `UC18` (**72.2%** số lượng UC).
-* **2 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%), `UC16` (~50%).
+* **14 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15`, `UC16`, `UC18` (**77.8%** số lượng UC).
+* **1 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%).
 * **3 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC17`.
-* **Ước tính tiến độ toàn dự án hiện tại:** **~82% khối lượng công việc**.
+* **Ước tính tiến độ toàn dự án hiện tại:** **~88% khối lượng công việc**.
 
 ---
 
@@ -291,6 +291,11 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
   - [x] Thuật toán sliding window tìm dãy N ghế trống liên kề tối ưu khoảng cách tới tâm màn hình
   - [x] Endpoint `POST /api/v1/showtimes/{id}/seats/auto-allocate` tích hợp tính giá động và Redis auto-lock
   - [x] Bảng chọn vé nhóm 2–8 người và tự động highlight cụm ghế tại sơ đồ ghế `SeatSelectionPage.jsx`
+- [x] **UC16: Quản lý Quầy Giao Nhận Bắp Nước Staff F&B Station** (🟢 100%)
+  - [x] API tra cứu đơn bắp nước theo QR vé hoặc mã `FNB-xxxx` (`StaffFnbController`, `StaffFnbService`)
+  - [x] Giao diện trạm bàn giao bắp nước Staff `/staff/fnb` (`StaffFnbPage.jsx`, `StaffNav.jsx`)
+  - [x] Xác nhận giao món 1-chạm (`POST /api/v1/pos/fnb/orders/{receiptCode}/fulfill`)
+  - [x] Khóa dòng database chống nhận trùng lặp & Lịch sử giao món trong ca trực
 - [x] **UC18: Executive Dashboard & Phân quyền Admin** (🟢 100%)
   - [x] API thống kê doanh thu vé, F&B, tỷ lệ lấp đầy, top phim (`AnalyticsDashboardController`, `RevenueAnalyticsService`)
   - [x] Trang Dashboard trực quan hóa dữ liệu biểu đồ `recharts` (`AdminDashboardPage.jsx`, KPI Cards, Revenue Chart)
@@ -305,8 +310,8 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
 | Thành viên | Role chính | Use Cases đã hoàn thành | Use Cases phụ trách tiếp theo | Nhiệm vụ trọng tâm các giai đoạn tới |
 |:---|:---|:---:|:---:|:---|
 | **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC12`, `UC14` | **Hỗ trợ Code review & DB Indexing** | Rà soát hiệu năng queries, tối ưu database indexing, kiểm tra xung đột lịch chiếu và tham gia review code hệ thống. |
-| **Member 2** | **Core Backend Engineer** | `UC03`, `UC05`, `UC08 (BE)`, `UC15 (BE)`, `FnbHistory & Email BE` | **UC04 (Payment BE Gateway), UC16 (POS Order BE)** | Xây dựng cổng thanh toán VNPAY/MoMo + Mock Payment Gateway (xử lý IPN/Webhook & chữ ký bảo mật checksum); API quản lý xuất kho/trả món tại quầy F&B. |
-| **Member 3** | **Frontend / UI-UX Lead** | `UC01`, `UC02, UC03 (FE)`, `UC05` (Ticket Stub & Modals), `UC08 (FE)`, `UC10 (FE)`, `UC13 (FE)`, `UC15 (FE)`, `UC18 (FE)` | **UC04 (Checkout Page FE), UC16 (Staff POS Touch UI)** | Xây dựng trang thanh toán chính thức Checkout/Payment Callback, và màn hình quầy bán bắp nước POS cảm ứng `StaffPosPage.jsx` cho nhân viên tại rạp. |
+| **Member 2** | **Core Backend Engineer** | `UC03`, `UC05`, `UC08 (BE)`, `UC15 (BE)`, `UC16 (BE)`, `FnbHistory & Email BE` | **UC04 (Payment BE Gateway)** | Xây dựng cổng thanh toán VNPAY/MoMo + Mock Payment Gateway (xử lý IPN/Webhook & chữ ký bảo mật checksum SHA512). |
+| **Member 3** | **Frontend / UI-UX Lead** | `UC01`, `UC02, UC03 (FE)`, `UC05` (Ticket Stub & Modals), `UC08 (FE)`, `UC10 (FE)`, `UC13 (FE)`, `UC15 (FE)`, `UC16 (FE)`, `UC18 (FE)` | **UC04 (Checkout Page & Callback FE)** | Xây dựng trang thanh toán chính thức Checkout/Payment Callback, thông báo kết quả giao dịch và xử lý điều hướng an toàn. |
 | **Member 4** | **AI & Business Logic Engineer** | `UC09`, `UC10 (BE)`, `UC13 (BE)`, `UC18 (Analytics BE)` | **UC06 (RAG CinemBot), UC07 (AI Summary), UC17 (AI Scheduling)** | Tích hợp Google Gemini 1.5 Flash + PostgreSQL pgvector cho CinemBot RAG; Tóm tắt đánh giá phim bằng AI; Thuật toán ML/AI dự báo tỷ lệ lấp đầy và gợi ý xếp lịch chiếu. |
 
 ---
@@ -331,13 +336,17 @@ gantt
     UC08 Đặt vé nhóm ghế liền kề Contiguous        :done, u8, 2026-11-06, 2026-11-07
     UC15 Camera quét QR soát vé vào cửa (Staff)    :done, u15, 2026-11-06, 2026-11-08
     UC18 Dashboard Doanh thu & Quản lý User RBAC   :done, u18, 2026-11-07, 2026-11-09
+    UC16 Quầy giao nhận bắp nước Staff F&B         :done, u16, 2026-11-08, 2026-11-09
 
-    section Sprint 3 (Thanh Toán & Vận Hành Quầy POS)
+    section Sprint 3 (Thanh Toán Trực Tuyến & Cổng Sandbox)
     UC04 Tích hợp Cổng VNPAY / MoMo / Mock Gateway :active, p1, 2026-11-09, 2026-11-14
     UC04 Trang Thanh toán Checkout & Callback FE   :active, p2, 2026-11-09, 2026-11-14
-    UC16 Màn hình POS Bắp nước tại quầy (Staff)    :p9, 2026-11-12, 2026-11-18
 
     section Sprint 4 (Trí Tuệ Nhân Tạo & Tối Ưu Lịch Chiếu)
+    UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-16, 2026-11-23
+    UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-20, 2026-11-25
+    UC17 AI Showtime Optimization (Gợi ý lịch)     :p12, 2026-11-24, 2026-11-30
+```
     UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-16, 2026-11-23
     UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-20, 2026-11-25
     UC17 AI Showtime Optimization (Gợi ý lịch)     :p12, 2026-11-24, 2026-11-30
