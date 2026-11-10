@@ -93,6 +93,19 @@ export const ticketingService = {
       return response.data.data
     }
     return response.data
+  },
+
+  /**
+   * Lấy chi tiết đơn đặt vé theo mã đơn hàng
+   * @param {string} orderCode
+   * @returns {Promise<Object>}
+   */
+  async getBookingByCode(orderCode) {
+    const response = await apiClient.get(`/v1/bookings/${encodeURIComponent(orderCode)}`)
+    if (response.data && response.data.data) {
+      return response.data.data
+    }
+    return response.data
   }
 }
 
