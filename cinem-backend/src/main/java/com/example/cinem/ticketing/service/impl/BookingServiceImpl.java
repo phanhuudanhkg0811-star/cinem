@@ -86,7 +86,8 @@ public class BookingServiceImpl implements BookingService {
         return createBookingInternal(request, userId, "PENDING_PAYMENT");
     }
 
-    private BookingOrderResponse createBookingInternal(CreateBookingRequest request, Long userId, String initialStatus) {
+    private BookingOrderResponse createBookingInternal(CreateBookingRequest request, Long userId,
+            String initialStatus) {
         Showtime showtime = showtimeRepository.findByIdWithDetails(request.showtimeId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy suất chiếu với ID: " + request.showtimeId()));
@@ -161,7 +162,7 @@ public class BookingServiceImpl implements BookingService {
                 if (itemReq.quantity() != null && itemReq.quantity() > 0) {
                     FnbItem fnbItem = fnbItemRepository.findById(itemReq.fnbItemId())
                             .orElseThrow(() -> new ResourceNotFoundException(
-                                     "Không tìm thấy món bắp nước với ID: " + itemReq.fnbItemId()));
+                                    "Không tìm thấy món bắp nước với ID: " + itemReq.fnbItemId()));
                     int lineTotal = fnbItem.getUnitPrice() * itemReq.quantity();
                     fnbSubtotal += lineTotal;
                     fnbItemsToOrder.add(fnbItem);
@@ -317,7 +318,8 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        log.info("Booking order processed: orderCode={}, totalAmount={}, status={}", orderCode, totalAmount, initialStatus);
+        log.info("Booking order processed: orderCode={}, totalAmount={}, status={}", orderCode, totalAmount,
+                initialStatus);
 
         return new BookingOrderResponse(
                 bookingOrder.getId(),
@@ -344,8 +346,10 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
-    public BookingOrderResponse completePaidBooking(String orderCode, String transactionId, String paymentChannel, String gatewayResponse) {
-        log.info("Completing paid booking: orderCode={}, txnId={}, channel={}", orderCode, transactionId, paymentChannel);
+    public BookingOrderResponse completePaidBooking(String orderCode, String transactionId, String paymentChannel,
+            String gatewayResponse) {
+        log.info("Completing paid booking: orderCode={}, txnId={}, channel={}", orderCode, transactionId,
+                paymentChannel);
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
 
@@ -359,7 +363,8 @@ public class BookingServiceImpl implements BookingService {
 
         // Record Payment Transaction
         String channel = (paymentChannel != null && !paymentChannel.isBlank()) ? paymentChannel : "VNPAY";
-        String txnRef = (transactionId != null && !transactionId.isBlank()) ? transactionId : ("TXN-" + UUID.randomUUID().toString().substring(0, 8));
+        String txnRef = (transactionId != null && !transactionId.isBlank()) ? transactionId
+                : ("TXN-" + UUID.randomUUID().toString().substring(0, 8));
 
         PaymentTransaction transaction = PaymentTransaction.builder()
                 .bookingOrder(bookingOrder)
@@ -387,9 +392,11 @@ public class BookingServiceImpl implements BookingService {
         // Tích lũy 5% điểm thưởng thành viên Cinem Rewards (UC10)
         if (bookingOrder.getUserId() != null && bookingOrder.getTotalAmount() > 0) {
             try {
-                loyaltyService.accumulatePoints(bookingOrder.getUserId(), bookingOrder.getId(), orderCode, bookingOrder.getTotalAmount());
+                loyaltyService.accumulatePoints(bookingOrder.getUserId(), bookingOrder.getId(), orderCode,
+                        bookingOrder.getTotalAmount());
             } catch (Exception ex) {
-                log.warn("Failed to accumulate loyalty points for user {}: {}", bookingOrder.getUserId(), ex.getMessage());
+                log.warn("Failed to accumulate loyalty points for user {}: {}", bookingOrder.getUserId(),
+                        ex.getMessage());
             }
         }
 
@@ -400,13 +407,15 @@ public class BookingServiceImpl implements BookingService {
             log.warn("Failed to dispatch booking ticket email for order #{}: {}", orderCode, ex.getMessage());
         }
 
-        log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode, bookingOrder.getTotalAmount());
+        log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode,
+                bookingOrder.getTotalAmount());
         return getBookingByOrderCode(orderCode);
     }
 
     @Override
     @Transactional
-    public void markPaymentFailed(String orderCode, String reason, String transactionId, String paymentChannel, String gatewayResponse) {
+    public void markPaymentFailed(String orderCode, String reason, String transactionId, String paymentChannel,
+            String gatewayResponse) {
         log.info("Marking booking payment failed: orderCode={}, reason={}, txnId={}", orderCode, reason, transactionId);
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
@@ -432,7 +441,8 @@ public class BookingServiceImpl implements BookingService {
             paymentTransactionRepository.save(transaction);
         }
 
-        // Delete tickets to free the database unique constraint uk_showtime_physical_seat
+        // Delete tickets to free the database unique constraint
+        // uk_showtime_physical_seat
         List<Ticket> tickets = ticketRepository.findByBookingOrderId(bookingOrder.getId());
         List<Long> seatIds = tickets.stream().map(t -> t.getSeat().getId()).toList();
         if (!tickets.isEmpty()) {

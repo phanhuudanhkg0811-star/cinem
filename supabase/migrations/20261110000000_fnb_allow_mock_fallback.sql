@@ -7,3 +7,4 @@
 ALTER TABLE fnb_orders DROP CONSTRAINT IF EXISTS fnb_orders_payment_method_check;
 ALTER TABLE fnb_orders ADD CONSTRAINT fnb_orders_payment_method_check 
     CHECK (payment_method IN ('CASH', 'CARD', 'INTEGRATED_ONLINE', 'MOMO', 'VNPAY', 'VIETQR', 'MOCK_FALLBACK'));
+
