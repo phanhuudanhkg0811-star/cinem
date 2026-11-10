@@ -5,8 +5,11 @@ help: ## Hiển thị danh sách commands
 
 # ---- Development (chạy từng service riêng) ----
 
-dev-db: ## Chạy PostgreSQL bằng Docker
-	docker compose up -d postgres
+dev-db: ## Chạy PostgreSQL và Redis bằng Docker
+	docker compose up -d postgres redis
+
+dev-redis: ## Chạy Redis bằng Docker
+	docker compose up -d redis
 
 dev-backend: ## Chạy backend (cần Java 21)
 	cd cinem-backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
@@ -34,14 +37,32 @@ logs-backend: ## Xem logs backend
 logs-frontend: ## Xem logs frontend
 	docker compose logs -f frontend
 
-# ---- Database ----
+# ---- Database & Supabase ----
 
 db-shell: ## Kết nối vào PostgreSQL shell
 	docker compose exec postgres psql -U cinem_user -d cinem_db
 
+db-migrate: ## Chạy tuần tự tất cả migrations mới vào PostgreSQL
+	docker compose exec -T postgres sh -c 'for f in $$(ls /supabase/migrations/*.sql | sort); do echo "Applying $$f..."; psql -U cinem_user -d cinem_db -f "$$f"; done'
+
+db-seed: ## Nạp toàn bộ dữ liệu mẫu (demo seed data)
+	docker compose exec -T postgres psql -U cinem_user -d cinem_db -f /supabase/seeds/demo-data.sql
+
+seed: ## Nạp toàn bộ dữ liệu mẫu (demo seed data)
+	docker compose exec -T postgres psql -U cinem_user -d cinem_db -f /supabase/seeds/demo-data.sql
+
 db-reset: ## Reset database (xóa volume và khởi tạo lại)
 	docker compose down -v
-	docker compose up -d postgres
+	docker compose up -d postgres redis
+
+supabase-start: ## Khởi động Supabase local
+	npx supabase start
+
+supabase-stop: ## Dừng Supabase local
+	npx supabase stop
+
+supabase-reset: ## Reset Supabase DB và nạp seeds
+	npx supabase db reset
 
 # ---- Cleanup ----
 

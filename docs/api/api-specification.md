@@ -1,113 +1,188 @@
-# 🔌 API Specification
+# 🔌 REST API Specification
 
-## Base URL
+This document defines the RESTful application programming interface for the **Cinem** platform.
 
-| Môi trường | URL |
-|-----------|-----|
-| Development | `http://localhost:8080/api` |
-| Production | `https://your-domain.com/api` |
+---
 
-## Authentication
+## 1. General Configuration
 
-> Mô tả cơ chế xác thực (JWT, session...).
+### 1.1 Base URLs
 
-### Headers chung
+| Environment | Base URL | Notes |
+|---|---|---|
+| **Development** | `http://localhost:8080/api/v1` | Local development profile |
+| **Docker Compose** | `http://backend:8080/api/v1` | Internal container network |
+| **Production** | `https://cinem.example.com/api/v1` | Cloud production deployment |
 
-```
-Authorization: Bearer <token>
+### 1.2 Common Headers
+
+All authenticated requests must supply the standard `Authorization` Bearer token:
+
+```http
+Authorization: Bearer <jwt_access_token>
 Content-Type: application/json
+Accept: application/json
 ```
 
----
+### 1.3 Standard Error Response
 
-## Danh sách API
-
-### 🔐 Auth
-
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|------|
-| POST | `/auth/register` | Đăng ký tài khoản | ❌ |
-| POST | `/auth/login` | Đăng nhập | ❌ |
-
-### 📝 [Module Name]
-
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|------|
-| GET | `/example` | Lấy danh sách | ✅ |
-| GET | `/example/:id` | Lấy chi tiết | ✅ |
-| POST | `/example` | Tạo mới | ✅ |
-| PUT | `/example/:id` | Cập nhật | ✅ |
-| DELETE | `/example/:id` | Xóa | ✅ |
-
----
-
-## Chi tiết API
-
-### POST `/auth/register`
-
-**Request Body:**
 ```json
 {
-  "email": "user@example.com",
-  "password": "password123",
-  "fullName": "Nguyen Van A"
-}
-```
-
-**Response 201:**
-```json
-{
-  "id": 1,
-  "email": "user@example.com",
-  "fullName": "Nguyen Van A",
-  "role": "USER",
-  "createdAt": "2026-09-25T22:00:00"
-}
-```
-
-**Response 400:**
-```json
-{
+  "timestamp": "2026-10-30T10:15:30Z",
   "status": 400,
-  "message": "Email already exists",
-  "timestamp": "2026-09-25T22:00:00"
+  "error": "Bad Request",
+  "message": "Field 'email' must be a well-formed email address",
+  "path": "/api/v1/auth/register"
 }
 ```
 
 ---
 
-## Error Response Format
+## 2. API Endpoint Directory
 
+### 2.1 🔐 Authentication & Accounts (`/auth`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/auth/register` | Register new customer account | Public |
+| `POST` | `/auth/login` | Authenticate credentials and issue JWT | Public |
+| `POST` | `/auth/refresh` | Refresh expired access token | Authenticated |
+| `GET` | `/auth/me` | Fetch authenticated user profile | Authenticated |
+
+### 2.2 🎬 Movie Catalog (`/movies`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/movies?status&query&genreId&format&page&limit` | Search active movies. `query` ignores accents and tolerates typos. `limit` is 1 to 50 | Public |
+| `GET` | `/movies/recommended?limit` | Top now-showing movies by rating, then newest | Public |
+| `GET` | `/movies/{id}` | Movie detail. Archived movies return 404 | Public |
+| `GET` | `/movies/genres` | List genres with movie counts | Public |
+| `GET` | `/movies/manage?status&query&genreId&format&page&limit` | Search all movies, including archived | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/movies` | Create a movie. Same title and release date returns 409 | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/movies/{id}?confirmDurationChange` | Update a movie. Changing the duration of a movie with upcoming showtimes returns 409 until confirmed | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PATCH` | `/movies/status` | Change status of several movies, all or nothing. Allowed: `COMING_SOON` to `NOW_SHOWING` | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `DELETE` | `/movies/{id}` | Soft-archive a movie. Upcoming showtimes return 409 | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/movies/genres` | Create a genre | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/movies/genres/{id}` | Rename a genre | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `DELETE` | `/movies/genres/{id}` | Delete a genre. A genre in use returns 409 | `ROLE_STAFF`, `ROLE_ADMIN` |
+
+### 2.3 🎟️ Showtimes & Rooms (`/showtimes`, `/rooms`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/showtimes?movieId&date` | Upcoming showtimes of a movie on a day (`Asia/Ho_Chi_Minh`) | Public |
+| `GET` | `/showtimes/{id}/seats` | Get seat map and live seat statuses | Public |
+| `GET` | `/showtimes/schedule?date` | All showtimes starting on a day, including cancelled | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/showtimes` | Schedule a showtime. A room conflict returns 409 with the earliest free time | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PATCH` | `/showtimes/{id}/cancel` | Cancel a showtime with no tickets that has not started | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `GET` | `/rooms` | List rooms | Public |
+| `GET` | `/rooms/{id}/matrix` | Room seat grid with stable seat ids, for layout editing and customer seat maps | Public |
+| `POST` | `/rooms` | Create a room and its seats | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/rooms/{id}` | Update room name and type | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PUT` | `/rooms/{id}/layout` | Change seat types | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `PATCH` | `/rooms/{id}/status` | Set `ACTIVE` or `MAINTENANCE` | `ROLE_STAFF`, `ROLE_ADMIN` |
+
+### 2.4 💺 Real-time Seat Locking & Booking (`/bookings`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/bookings/seats/lock` | Acquire atomic Redis seat lock (5m TTL) | Public / Customer |
+| `DELETE` | `/bookings/seats/lock` | Release acquired temporary seat lock | Public / Customer |
+| `POST` | `/bookings/seats/batch-lock`| Acquire atomic cluster of seats (Group Booking) | Public / Customer |
+| `POST` | `/bookings/checkout` | Create order invoice and initialize payment | Public / Customer |
+| `GET` | `/bookings/{orderCode}` | Retrieve booking status & QR ticket details | Authenticated / Owner |
+| `GET` | `/bookings/me` | List customer booking history | `CUSTOMER` |
+
+### 2.5 💳 Payment & Webhooks (`/payments`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/payments/create-url` | Generate signed payment gateway URL | Authenticated |
+| `POST` | `/payments/ipn` | Instant Payment Notification (Gateway webhook) | Gateway / Public |
+| `POST` | `/payments/mock-confirm` | Trigger mock payment confirmation (evaluation) | Public / Dev |
+
+### 2.6 🎫 Check-in & Gate Access (`/tickets`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/tickets/checkin` | Validate and consume QR ticket via camera scan | `STAFF`, `ADMIN` |
+| `POST` | `/tickets/manual-checkin` | Verify alphanumeric ticket code manually | `STAFF`, `ADMIN` |
+
+### 2.7 🍿 Concessions & POS (`/fnb`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/fnb/items` | List available F&B combos and items | Public |
+| `POST` | `/fnb/pos/order` | Place counter sale order with stock deduction | `STAFF`, `ADMIN` |
+| `POST` | `/fnb/pos/handover` | Mark pre-ordered online combo as dispensed | `STAFF`, `ADMIN` |
+
+### 2.8 🤖 AI Services (`/ai`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `POST` | `/ai/chat` | Natural language queries to CinemBot (RAG) | Public |
+| `GET` | `/ai/reviews/{movieId}/summary` | Retrieve pre-calculated AI review summary | Public |
+| `POST` | `/ai/showtimes/optimize` | Generate optimized schedule recommendations | `CINEMA_MANAGER` |
+
+### 2.9 📊 Executive Dashboard & RBAC (`/admin`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/admin/dashboard/overview` | Fetch revenue KPIs, occupancy, top movies | `CINEMA_MANAGER`, `ADMIN` |
+| `GET` | `/admin/users` | List system users and roles | `ADMIN` |
+| `PUT` | `/admin/users/{id}/role` | Modify user role with immediate session purge | `ADMIN` |
+
+---
+
+## 3. Sample Payloads
+
+### POST `/auth/login`
 ```json
 {
-  "status": 400,
-  "message": "Mô tả lỗi",
-  "errors": [
-    {
-      "field": "email",
-      "message": "Email không hợp lệ"
-    }
-  ],
-  "timestamp": "2026-09-25T22:00:00"
+  "email": "customer@example.com",
+  "password": "SecurePassword123!"
+}
+```
+*Response (200 OK):*
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "tokenType": "Bearer",
+  "expiresIn": 86400,
+  "user": {
+    "id": 101,
+    "email": "customer@example.com",
+    "fullName": "John Doe",
+    "role": "CUSTOMER"
+  }
 }
 ```
 
-## HTTP Status Codes
-
-| Code | Ý nghĩa |
-|------|---------|
-| 200 | Thành công |
-| 201 | Tạo thành công |
-| 400 | Bad Request — dữ liệu không hợp lệ |
-| 401 | Unauthorized — chưa đăng nhập |
-| 403 | Forbidden — không có quyền |
-| 404 | Not Found |
-| 500 | Internal Server Error |
+### POST `/bookings/seats/lock`
+```json
+{
+  "showtimeId": 501,
+  "seatId": 42,
+  "sessionId": "sess_9f82d1c7"
+}
+```
+*Response (200 OK):*
+```json
+{
+  "success": true,
+  "seatId": 42,
+  "seatCode": "E-06",
+  "tier": "VIP",
+  "price": 120000,
+  "ttlSeconds": 300
+}
+```
 
 ---
 
-## Lịch sử thay đổi
+## 4. Revision History
 
-| Phiên bản | Ngày | Người thực hiện | Mô tả |
-|-----------|------|-----------------|-------|
-| 1.0 | | | Bản đầu tiên |
+| Version | Date | Author | Description |
+|---|---|---|---|
+| 1.0 | 24/10/2026 | Group 01 | Initial API skeleton. |
+| 2.0 | 30/10/2026 | Group 01 | Translated to English and expanded with complete 18-feature endpoints. |

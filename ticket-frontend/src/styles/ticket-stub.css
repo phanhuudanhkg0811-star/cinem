@@ -1,0 +1,1063 @@
+/* ==========================================================================
+   Cinem E-Ticket & Booking History Styles (UC05)
+   ========================================================================== */
+
+/* Booking History Page Container */
+.history-page {
+  padding-top: 100px;
+  padding-bottom: 80px;
+  min-height: 100vh;
+  background: var(--bg, #0d0e12);
+  color: var(--text, #f3f4f6);
+}
+
+.history-header {
+  margin-bottom: 32px;
+}
+
+.history-title {
+  font-size: 2rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #fff 0%, #cbd5e1 50%, #e5a93c 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.history-subtitle {
+  color: var(--muted, #94a3b8);
+  font-size: 0.95rem;
+  margin-top: 6px;
+}
+
+/* Tabs */
+.history-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  padding-bottom: 12px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+}
+
+.history-tab-btn {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted, #94a3b8);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.history-tab-btn:hover {
+  color: var(--text, #fff);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.history-tab-btn.active {
+  background: rgba(229, 169, 60, 0.15);
+  color: var(--gold, #e5a93c);
+  border-color: rgba(229, 169, 60, 0.4);
+}
+
+/* Order Cards */
+.orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.order-card {
+  background: var(--card-bg, #161820);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+  border-radius: 16px;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+}
+
+.order-card:hover {
+  border-color: rgba(229, 169, 60, 0.3);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+.order-card-header {
+  padding: 14px 20px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.06));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.order-code-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.order-code {
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--gold, #e5a93c);
+}
+
+.order-date {
+  font-size: 0.85rem;
+  color: var(--muted, #94a3b8);
+}
+
+.order-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.status-badge.paid {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.status-badge.cancelled {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.status-badge.upcoming {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.status-badge.watched {
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.order-card-body {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  gap: 20px;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .order-card-body {
+    grid-template-columns: 90px 1fr;
+  }
+  .order-card-actions {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+.order-poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  background: #111;
+}
+
+.order-movie-info h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--text, #fff);
+}
+
+.order-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 16px;
+  font-size: 0.88rem;
+  color: var(--muted, #94a3b8);
+  margin-top: 10px;
+}
+
+.order-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-meta-item strong {
+  color: var(--text, #e2e8f0);
+}
+
+.seats-badge-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.seat-pill {
+  padding: 2px 8px;
+  background: rgba(229, 169, 60, 0.12);
+  border: 1px solid rgba(229, 169, 60, 0.3);
+  color: var(--gold, #e5a93c);
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 6px;
+}
+
+.fnb-summary-text {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: #fbbf24;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.order-total-price {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--gold, #e5a93c);
+}
+
+/* ==========================================================================
+   Luxury Cinema Ticket Stub Component Styles (TicketStub)
+   ========================================================================== */
+
+.ticket-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+/* Generic Backdrop Overlay for Stubs & Modals */
+.ticket-stub-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ticket-stub-modal-content {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  animation: modalScaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalScaleUp {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.ticket-stub-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.stub-actions-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stub-btn-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(22, 27, 39, 0.85);
+  border: 1px solid rgba(229, 169, 60, 0.35);
+  border-radius: 999px;
+  color: #f8fafc;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
+}
+
+.stub-btn-action:hover {
+  background: rgba(229, 169, 60, 0.15);
+  border-color: #e5a93c;
+  color: #fbbf24;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(229, 169, 60, 0.2);
+}
+
+.stub-btn-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.stub-btn-close:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #ef4444;
+  transform: scale(1.05);
+}
+
+/* Concession Receipt Perforated Ticket Styling */
+.fnb-receipt-card {
+  background: linear-gradient(180deg, #181d29 0%, #11141c 100%);
+  border: 1px solid rgba(229, 169, 60, 0.35);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.7), 0 0 35px rgba(229, 169, 60, 0.08);
+  color: #f8fafc;
+  position: relative;
+}
+
+.fnb-receipt-header {
+  background: linear-gradient(135deg, #1e2638 0%, #131722 100%);
+  padding: 24px 20px 20px;
+  text-align: center;
+  border-bottom: 2px dashed rgba(229, 169, 60, 0.35);
+  position: relative;
+}
+
+/* Notches on sides of concession receipt */
+.fnb-receipt-notch-left,
+.fnb-receipt-notch-right {
+  position: absolute;
+  top: 100%;
+  width: 22px;
+  height: 22px;
+  background: #000;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
+
+.fnb-receipt-notch-left {
+  left: -11px;
+}
+
+.fnb-receipt-notch-right {
+  right: -11px;
+}
+
+/* Concession Code Badge */
+.concession-code-box {
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(229, 169, 60, 0.4);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+  margin: 18px 24px 14px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.concession-code-title {
+  font-size: 0.75rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.concession-code-value {
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #fbbf24;
+  font-family: 'Courier New', Courier, monospace;
+  text-shadow: 0 0 15px rgba(229, 169, 60, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* QR Code Section */
+.concession-qr-wrapper {
+  background: #ffffff;
+  padding: 16px;
+  border-radius: 16px;
+  display: inline-block;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+  border: 3px solid rgba(229, 169, 60, 0.35);
+}
+
+/* Concession Items Table */
+.concession-items-list {
+  margin: 16px 24px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.concession-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.concession-item-row:last-child {
+  border-bottom: none;
+}
+
+/* Luxury Lookup Button in History Header */
+.lookup-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(229, 169, 60, 0.08);
+  border: 1px solid rgba(229, 169, 60, 0.35);
+  color: #fbbf24;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lookup-trigger-btn:hover {
+  background: rgba(229, 169, 60, 0.18);
+  border-color: #e5a93c;
+  box-shadow: 0 4px 15px rgba(229, 169, 60, 0.25);
+  transform: translateY(-1px);
+}
+
+/* Guest Order Lookup Modal Dialog */
+.lookup-modal-dialog {
+  background: #141824;
+  background: linear-gradient(165deg, #181d2c 0%, #10141f 100%);
+  border: 1px solid rgba(229, 169, 60, 0.35);
+  border-radius: 20px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(229, 169, 60, 0.1);
+  padding: 28px;
+  color: #f8fafc;
+  max-width: 480px;
+  width: 100%;
+  animation: modalScaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ticket-modal-dialog {
+  max-width: 820px;
+  width: 100%;
+  margin: auto;
+}
+
+.ticket-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.ticket-modal-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-close-modal {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.btn-close-modal:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Ticket Stub Card - Classic Perforated Cinema Ticket */
+.cinema-ticket-stub {
+  background: #14161d;
+  background: linear-gradient(145deg, #181b24 0%, #12141a 100%);
+  border-radius: 16px;
+  border: 1px solid rgba(229, 169, 60, 0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  color: #f1f5f9;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .cinema-ticket-stub {
+    flex-direction: column;
+  }
+}
+
+/* Left/Main Ticket Area */
+.ticket-main {
+  flex: 1;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+.ticket-top-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed rgba(229, 169, 60, 0.25);
+}
+
+.ticket-cinema-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--gold, #e5a93c);
+  text-transform: uppercase;
+}
+
+.ticket-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ticket-code-pill {
+  font-family: monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  color: #cbd5e1;
+}
+
+.ticket-movie-header {
+  margin-bottom: 18px;
+}
+
+.ticket-movie-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #ffffff;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  word-break: break-word;
+}
+
+.ticket-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ticket-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.ticket-tag.format {
+  background: rgba(229, 169, 60, 0.2);
+  color: #e5a93c;
+  border: 1px solid rgba(229, 169, 60, 0.4);
+}
+
+.ticket-tag.lang {
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+}
+
+/* Specific Age Tag Class - Avoids collision with index.css .age */
+.ticket-tag-age {
+  position: static !important;
+  top: unset !important;
+  left: unset !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 3px 8px !important;
+  border-radius: 4px !important;
+  font-size: 0.75rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  text-transform: uppercase !important;
+  min-width: unset !important;
+  height: auto !important;
+}
+
+.ticket-tag-age.age-P {
+  background: rgba(34, 197, 94, 0.2) !important;
+  color: #4ade80 !important;
+  border: 1px solid rgba(34, 197, 94, 0.45) !important;
+}
+.ticket-tag-age.age-K {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.45) !important;
+}
+.ticket-tag-age.age-T13 {
+  background: rgba(234, 179, 8, 0.2) !important;
+  color: #facc15 !important;
+  border: 1px solid rgba(234, 179, 8, 0.45) !important;
+}
+.ticket-tag-age.age-T16 {
+  background: rgba(249, 115, 22, 0.25) !important;
+  color: #fb923c !important;
+  border: 1px solid rgba(249, 115, 22, 0.5) !important;
+}
+.ticket-tag-age.age-T18 {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #f87171 !important;
+  border: 1px solid rgba(239, 68, 68, 0.5) !important;
+}
+
+/* Info Grid */
+.ticket-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+
+.ticket-detail-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.ticket-detail-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 3px;
+}
+
+.ticket-detail-val {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ticket-detail-val.seat-highlight {
+  font-size: 1.25rem;
+  color: var(--gold, #e5a93c);
+  font-weight: 900;
+}
+
+/* F&B Section inside stub */
+.ticket-fnb-block {
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.ticket-fnb-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #fbbf24;
+  margin-bottom: 3px;
+}
+
+/* Perforated Divider (Clean internal notches, no negative outer clipping) */
+.ticket-perforation {
+  width: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  align-self: stretch;
+}
+
+.perforation-line {
+  height: 82%;
+  width: 2px;
+  border-left: 2px dashed rgba(229, 169, 60, 0.4);
+}
+
+.notch-top {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 10px;
+  background: #0d0e12;
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+  border: 1px solid rgba(229, 169, 60, 0.3);
+  border-top: none;
+}
+
+.notch-bottom {
+  position: absolute;
+  bottom: 0;
+  width: 20px;
+  height: 10px;
+  background: #0d0e12;
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+  border: 1px solid rgba(229, 169, 60, 0.3);
+  border-bottom: none;
+}
+
+@media (max-width: 768px) {
+  .ticket-perforation {
+    width: 100%;
+    height: 20px;
+  }
+  .perforation-line {
+    width: 85%;
+    height: 2px;
+    border-left: none;
+    border-top: 2px dashed rgba(229, 169, 60, 0.4);
+  }
+  .notch-top {
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 20px;
+    border-bottom-left-radius: 0;
+    border-top-right-radius: 20px;
+    border-bottom-right-radius: 20px;
+    border: 1px solid rgba(229, 169, 60, 0.3);
+    border-left: none;
+  }
+  .notch-bottom {
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 20px;
+    border-top-left-radius: 20px;
+    border-bottom-left-radius: 20px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border: 1px solid rgba(229, 169, 60, 0.3);
+    border-right: none;
+  }
+}
+
+/* Right/Stub QR Code Area */
+.ticket-stub-side {
+  width: 240px;
+  min-width: 240px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
+  gap: 6px;
+}
+
+@media (max-width: 768px) {
+  .ticket-stub-side {
+    width: 100%;
+    min-width: auto;
+    padding: 20px;
+  }
+}
+
+.qr-code-wrapper {
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  display: inline-flex;
+}
+
+.ticket-scan-hint {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  line-height: 1.3;
+}
+
+.ticket-security-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+/* Ticket Toolbar */
+.ticket-toolbar {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ticket-tool-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.15));
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.ticket-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.ticket-tool-btn.primary {
+  background: linear-gradient(135deg, #e5a93c 0%, #ca8a04 100%);
+  color: #121316;
+  border: none;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(229, 169, 60, 0.3);
+}
+
+.ticket-tool-btn.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(229, 169, 60, 0.45);
+}
+
+/* Multi-ticket selector tabs inside modal */
+.stub-ticket-selector {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.stub-seat-tab {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stub-seat-tab.active {
+  background: var(--gold, #e5a93c);
+  color: #121316;
+  font-weight: 800;
+  border-color: var(--gold, #e5a93c);
+}
+
+/* ==========================================================================
+   Native Print View (@media print) - Strict 1-Page Constraint
+   ========================================================================== */
+@media print {
+  @page {
+    size: auto;
+    margin: 8mm;
+  }
+
+  html,
+  body {
+    height: 100% !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+  }
+
+  /* Hide app shell and modal chrome */
+  header,
+  footer,
+  nav,
+  .nav,
+  .history-header,
+  .history-tabs,
+  .orders-list,
+  .ticket-modal-header,
+  .stub-ticket-selector,
+  .ticket-toolbar,
+  .ticket-stub-topbar,
+  .lookup-trigger-btn,
+  .lookup-modal-dialog {
+    display: none !important;
+  }
+
+  .ticket-modal-overlay,
+  .ticket-stub-backdrop {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .ticket-modal-dialog {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+  }
+
+  /* Strictly enforce 1-page horizontal ticket stub */
+  .cinema-ticket-stub {
+    display: flex !important;
+    flex-direction: row !important;
+    width: 100% !important;
+    max-width: 190mm !important;
+    margin: 8mm auto !important;
+    box-shadow: none !important;
+    border: 1px solid #ca8a04 !important;
+    background: #14161d !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    box-sizing: border-box !important;
+  }
+
+  .ticket-main {
+    flex: 1 !important;
+    padding: 16px 20px !important;
+  }
+
+  .ticket-perforation {
+    display: flex !important;
+    width: 20px !important;
+    height: auto !important;
+    flex-direction: column !important;
+    align-self: stretch !important;
+  }
+
+  .perforation-line {
+    width: 2px !important;
+    height: 82% !important;
+    border-left: 2px dashed rgba(229, 169, 60, 0.4) !important;
+    border-top: none !important;
+  }
+
+  .notch-top {
+    left: 50% !important;
+    top: 0 !important;
+    transform: translateX(-50%) !important;
+    width: 18px !important;
+    height: 9px !important;
+  }
+
+  .notch-bottom {
+    left: 50% !important;
+    bottom: 0 !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: 18px !important;
+    height: 9px !important;
+  }
+
+  .ticket-stub-side {
+    width: 210px !important;
+    min-width: 210px !important;
+    padding: 14px 10px !important;
+  }
+
+  .qr-code-wrapper {
+    padding: 8px !important;
+    margin-bottom: 6px !important;
+  }
+
+  .qr-code-wrapper svg {
+    width: 105px !important;
+    height: 105px !important;
+  }
+}

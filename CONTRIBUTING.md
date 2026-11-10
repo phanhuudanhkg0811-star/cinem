@@ -1,170 +1,119 @@
-# 📏 Quy ước làm việc nhóm (Team Convention)
+# 📏 Team Contributing Guidelines
 
-## 1. Branch Convention (Quy ước đặt tên nhánh)
+This document outlines the branching strategy, commit conventions, pull request workflows, and quality standards for all developers contributing to the **Cinem** project.
 
-### Cấu trúc
+---
 
+## 1. Branch Naming Strategy
+
+### Structure
 ```
-<type>/<scope>-<mô-tả-ngắn>
-```
-
-| Thành phần | Giải thích | Ví dụ |
-|-----------|-----------|-------|
-| `type` | Loại công việc | `feat`, `fix`, `hotfix`, `refactor`, `docs` |
-| `scope` | Phạm vi | `fe` (frontend), `be` (backend), `db` (database) |
-| `mô-tả` | Tên ngắn gọn, dùng dấu `-` | `login-page`, `add-jwt-auth` |
-
-### Ví dụ
-
-```
-feat/fe-login-page           ← Tạo trang đăng nhập (frontend)
-feat/be-auth-api              ← Tạo API xác thực (backend)
-feat/be-movie-crud            ← CRUD phim (backend)
-feat/fe-movie-list            ← Danh sách phim (frontend)
-feat/db-init-schema           ← Tạo schema database
-fix/fe-booking-button-crash   ← Fix lỗi nút đặt vé
-fix/be-jwt-expired            ← Fix lỗi JWT hết hạn
-docs/update-api-spec          ← Cập nhật tài liệu API
-refactor/be-service-layer     ← Tái cấu trúc service layer
+<type>/<scope>-<short-description>
 ```
 
-### Nhánh chính
+| Component | Description | Allowed Values |
+|---|---|---|
+| `type` | Nature of the work | `feat`, `fix`, `hotfix`, `refactor`, `docs`, `chore`, `test` |
+| `scope` | Affected subsystem | `fe` (frontend), `be` (backend), `db` (database), or omitted if global |
+| `short-description`| Hyphen-separated concise summary | e.g., `login-page`, `add-jwt-auth`, `redis-seat-lock` |
 
-```
-main   ← Production — chỉ merge từ dev khi ổn định
-dev    ← Development — team merge vào đây
-```
+### Examples
+* `feat/fe-login-page` — Customer login UI (frontend)
+* `feat/be-auth-api` — Authentication & JWT endpoints (backend)
+* `feat/be-redis-seat-lock` — Distributed seat lock service (backend)
+* `feat/fe-seat-map` — Interactive seat selection grid (frontend)
+* `feat/db-init-schema` — PostgreSQL relational schema creation (database)
+* `fix/fe-booking-button-crash` — Resolve crash on booking submission (frontend)
+* `fix/be-jwt-expired` — Handle token expiration edge cases (backend)
+* `docs/update-api-spec` — Update API documentation (docs)
+* `refactor/be-service-layer` — Refactor booking transactional boundaries (backend)
 
-### Luồng làm việc (Git Flow)
+---
 
+## 2. Git Flow & Workflow
+
+### Protected Branches
+* `main` — **Production Release Branch**. Strictly locked; merges occur only from `dev` for official release milestones (R0.1, R0.5, R0.9, R1.0).
+* `dev` — **Integration Branch**. All feature branches and bugfixes merge here via Pull Request.
+
+### Workflow Diagram
 ```
-main ────────────────────────────────── ● release
+main ────────────────────────────────── ● release (v1.0)
   │                                    ↑
-  └── dev ──────────────────────────── ● merge
+  └── dev ──────────────────────────── ● merge PR
            │         │         ↑   ↑
            ├── feat/fe-xxx ──→ ┘   │
            └── feat/be-yyy ──────→ ┘
 ```
 
-1. Checkout từ `dev` → tạo nhánh mới
-2. Code xong → commit theo convention bên dưới
-3. Push nhánh → tạo **Pull Request** vào `dev`
-4. Review → merge vào `dev`
-5. Khi `dev` ổn định → merge vào `main`
-
-```bash
-# Ví dụ bắt đầu task mới
-git checkout dev
-git pull origin dev
-git checkout -b feat/fe-login-page
-
-# Code xong
-git add .
-git commit -m "feat(fe): add login page with form validation"
-git push origin feat/fe-login-page
-
-# Sau đó lên GitHub tạo Pull Request vào dev
-```
-
----
-
-## 2. Commit Convention (Quy ước commit message)
-
-Theo chuẩn [Conventional Commits](https://www.conventionalcommits.org/).
-
-### Cấu trúc
-
-```
-<type>(<scope>): <mô tả ngắn gọn>
-```
-
-### Type (Bắt buộc)
-
-| Type | Khi nào dùng | Ví dụ |
-|------|-------------|-------|
-| `feat` | Thêm tính năng mới | `feat(be): add movie CRUD API` |
-| `fix` | Sửa bug | `fix(fe): fix booking form crash on submit` |
-| `docs` | Thay đổi tài liệu | `docs: update API specification` |
-| `style` | Format code (không đổi logic) | `style(fe): format with prettier` |
-| `refactor` | Tái cấu trúc (không thêm/sửa feature) | `refactor(be): extract booking service` |
-| `test` | Thêm/sửa test | `test(be): add unit test for AuthService` |
-| `chore` | Config, build, dependencies | `chore: update docker-compose ports` |
-
-### Scope (Khuyến khích)
-
-| Scope | Phạm vi |
-|-------|---------|
-| `fe` | Frontend |
-| `be` | Backend |
-| `db` | Database |
-| _(bỏ trống)_ | Ảnh hưởng toàn bộ dự án |
-
-### Ví dụ commit message
-
-```bash
-# ✅ Tốt
-feat(be): add JWT authentication with refresh token
-feat(fe): create movie detail page
-fix(fe): fix seat selection not highlighting on click
-fix(be): handle duplicate email registration error
-docs: add testing documentation
-chore: configure CORS for frontend proxy
-refactor(be): split UserService into AuthService and UserService
-test(be): add integration tests for booking API
-
-# ❌ Không tốt
-update code                    ← Quá chung chung
-fix bug                        ← Không rõ fix bug gì
-asdfasdf                       ← ???
-feat: do many things           ← 1 commit chỉ nên làm 1 việc
-```
-
-### Quy tắc vàng
-
-1. **1 commit = 1 việc** — Không gộp nhiều thay đổi không liên quan
-2. **Viết tiếng Anh** — Giữ thống nhất trong repo
-3. **Dùng thì hiện tại** — `add`, `fix`, `update` (không phải `added`, `fixed`)
-4. **Không chấm cuối câu** — `feat(fe): add login page` ✅
+### Step-by-Step Task Execution
+1. Always start from the latest `dev` branch:
+   ```bash
+   git checkout dev
+   git pull origin dev
+   ```
+2. Create your isolated feature/fix branch:
+   ```bash
+   git checkout -b feat/fe-login-page
+   ```
+3. Implement code, write tests, and verify linting locally:
+   * Frontend: `cd ticket-frontend && npm run lint && npm run build`
+   * Backend: `cd cinem-backend && ./mvnw compile test-compile`
+4. Stage and commit changes following Conventional Commits:
+   ```bash
+   git add .
+   git commit -m "feat(fe): add login page with client validation"
+   ```
+5. Push to the remote repository and open a Pull Request targeting `dev`:
+   ```bash
+   git push origin feat/fe-login-page
+   ```
 
 ---
 
-## 3. Pull Request Convention
+## 3. Commit Convention (Conventional Commits)
 
-### Tên PR
+Commits must follow the [Conventional Commits](https://www.conventionalcommits.org/) specification.
 
+### Format
 ```
-[FE] Tạo trang đăng nhập
-[BE] Thêm API xác thực JWT
-[DB] Khởi tạo schema database
+<type>(<scope>): <short description>
 ```
 
-### Mô tả PR (template)
+### Commit Types
+* `feat`: New feature or capability.
+* `fix`: Bug fix.
+* `docs`: Documentation addition or modification.
+* `style`: Code style, formatting, missing semicolons (no logic change).
+* `refactor`: Code change that neither fixes a bug nor adds a feature.
+* `test`: Adding missing unit/integration tests or updating test suites.
+* `chore`: Build scripts, CI workflow configs, dependency updates.
 
-```markdown
-## Mô tả
-> Tóm tắt thay đổi.
-
-## Loại thay đổi
-- [ ] Tính năng mới (feat)
-- [ ] Sửa lỗi (fix)
-- [ ] Tài liệu (docs)
-- [ ] Khác
-
-## Checklist
-- [ ] Code đã test trên local
-- [ ] Không có conflict với dev
-- [ ] Đã tự review code
-```
+### Golden Rules for Commits
+1. **One task per commit** — Avoid grouping unrelated modifications into a single commit.
+2. **Always write in English** — Keep repository history internationally readable.
+3. **Use imperative present tense** — Write `add`, `fix`, `update`; never `added`, `fixed`, `updates`.
+4. **No trailing period** — e.g., `feat(fe): add login page` ✅ (not `feat(fe): add login page.`)
 
 ---
 
-## 4. Quy tắc chung
+## 4. Pull Request (PR) Requirements
 
-- **KHÔNG push trực tiếp vào `main` hoặc `dev`** — luôn tạo PR
-- **KHÔNG commit file `.env`** — chỉ commit `.env.example`
-- **Luôn pull `dev` mới nhất** trước khi tạo nhánh
-- **Xóa nhánh** sau khi merge PR xong
+* **Target Branch:** Always `dev` (never submit a PR directly against `main`).
+* **PR Title Format:**
+  * `[FE] Implement customer login screen`
+  * `[BE] Add Redis distributed seat lock prototype`
+  * `[DOCS] Add project development phases documentation`
+* **Automated CI Validation:**
+  Every PR automatically triggers `.github/workflows/ci-dev.yml`:
+  1. Frontend: `npm ci` ➔ `npm run lint` ➔ `npm run build`
+  2. Backend: `./mvnw compile -B` ➔ `./mvnw test-compile -B`
+  *A PR cannot be merged if any CI check fails.*
+* **Branch Cleanup:** Delete your feature branch immediately after it is merged to keep the repository clean.
 
 ---
 
-> 📅 Cập nhật lần cuối: 2026-09-25
+## 5. Security & Sensitive Information
+
+* **Never commit `.env` files** containing real database credentials, JWT secrets, or API keys.
+* Only commit `.env.example` with non-sensitive placeholder values.

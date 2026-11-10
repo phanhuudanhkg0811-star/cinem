@@ -1,83 +1,90 @@
-# 🎨 UI/UX Design
+# 🎨 UI/UX Design & Design System
 
-## 1. Wireframes
-
-> Đặt wireframe tại đây. Có thể dùng Figma, draw.io, hoặc ảnh chụp tay.
-
-### 1.1 Trang chủ
-> `wireframes/home.png`
-
-### 1.2 Trang đăng nhập
-> `wireframes/login.png`
-
-### 1.3 Trang danh sách phim
-> `wireframes/movies.png`
-
-### 1.4 Trang đặt vé
-> `wireframes/booking.png`
+This document describes the interface specifications, design system, user flows, and responsive layouts for the **Cinem** web application.
 
 ---
 
-## 2. Mockups
+## 1. Design Principles & Theme: *Cinema Dark Luxury*
 
-> Đặt mockup (thiết kế chi tiết có màu sắc) tại đây.
-
-### 2.1 Desktop
-
-| Trang | File |
-|-------|------|
-| Trang chủ | `mockups/desktop/home.png` |
-| Đặt vé | `mockups/desktop/booking.png` |
-
-### 2.2 Mobile
-
-| Trang | File |
-|-------|------|
-| Trang chủ | `mockups/mobile/home.png` |
-| Đặt vé | `mockups/mobile/booking.png` |
+The visual language follows modern high-end cinema aesthetics:
+* **Dark Immersion:** Deep charcoal and obsidian backgrounds to replicate the cinema hall ambiance.
+* **Golden Accents:** Amber, warm bronze, and emerald highlights for VIP status, active buttons, and premium touchpoints.
+* **Glassmorphism & Depth:** Subtle translucent backdrops, frosted glass blurs, and layered elevations to create modern visual hierarchy.
+* **Responsive Fluidity:** Adaptive layouts supporting desktop (1920x1080), tablet (768x1024), and mobile viewport dimensions (375x812).
 
 ---
 
-## 3. User Flow
+## 2. Design System
 
-> Mô tả luồng người dùng cho các chức năng chính.
+### 2.1 Color Palette
+
+| Token Name | Hex Code | Purpose / Usage |
+|---|---|---|
+| **Background Dark** | `#0B0F19` | Main page background |
+| **Surface Dark** | `#161F30` | Card containers, sidebar panels, modals |
+| **Surface Elevated** | `#202D45` | Dropdowns, table headers, hover states |
+| **Primary Gold** | `#E5A93C` | Primary brand call-to-actions, stars, awards |
+| **Emerald Selected**| `#10B981` | Selected seats, verified buyer badge, success |
+| **Amber Held** | `#F59E0B` | Seats temporarily locked by others, warnings |
+| **Crimson Danger** | `#EF4444` | Booked seats, error alerts, void actions |
+| **Text Primary** | `#F9FAFB` | Main headings, movie titles, high-contrast text |
+| **Text Secondary** | `#9CA3AF` | Subtitles, metadata, timestamps |
+
+### 2.2 Typography
+
+* **Headings:** Modern geometric sans-serif (e.g., `Inter`, `Montserrat`) with bold weights (600, 700).
+* **Body & Numbers:** Clean monospaced or high-legibility sans-serif for currency figures, seat numbers, and countdown timers.
+
+---
+
+## 3. End-to-End User Flow
 
 ```mermaid
 graph TD
-    A["Trang chủ"] --> B["Chọn phim"]
-    B --> C["Chọn suất chiếu"]
-    C --> D["Chọn ghế"]
-    D --> E["Xác nhận & Thanh toán"]
-    E --> F["Vé điện tử"]
+    A["Homepage (Hero & Trending Movies)"] --> B["Movie Detail & Film Strip Dates"]
+    B --> C["Select Showtime Slot"]
+    C --> D["Seat Map (Redis Real-time Lock)"]
+    D --> E["Concessions & F&B Combos"]
+    E --> F["Payment Gateway (VNPAY / Mock)"]
+    F --> G["Booking Confirmation & Dynamic QR E-Ticket"]
+    G --> H["Theater Entrance Check-in (Scan QR)"]
 ```
 
 ---
 
-## 4. Design System
+## 4. Screen Wireframe Specifications
 
-### 4.1 Color Palette
+### 4.1 Customer Portal Views
+1. **Home / Discovery (`/cinema-home`):**
+   * Top Navigation bar (Search, Genre filters, Ambient TV Mode toggle, User profile / Login).
+   * Hero Carousel: Big cinematic trailer visuals, release countdowns.
+   * Movie Cards: Title, age rating badge (P, C13, C16, C18), format tags (2D, 3D, IMAX), star rating.
+2. **Movie Details (`/movies/:id`):**
+   * Backdrop header, trailer video player embed, synopsis, director, cast.
+   * Horizontal date timeline ("Film Strip") with time slot buttons.
+   * Gemini AI Review Summary widget (Pros, Cons, Consensus).
+3. **Seat Selection (`/booking/:showtimeId`):**
+   * 3D curved screen indicator.
+   * Visual seat grid with real-time status colors (Available, Held, Booked, Selected).
+   * Bottom sticky summary bar: Selected seats list, subtotal, 5-minute countdown timer.
+   * "Group Booking" auto-cluster selection toggle.
+4. **Checkout & E-Ticket (`/booking/checkout`, `/booking/ticket/:id`):**
+   * F&B concession selector.
+   * Payment method selection (VNPAY, MoMo, VietQR, Mock).
+   * Tear-off cinema ticket stub with cryptographic QR code pass.
 
-| Tên | Hex | Sử dụng |
-|-----|-----|---------|
-| Primary | | Nút chính, link |
-| Secondary | | Nút phụ |
-| Background | | Nền trang |
-| Text | | Chữ chính |
-| Error | | Thông báo lỗi |
-
-### 4.2 Typography
-
-| Loại | Font | Size | Weight |
-|------|------|------|--------|
-| Heading 1 | | | |
-| Heading 2 | | | |
-| Body | | | |
-| Caption | | | |
+### 4.2 Admin & Staff Portal Views
+1. **Showtime Scheduling (`/admin/showtimes`):** Multi-room calendar grid with conflict detection overlay and 15-minute buffer enforcement.
+2. **Auditorium Seat Layout Editor (`/admin/rooms/editor`):** Grid drag-and-drop tool to configure standard, VIP, couple seats, and aisles.
+3. **Staff QR Scanner (`/staff/checkin`):** Camera scanner viewfinder with instant emerald (admit) / crimson (rejected) sensory feedback.
+4. **F&B POS (`/staff/pos`):** Large touch-screen tile buttons for rapid counter concession orders.
+5. **Executive Dashboard (`/admin/dashboard`):** Real-time gross revenue KPI cards, occupancy gauges, and top-grossing movie charts.
 
 ---
 
-## Lịch sử thay đổi
+## 5. Revision History
 
-| Phiên bản | Ngày | Người thực hiện | Mô tả |
-|-----------|------|-----------------|-------|
-| 1.0 | | | Bản đầu tiên |
+| Version | Date | Author | Description |
+|---|---|---|---|
+| 1.0 | 24/10/2026 | Group 01 | Initial UI guidelines. |
+| 2.0 | 30/10/2026 | Group 01 | Translated to English, aligned with Cinema Dark Luxury design system and 18 core screens. |

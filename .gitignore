@@ -22,3 +22,9 @@ Thumbs.db
 
 # --- Docker ---
 docker-compose.override.yml
+
+# --- Local docs/artifacts ---
+*.pdf
+*.local.md
+
+local.md
