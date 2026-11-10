@@ -27,10 +27,11 @@
 | **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | 🟢 **HOÀN THÀNH 100%** (Quầy giao nhận bắp nước Staff `/staff/fnb`, Quét QR vé/nhập mã FNB-xxxx, 1-click fulfill, Khóa dòng chống nhận trùng & Lịch sử giao món) | 100% |
 | **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Dự báo tỷ lệ lấp đầy & Gợi ý lịch chiếu bằng ML/AI) | 0% |
 | **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Dashboard doanh thu `/admin/dashboard` + Quản lý người dùng & phân quyền `/admin/users`) | 100% |
+| **UC19** | Manage Promotions & Discounts (F17) | `RevenueOptimization` & `POS` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (`/admin/promotions`, CRUD chiến dịch khuyến mãi & voucher, giới hạn lượt dùng nguyên tử, kênh áp dụng, lịch trình, tạm ngưng & audit log) | 100% |
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
-* **15 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC04`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15`, `UC16`, `UC18` (**83.3%** số lượng UC).
-* **3 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC17` (Các tính năng AI/LLM phụ trợ).
+* **16 / 19 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC04`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15`, `UC16`, `UC18`, `UC19` (**84.2%** số lượng UC).
+* **3 / 19 Use Cases còn lại:** 3 tính năng AI (`UC06`, `UC07`, `UC17`).
 * **Ước tính tiến độ toàn dự án hiện tại:** **~94% khối lượng công việc**.
 
 ---
@@ -301,6 +302,11 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
   - [x] Trang quản lý người dùng và phân quyền `ROLE_STAFF` / `ROLE_ADMIN` (`AdminUsersPage.jsx`, `UserRoleModal.jsx`, `UserManagementController`)
 - [ ] **UC17: AI Showtime Optimization (Tối ưu hóa lịch chiếu)**
   - [ ] Thuật toán dự báo tỷ lệ lấp đầy và prompt gợi ý lịch chiếu bằng Gemini AI
+- [x] **UC19: Manage Promotions & Discounts (F17 - Quản lý Khuyến mãi & Voucher)** (🟢 100%)
+  - [x] Migration `20261110000001_uc19_promotions_campaigns.sql` mở rộng bảng `coupons` hỗ trợ chiến dịch (`campaign_name`, `starts_at`, `usage_limit`, `used_count`, `applicable_channels`, `status`, `deactivation_reason`)
+  - [x] CRUD API `/api/v1/admin/promotions` (`PromotionController`, `PromotionServiceImpl`), kiểm tra trùng mã & quy tắc giảm giá, tạm ngưng/kích hoạt lại kèm `audit_logs`
+  - [x] Cơ chế cộng/hoàn quota nguyên tử (`incrementUsedCountAtomically` / `releaseUsedCountAtomically`) chống race condition khi áp dụng ở UC04 & UC16 (`CouponPolicyHelper`)
+  - [x] Trang quản trị `AdminPromotionsPage.jsx` (`/admin/promotions`) với KPI summary, bộ lọc trạng thái/kênh và modal tạo/sửa/tạm ngưng
 
 ---
 
@@ -309,8 +315,8 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
 | Thành viên | Role chính | Use Cases đã hoàn thành | Use Cases phụ trách tiếp theo | Nhiệm vụ trọng tâm các giai đoạn tới |
 |:---|:---|:---:|:---:|:---|
 | **Member 1** | **Backend / Catalog Lead** | `UC02`, `UC11`, `UC12`, `UC14` | **Hỗ trợ Code review & DB Indexing** | Rà soát hiệu năng queries, tối ưu database indexing, kiểm tra xung đột lịch chiếu và tham gia review code hệ thống. |
-| **Member 2** | **Core Backend Engineer** | `UC03`, `UC05`, `UC08 (BE)`, `UC15 (BE)`, `UC16 (BE)`, `FnbHistory & Email BE` | **UC04 (Payment BE Gateway)** | Xây dựng cổng thanh toán VNPAY/MoMo + Mock Payment Gateway (xử lý IPN/Webhook & chữ ký bảo mật checksum SHA512). |
-| **Member 3** | **Frontend / UI-UX Lead** | `UC01`, `UC02, UC03 (FE)`, `UC05` (Ticket Stub & Modals), `UC08 (FE)`, `UC10 (FE)`, `UC13 (FE)`, `UC15 (FE)`, `UC16 (FE)`, `UC18 (FE)` | **UC04 (Checkout Page & Callback FE)** | Xây dựng trang thanh toán chính thức Checkout/Payment Callback, thông báo kết quả giao dịch và xử lý điều hướng an toàn. |
+| **Member 2** | **Core Backend Engineer** | `UC03`, `UC04`, `UC05`, `UC08 (BE)`, `UC15 (BE)`, `UC16 (BE)` | **UC19 (Promotions BE & Atomic Quota)** | Hoàn thiện module quản lý chiến dịch khuyến mãi & kiểm soát quota nguyên tử khi thanh toán. |
+| **Member 3** | **Frontend / UI-UX Lead** | `UC01`, `UC02, UC03 (FE)`, `UC04 (FE)`, `UC05`, `UC08 (FE)`, `UC10 (FE)`, `UC13 (FE)`, `UC15 (FE)`, `UC16 (FE)`, `UC18 (FE)` | **UC19 (Admin Promotions UI)** | Xây dựng giao diện quản lý chiến dịch khuyến mãi & voucher tại Admin Portal (`/admin/promotions`). |
 | **Member 4** | **AI & Business Logic Engineer** | `UC09`, `UC10 (BE)`, `UC13 (BE)`, `UC18 (Analytics BE)` | **UC06 (RAG CinemBot), UC07 (AI Summary), UC17 (AI Scheduling)** | Tích hợp Google Gemini 1.5 Flash + PostgreSQL pgvector cho CinemBot RAG; Tóm tắt đánh giá phim bằng AI; Thuật toán ML/AI dự báo tỷ lệ lấp đầy và gợi ý xếp lịch chiếu. |
 
 ---
@@ -336,19 +342,15 @@ gantt
     UC15 Camera quét QR soát vé vào cửa (Staff)    :done, u15, 2026-11-06, 2026-11-08
     UC18 Dashboard Doanh thu & Quản lý User RBAC   :done, u18, 2026-11-07, 2026-11-09
     UC16 Quầy giao nhận bắp nước Staff F&B         :done, u16, 2026-11-08, 2026-11-09
+    UC04 Cổng Thanh Toán VNPAY / Mock Sandbox      :done, p1, 2026-11-09, 2026-11-10
 
-    section Sprint 3 (Thanh Toán Trực Tuyến & Cổng Sandbox)
-    UC04 Tích hợp Cổng VNPAY / MoMo / Mock Gateway :active, p1, 2026-11-09, 2026-11-14
-    UC04 Trang Thanh toán Checkout & Callback FE   :active, p2, 2026-11-09, 2026-11-14
+    section Sprint 3 (Hoàn thiện Beta 13/11)
+    UC19 Quản lý Chiến dịch Khuyến mãi & Voucher   :active, p3, 2026-11-10, 2026-11-11
+    UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-10, 2026-11-13
+    UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-11, 2026-11-13
 
-    section Sprint 4 (Trí Tuệ Nhân Tạo & Tối Ưu Lịch Chiếu)
-    UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-16, 2026-11-23
-    UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-20, 2026-11-25
-    UC17 AI Showtime Optimization (Gợi ý lịch)     :p12, 2026-11-24, 2026-11-30
-```
-    UC06 RAG CinemBot (Gemini + pgvector)          :p4, 2026-11-16, 2026-11-23
-    UC07 Tóm tắt Đánh giá phim bằng AI             :p5, 2026-11-20, 2026-11-25
-    UC17 AI Showtime Optimization (Gợi ý lịch)     :p12, 2026-11-24, 2026-11-30
+    section Sprint 4 (Tối ưu hóa Lịch Chiếu & RC)
+    UC17 AI Showtime Optimization (Gợi ý lịch)     :p12, 2026-11-14, 2026-11-21
 ```
 
 ---
