@@ -21,6 +21,7 @@ import com.example.cinem.pos.entity.FnbOrderLine;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
+import com.example.cinem.pos.service.CouponPolicyHelper;
 import com.example.cinem.revenue.service.PriceQuote;
 import com.example.cinem.revenue.service.PricingCalculationService;
 import com.example.cinem.ticketing.dto.BookingOrderResponse;
@@ -179,38 +180,30 @@ public class BookingServiceImpl implements BookingService {
 
         int subtotal = seatSubtotal + fnbSubtotal;
         int discountAmount = 0;
+        String appliedCouponCode = null;
 
         // Apply coupon code if provided
         if (request.couponCode() != null && !request.couponCode().isBlank()) {
             String couponCode = request.couponCode().trim().toUpperCase();
-            Coupon coupon = couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(couponCode)
+            Coupon coupon = couponRepository.findByCodeIgnoreCase(couponCode)
+                    .or(() -> couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(couponCode))
                     .orElseThrow(() -> new BadRequestException(
                             "Mã giảm giá '" + couponCode + "' không tồn tại hoặc đã hết hiệu lực."));
 
-            if (coupon.getExpiresAt() != null && coupon.getExpiresAt().isBefore(Instant.now())) {
-                throw new BadRequestException("Mã giảm giá '" + couponCode + "' đã hết hạn sử dụng.");
-            }
+            discountAmount = CouponPolicyHelper.validateAndComputeDiscount(
+                    coupon,
+                    subtotal,
+                    CouponPolicyHelper.CHANNEL_WEB_BOOKING,
+                    userId,
+                    Instant.now());
 
-            if (subtotal < coupon.getMinOrderAmount()) {
-                throw new BadRequestException(
-                        "Đơn hàng chưa đạt giá trị tối thiểu " + coupon.getMinOrderAmount() + "đ để áp dụng mã này.");
-            }
-
-            if ("FIXED_AMOUNT".equalsIgnoreCase(coupon.getDiscountType())) {
-                discountAmount = coupon.getDiscountValue();
-            } else if ("PERCENTAGE".equalsIgnoreCase(coupon.getDiscountType())) {
-                discountAmount = (subtotal * coupon.getDiscountValue()) / 100;
-                if (coupon.getMaxDiscountAmount() != null && discountAmount > coupon.getMaxDiscountAmount()) {
-                    discountAmount = coupon.getMaxDiscountAmount();
+            if (coupon.getId() != null) {
+                int updated = couponRepository.incrementUsedCountAtomically(coupon.getId());
+                if (updated == 0 && coupon.getUsageLimit() != null) {
+                    throw new ConflictException("Mã khuyến mãi '" + couponCode + "' đã hết lượt sử dụng.");
                 }
             }
-
-            discountAmount = Math.min(discountAmount, subtotal);
-
-            if (coupon.getCode().startsWith("CNM-")) {
-                coupon.setIsActive(false);
-                couponRepository.save(coupon);
-            }
+            appliedCouponCode = coupon.getCode();
         }
 
         int totalAmount = Math.max(0, subtotal - discountAmount);
@@ -227,6 +220,7 @@ public class BookingServiceImpl implements BookingService {
                 .seatSubtotal(seatSubtotal)
                 .fnbSubtotal(fnbSubtotal)
                 .discountAmount(discountAmount)
+                .couponCode(appliedCouponCode)
                 .totalAmount(totalAmount)
                 .status(initialStatus)
                 .guestEmail(customerEmail)
@@ -420,13 +414,19 @@ public class BookingServiceImpl implements BookingService {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
 
-        if ("PAID".equalsIgnoreCase(bookingOrder.getStatus())) {
-            log.warn("Cannot mark PAID booking {} as failed.", orderCode);
+        if ("PAID".equalsIgnoreCase(bookingOrder.getStatus())
+                || "PAYMENT_FAILED".equalsIgnoreCase(bookingOrder.getStatus())) {
+            log.warn("Booking {} already finalized with status {}. Ignoring failed callback.",
+                    orderCode, bookingOrder.getStatus());
             return;
         }
 
         bookingOrder.setStatus("PAYMENT_FAILED");
         bookingOrderRepository.save(bookingOrder);
+
+        if (bookingOrder.getCouponCode() != null && !bookingOrder.getCouponCode().isBlank()) {
+            couponRepository.releaseUsedCountAtomically(bookingOrder.getCouponCode());
+        }
 
         if (transactionId != null && !transactionId.isBlank()) {
             String channel = (paymentChannel != null && !paymentChannel.isBlank()) ? paymentChannel : "VNPAY";
