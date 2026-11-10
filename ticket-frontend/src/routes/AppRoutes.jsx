@@ -22,6 +22,8 @@ import { AdminUsersPage } from '../pages/admin/AdminUsersPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
+import PaymentCallbackPage from '../pages/customer/PaymentCallbackPage'
+import MockPaymentPage from '../pages/customer/MockPaymentPage'
 
 // The QR scanner bundle is only needed at the gate, so keep it out of the customer bundle.
 const StaffCheckinPage = lazy(() =>
@@ -49,6 +51,8 @@ export function AppRoutes() {
         <Route path="/auth/login" element={<LoginPage />} />
         <Route path="/auth/register" element={<RegisterPage />} />
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/payment/callback" element={<PaymentCallbackPage />} />
+        <Route path="/payment/mock-checkout" element={<MockPaymentPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminRoute />}>
           <Route element={<AdminLayout />}>

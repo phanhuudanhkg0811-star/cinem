@@ -12,7 +12,7 @@
 | **UC01** | User Authentication & Profile | `IdentityAccess` | Guest / Customer | High | 🟢 **HOÀN THÀNH 100%** (JWT, Google OAuth, Profile, Avatar, Đổi mật khẩu) | 100% |
 | **UC02** | Search & View Movies | `TheaterCatalog` | Guest / Customer | High | 🟢 **HOÀN THÀNH 100%** (Unaccent Search, Catalog phim đang/sắp chiếu, Movie Detail) | 100% |
 | **UC03** | Book Ticket & Select Seats | `TicketingReservation` | Customer / Guest | **Critical** | 🟢 **HOÀN THÀNH 100%** (Sơ đồ ghế trực quan, Redis Lock 5m, Chống đặt trùng) | 100% |
-| **UC04** | Process Payment & F&B | `TicketingReservation` & `POS` | Customer / Guest | **Critical** | 🟡 **Đang dở dang** (Đã xong Chọn F&B, Áp voucher coupon, Email vé & bắp nước; **Thiếu Cổng VNPAY/MoMo/Mock Gateway & Trang Checkout chính thức**) | 70% |
+| **UC04** | Process Payment & F&B | `TicketingReservation` & `POS` | Customer / Guest | **Critical** | 🟢 **HOÀN THÀNH 100%** (Cổng VNPAY Sandbox HMAC-SHA512, Mock Fallback Sandbox 00/24, IPN Webhook, Trang thanh toán `/payment/mock-checkout` & `/payment/callback`) | 100% |
 | **UC05** | View E-ticket & History | `TicketingReservation` | Customer / Guest | High | 🟢 **HOÀN THÀNH 100%** (Vé QR chữ ký HMAC-SHA256, Lịch sử đặt vé Chưa xem/Đã xem, Cuống vé Cinema Stub, In 1 trang & PDF, Tra cứu đơn khách vãng lai) | 100% |
 | **UC06** | Chat with CinemBot (RAG Chatbot) | `CustomerEngagement` | Customer / Guest | High | ⚪ **Chưa làm** (Gemini 1.5 Flash + PostgreSQL pgvector RAG, Chat Widget nổi) | 0% |
 | **UC07** | Read AI Review Summary | `CustomerEngagement` | Customer / Guest | Medium | ⚪ **Chưa làm** (Gemini AI tóm tắt Pros/Cons đánh giá phim) | 0% |
@@ -29,10 +29,9 @@
 | **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Dashboard doanh thu `/admin/dashboard` + Quản lý người dùng & phân quyền `/admin/users`) | 100% |
 
 ### 📈 TỔNG KẾT TỶ LỆ HOÀN THÀNH
-* **14 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15`, `UC16`, `UC18` (**77.8%** số lượng UC).
-* **1 / 18 Use Cases đang dở dang / hoàn thiện một phần:** `UC04` (~70%).
-* **3 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC17`.
-* **Ước tính tiến độ toàn dự án hiện tại:** **~88% khối lượng công việc**.
+* **15 / 18 Use Cases đã hoàn thành 100%:** `UC01`, `UC02`, `UC03`, `UC04`, `UC05`, `UC08`, `UC09`, `UC10`, `UC11`, `UC12`, `UC13`, `UC14`, `UC15`, `UC16`, `UC18` (**83.3%** số lượng UC).
+* **3 / 18 Use Cases chưa thực hiện:** `UC06`, `UC07`, `UC17` (Các tính năng AI/LLM phụ trợ).
+* **Ước tính tiến độ toàn dự án hiện tại:** **~94% khối lượng công việc**.
 
 ---
 
@@ -255,15 +254,15 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
 ---
 
 ### 🟡 Nhóm đang triển khai dở dang (In Progress)
-- [ ] **UC04: Thanh toán trực tuyến & Checkout (Hiện đạt ~70%)**
+- [x] **UC04: Thanh toán trực tuyến & Checkout (Đã hoàn thành 100%)**
   - [x] Chọn bắp nước và combo đi kèm trong luồng đặt vé
   - [x] Áp dụng mã giảm giá voucher trực tiếp
   - [x] Tự động gửi email vé điện tử và phiếu nhận bắp nước
   - [x] Tạo đơn F&B độc lập và lưu lịch sử đơn hàng
-  - [ ] Tích hợp URL thanh toán VNPAY Sandbox
-  - [ ] Tích hợp mã QR MoMo Sandbox / VietQR
-  - [ ] Xây dựng Mock Payment Gateway (thanh toán giả lập 1 cú click cho demo/chấm bài)
-  - [ ] Xây dựng trang Checkout chính thức `CheckoutPage.jsx` và kết quả `BookingSuccessPage.jsx`
+  - [x] Tích hợp URL thanh toán VNPAY Sandbox (chữ ký số HMAC-SHA512)
+  - [x] Tích hợp mã QR MoMo Sandbox / VietQR
+  - [x] Xây dựng Mock Payment Gateway (`/payment/mock-checkout`, mô phỏng 00/24 phục vụ demo chấm điểm zero-downtime)
+  - [x] Xây dựng trang xử lý kết quả callback `/payment/callback` xác thực chữ ký và cập nhật vé điện tử an toàn ACID
 - [ ] **UC16: Màn hình bán bắp nước POS tại quầy (Hiện đạt ~50%)**
   - [x] Backend API tạo đơn F&B tại quầy và online
   - [x] API tra cứu đơn theo mã biên nhận `FNB-...`

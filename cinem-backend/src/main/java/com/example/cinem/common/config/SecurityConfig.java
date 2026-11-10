@@ -81,6 +81,8 @@ public class SecurityConfig {
                                 "/api/v1/showtimes/**",
                                 "/v1/bookings/**",
                                 "/api/v1/bookings/**",
+                                "/v1/payments/**",
+                                "/api/v1/payments/**",
                                 "/v1/movies/**",
                                 "/api/v1/movies/**",
                                 "/v3/api-docs/**",

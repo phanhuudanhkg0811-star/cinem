@@ -29,6 +29,7 @@ import com.example.cinem.ticketing.dto.CreateBookingRequest;
 import com.example.cinem.ticketing.entity.BookingOrder;
 import com.example.cinem.ticketing.entity.Ticket;
 import com.example.cinem.ticketing.repository.BookingOrderRepository;
+import com.example.cinem.ticketing.repository.PaymentTransactionRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
 import com.example.cinem.ticketing.service.impl.BookingServiceImpl;
 import java.time.Instant;
@@ -66,7 +67,8 @@ class BookingPricingTest {
                 mock(LoyaltyService.class),
                 mock(CouponRepository.class),
                 pricing,
-                mock(EmailService.class));
+                mock(EmailService.class),
+                mock(PaymentTransactionRepository.class));
         room = ScreeningRoom.builder().id(1L).name("R1").roomType("ROOM_2D").build();
         Movie movie = Movie.builder().id(2L).title("M").ageRating("P").durationMinutes(100).build();
         Showtime showtime = Showtime.builder()

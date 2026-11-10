@@ -4,6 +4,7 @@ import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
 import { fnbService } from '../../services/fnbService'
 import { ticketingService } from '../../services/ticketingService'
+import { paymentService } from '../../services/paymentService'
 import { CINEMAS, vnd, fmtDate, FNB as FALLBACK_FNB } from '../../services/mockData'
 import { useAuth } from '../../hooks/useAuth'
 import { getClientToken } from '../../utils/sessionToken'
@@ -36,7 +37,7 @@ export function FnbSelectionPage() {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const [isSuccessOpen, setIsSuccessOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [selectedPayment, setSelectedPayment] = useState('MOMO') // 'MOMO' | 'VNPAY' | 'VIETQR'
+  const [selectedPayment, setSelectedPayment] = useState('VNPAY') // 'VNPAY' | 'MOCK_FALLBACK' | 'MOMO' | 'VIETQR'
   const [bookingResult, setBookingResult] = useState(null)
 
   // Coupon / Voucher states
@@ -336,6 +337,18 @@ export function FnbSelectionPage() {
     }
 
     try {
+      // All online payments (VNPAY, MOCK_FALLBACK, VIETQR, MOMO) flow through payment gateway
+      const payRes = await paymentService.createPaymentUrl(bookingPayload)
+      if (payRes && payRes.paymentUrl) {
+        if (payRes.paymentUrl.startsWith('http')) {
+          window.location.href = payRes.paymentUrl
+          return
+        } else {
+          navigate(payRes.paymentUrl)
+          return
+        }
+      }
+
       const result = await ticketingService.createBooking(bookingPayload)
       setBookingResult(result)
       setIsCheckoutOpen(false)
@@ -1226,10 +1239,11 @@ export function FnbSelectionPage() {
                   <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text)' }}>
                     Phương thức thanh toán:
                   </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10 }}>
                     {[
+                      { key: 'VNPAY', name: 'VNPay Sandbox', desc: 'Thẻ ATM / QR' },
+                      { key: 'MOCK_FALLBACK', name: 'Mock Test', desc: 'Mô phỏng 00/24' },
                       { key: 'MOMO', name: 'Ví MoMo', desc: 'Quét QR MoMo' },
-                      { key: 'VNPAY', name: 'VNPay', desc: 'Thẻ ATM / QR' },
                       { key: 'VIETQR', name: 'VietQR', desc: 'Ngân hàng 24/7' }
                     ].map((p) => {
                       const isPicked = selectedPayment === p.key
