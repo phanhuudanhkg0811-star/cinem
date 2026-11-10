@@ -96,7 +96,7 @@ class PaymentGatewayServiceTest {
 
         PaymentUrlResponse response = paymentGatewayService.createPaymentUrl(request, 1L);
 
-        assertThat(response.paymentUrl()).isEqualTo("/payment/mock-checkout?orderCode=CNM-20261110-MOCK0001&amount=200000");
+        assertThat(response.paymentUrl()).isEqualTo("/payment/mock-checkout?orderCode=CNM-20261110-MOCK0001&amount=200000&channel=MOCK_FALLBACK");
     }
 
     @Test

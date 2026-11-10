@@ -281,7 +281,7 @@ public class BookingServiceImpl implements BookingService {
                     .guestEmail(customerEmail)
                     .guestPhone(customerPhone)
                     .totalAmount(fnbSubtotal)
-                    .paymentMethod(request.paymentMethod() != null ? request.paymentMethod() : "INTEGRATED_ONLINE")
+                    .paymentMethod(sanitizeFnbPaymentMethod(request.paymentMethod()))
                     .fulfillmentStatus("PENDING")
                     .build();
 
@@ -373,7 +373,7 @@ public class BookingServiceImpl implements BookingService {
 
         // Update F&B order payment method if present
         fnbOrderRepository.findByBookingOrderId(bookingOrder.getId()).ifPresent(fnb -> {
-            fnb.setPaymentMethod(channel);
+            fnb.setPaymentMethod(sanitizeFnbPaymentMethod(channel));
             fnbOrderRepository.save(fnb);
         });
 
@@ -701,5 +701,16 @@ public class BookingServiceImpl implements BookingService {
                 ticket.getCheckedInAt(),
                 ticket.getGateId(),
                 ticket.getCreatedAt());
+    }
+
+    private String sanitizeFnbPaymentMethod(String method) {
+        if (method == null || method.isBlank()) {
+            return "INTEGRATED_ONLINE";
+        }
+        String upper = method.trim().toUpperCase(Locale.ROOT);
+        return switch (upper) {
+            case "VNPAY", "MOMO", "VIETQR", "CASH", "CARD", "MOCK_FALLBACK" -> upper;
+            default -> "INTEGRATED_ONLINE";
+        };
     }
 }

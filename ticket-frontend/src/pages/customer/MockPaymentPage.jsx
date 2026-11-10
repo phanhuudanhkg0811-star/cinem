@@ -9,6 +9,13 @@ export default function MockPaymentPage() {
   const orderCode = searchParams.get('orderCode') || ''
   const amountStr = searchParams.get('amount') || '0'
   const amount = parseInt(amountStr, 10) || 0
+  const channel = searchParams.get('channel') || 'MOCK_FALLBACK'
+
+  const channelTitle = channel === 'VIETQR'
+    ? 'VietQR Sandbox (Ngân hàng 24/7)'
+    : channel === 'MOMO'
+    ? 'Ví MoMo Sandbox'
+    : 'Mock Fallback Sandbox'
 
   const [isLoading, setIsLoading] = useState(false)
   const [countdown, setCountdown] = useState(900) // 15 mins
@@ -39,11 +46,11 @@ export default function MockPaymentPage() {
     setErrorMsg('')
 
     try {
-      const result = await paymentService.mockComplete(orderCode, isSuccess)
+      const result = await paymentService.mockComplete(orderCode, isSuccess, channel)
       if (result.success) {
-        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=true`)
+        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=true&channel=${encodeURIComponent(channel)}`)
       } else {
-        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=false&msg=${encodeURIComponent(result.message || 'Giao dịch bị hủy.')}`)
+        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=false&channel=${encodeURIComponent(channel)}&msg=${encodeURIComponent(result.message || 'Giao dịch bị hủy.')}`)
       }
     } catch (err) {
       console.error('Mock payment error:', err)
@@ -108,7 +115,7 @@ export default function MockPaymentPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold, #e5a93c)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Mock Payment Fallback Sandbox
+                  {channelTitle}
                 </div>
                 <h2 style={{ fontSize: 20, fontWeight: 800, margin: '4px 0 0', color: '#fff' }}>
                   Xác nhận giao dịch thử nghiệm
@@ -161,7 +168,7 @@ export default function MockPaymentPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: 13 }}>
                 <span style={{ color: 'var(--muted, #8b8d99)' }}>Cổng thanh toán:</span>
                 <span style={{ fontWeight: 700, color: 'var(--gold, #e5a93c)' }}>
-                  Mock Fallback Gateway (Simulate)
+                  {channelTitle}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: 13 }}>

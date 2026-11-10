@@ -61,10 +61,7 @@ public class PaymentGatewayServiceImpl implements PaymentGatewayService {
         Instant expiresAt = Instant.now().plus(15, ChronoUnit.MINUTES);
         String paymentUrl;
 
-        if ("MOCK_FALLBACK".equals(chosenMethod)) {
-            paymentUrl = "/payment/mock-checkout?orderCode=" + pending.orderCode()
-                    + "&amount=" + pending.totalAmount();
-        } else {
+        if ("VNPAY".equals(chosenMethod)) {
             // Build VNPAY URL
             Map<String, String> vnpParams = new HashMap<>();
             vnpParams.put("vnp_Version", "2.1.0");
@@ -91,6 +88,10 @@ public class PaymentGatewayServiceImpl implements PaymentGatewayService {
             String secureHash = VnPayCryptoUtils.hmacSHA512(vnpHashSecret, hashData);
 
             paymentUrl = vnpPayUrl + "?" + hashData + "&vnp_SecureHash=" + secureHash;
+        } else {
+            paymentUrl = "/payment/mock-checkout?orderCode=" + pending.orderCode()
+                    + "&amount=" + pending.totalAmount()
+                    + "&channel=" + chosenMethod;
         }
 
         return new PaymentUrlResponse(
@@ -155,34 +156,37 @@ public class PaymentGatewayServiceImpl implements PaymentGatewayService {
 
     @Override
     public PaymentCallbackResultDTO processMockPayment(MockPaymentCompleteRequest request) {
-        log.info("Processing Mock Payment: orderCode={}, success={}", request.orderCode(), request.success());
+        log.info("Processing Mock Payment: orderCode={}, success={}, channel={}",
+                request.orderCode(), request.success(), request.channel());
+
+        String channel = (request.channel() != null && !request.channel().isBlank()) ? request.channel() : "MOCK_FALLBACK";
 
         if (Boolean.TRUE.equals(request.success())) {
-            String mockTxnId = "MOCK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-            String responseJson = "{\"mock\":true,\"status\":\"SUCCESS\",\"responseCode\":\"00\"}";
+            String mockTxnId = channel + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            String responseJson = "{\"mock\":true,\"status\":\"SUCCESS\",\"responseCode\":\"00\",\"channel\":\"" + channel + "\"}";
             BookingOrderResponse booking = bookingService.completePaidBooking(
-                    request.orderCode(), mockTxnId, "MOCK_FALLBACK", responseJson);
+                    request.orderCode(), mockTxnId, channel, responseJson);
 
             return new PaymentCallbackResultDTO(
                     request.orderCode(),
                     true,
                     mockTxnId,
-                    "MOCK_FALLBACK",
+                    channel,
                     booking.totalAmount(),
                     "Mô phỏng thanh toán thành công (Simulate 00).",
                     booking
             );
         } else {
-            String mockTxnId = "MOCK-FAIL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            String mockTxnId = channel + "-FAIL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
             String reason = "Khách hàng đã hủy giao dịch trên cổng thanh toán (Simulate 24).";
-            String responseJson = "{\"mock\":true,\"status\":\"FAILED\",\"responseCode\":\"24\"}";
-            bookingService.markPaymentFailed(request.orderCode(), reason, mockTxnId, "MOCK_FALLBACK", responseJson);
+            String responseJson = "{\"mock\":true,\"status\":\"FAILED\",\"responseCode\":\"24\",\"channel\":\"" + channel + "\"}";
+            bookingService.markPaymentFailed(request.orderCode(), reason, mockTxnId, channel, responseJson);
 
             return new PaymentCallbackResultDTO(
                     request.orderCode(),
                     false,
                     mockTxnId,
-                    "MOCK_FALLBACK",
+                    channel,
                     0,
                     reason,
                     null

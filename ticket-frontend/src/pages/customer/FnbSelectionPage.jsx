@@ -337,16 +337,15 @@ export function FnbSelectionPage() {
     }
 
     try {
-      if (selectedPayment === 'VNPAY' || selectedPayment === 'MOCK_FALLBACK') {
-        const payRes = await paymentService.createPaymentUrl(bookingPayload)
-        if (payRes && payRes.paymentUrl) {
-          if (payRes.paymentUrl.startsWith('http')) {
-            window.location.href = payRes.paymentUrl
-            return
-          } else {
-            navigate(payRes.paymentUrl)
-            return
-          }
+      // All online payments (VNPAY, MOCK_FALLBACK, VIETQR, MOMO) flow through payment gateway
+      const payRes = await paymentService.createPaymentUrl(bookingPayload)
+      if (payRes && payRes.paymentUrl) {
+        if (payRes.paymentUrl.startsWith('http')) {
+          window.location.href = payRes.paymentUrl
+          return
+        } else {
+          navigate(payRes.paymentUrl)
+          return
         }
       }
 

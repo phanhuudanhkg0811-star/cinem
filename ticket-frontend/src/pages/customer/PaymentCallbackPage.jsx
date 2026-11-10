@@ -45,6 +45,8 @@ export default function PaymentCallbackPage() {
       // Check for Mock Fallback parameters
       const mockSuccess = searchParams.get('mockSuccess')
       const orderCode = searchParams.get('orderCode')
+      const channelParam = searchParams.get('channel') || 'MOCK_FALLBACK'
+      const channelLabel = channelParam === 'VIETQR' ? 'VietQR Sandbox' : channelParam === 'MOMO' ? 'Ví MoMo Sandbox' : 'Mock Fallback Sandbox'
 
       if (mockSuccess === 'true' && orderCode) {
         try {
@@ -54,9 +56,9 @@ export default function PaymentCallbackPage() {
           setResult({
             orderCode,
             success: true,
-            paymentChannel: 'MOCK_FALLBACK',
+            paymentChannel: channelLabel,
             amount: bookingData?.totalAmount || 0,
-            transactionId: 'MOCK-SANDBOX'
+            transactionId: `${channelParam}-SANDBOX`
           })
           setStatus('success')
         } catch (err) {
@@ -65,9 +67,9 @@ export default function PaymentCallbackPage() {
           setResult({
             orderCode,
             success: true,
-            paymentChannel: 'MOCK_FALLBACK',
+            paymentChannel: channelLabel,
             amount: 0,
-            transactionId: 'MOCK-SANDBOX'
+            transactionId: `${channelParam}-SANDBOX`
           })
           setStatus('success')
         }

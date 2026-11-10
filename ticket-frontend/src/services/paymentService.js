@@ -46,15 +46,17 @@ export const paymentService = {
   },
 
   /**
-   * Mô phỏng hoàn tất thanh toán (dành cho Mock Fallback Sandbox)
+   * Mô phỏng hoàn tất thanh toán (dành cho Mock Fallback Sandbox, VietQR, MoMo)
    * @param {string} orderCode
    * @param {boolean} success
+   * @param {string} [channel]
    * @returns {Promise<{orderCode: string, success: boolean, transactionId: string, paymentChannel: string, amount: number, message: string, booking: Object}>}
    */
-  async mockComplete(orderCode, success) {
+  async mockComplete(orderCode, success, channel = 'MOCK_FALLBACK') {
     const response = await apiClient.post('/v1/payments/mock-complete', {
       orderCode,
-      success: Boolean(success)
+      success: Boolean(success),
+      channel
     })
     if (response.data && response.data.data) {
       return response.data.data

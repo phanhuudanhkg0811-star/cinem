@@ -8,5 +8,11 @@ public record MockPaymentCompleteRequest(
         String orderCode,
 
         @NotNull(message = "Trạng thái thanh toán không được để trống")
-        Boolean success
-) {}
+        Boolean success,
+
+        String channel
+) {
+    public MockPaymentCompleteRequest(String orderCode, Boolean success) {
+        this(orderCode, success, "MOCK_FALLBACK");
+    }
+}
