@@ -57,7 +57,10 @@ class PromotionServiceImplTest {
                 startsAt,
                 expiresAt,
                 200,
-                "WEB_BOOKING"
+                "WEB_BOOKING",
+                "https://example.com/banner-tet.jpg",
+                true,
+                1
         );
 
         when(couponRepository.existsByCodeIgnoreCase("CINEMTET2027")).thenReturn(false);
@@ -80,7 +83,8 @@ class PromotionServiceImplTest {
         Instant now = Instant.now();
         PromotionCampaignRequest dupReq = new PromotionCampaignRequest(
                 "Summer", "CINEM20", null, "FIXED_AMOUNT", 20000, 0, null,
-                now.minus(1, ChronoUnit.HOURS), now.plus(5, ChronoUnit.DAYS), 50, "ALL");
+                now.minus(1, ChronoUnit.HOURS), now.plus(5, ChronoUnit.DAYS), 50, "ALL",
+                null, false, 0);
 
         when(couponRepository.existsByCodeIgnoreCase("CINEM20")).thenReturn(true);
         assertThatThrownBy(() -> service.createCampaign(dupReq, 1L))
@@ -89,7 +93,8 @@ class PromotionServiceImplTest {
 
         PromotionCampaignRequest badPctReq = new PromotionCampaignRequest(
                 "Invalid Pct", "BADPCT", null, "PERCENTAGE", 120, 0, null,
-                now, now.plus(5, ChronoUnit.DAYS), 50, "ALL");
+                now, now.plus(5, ChronoUnit.DAYS), 50, "ALL",
+                null, false, 0);
         when(couponRepository.existsByCodeIgnoreCase("BADPCT")).thenReturn(false);
         assertThatThrownBy(() -> service.createCampaign(badPctReq, 1L))
                 .isInstanceOf(BadRequestException.class)

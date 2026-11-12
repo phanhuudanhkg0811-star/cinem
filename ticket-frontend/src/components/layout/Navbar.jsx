@@ -174,7 +174,8 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       borderRadius: 99
                     }}
                   >
-                    {user?.loyalty?.points || 0} PTS
+                    {user?.loyalty?.tier ? `${user.loyalty.tier} • ` : ''}
+                    {(user?.loyalty?.points ?? 0).toLocaleString('vi-VN')} PTS
                   </span>
                   <Icon
                     name="chevron-down"
@@ -252,9 +253,17 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         }}
                       >
                         <span style={{ color: 'var(--gold)', fontWeight: 600 }}>
-                          {user?.role === 'ROLE_ADMIN' ? 'Quản trị viên (Admin)' : user?.role === 'ROLE_STAFF' ? 'Nhân viên (Staff)' : 'Cinem Member'}
+                          {user?.role === 'ROLE_ADMIN'
+                            ? 'Quản trị viên (Admin)'
+                            : user?.role === 'ROLE_STAFF'
+                            ? 'Nhân viên (Staff)'
+                            : user?.loyalty?.tier
+                            ? `Hội viên ${user.loyalty.tier}`
+                            : 'Cinem Member'}
                         </span>
-                        <span style={{ color: 'var(--muted)' }}>{user?.loyalty?.points || 0} điểm</span>
+                        <span style={{ color: 'var(--gold)', fontWeight: 700 }}>
+                          {(user?.loyalty?.points ?? 0).toLocaleString('vi-VN')} điểm
+                        </span>
                       </div>
                     </div>
 
@@ -586,7 +595,14 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                 {user?.fullName || 'Thành viên'}
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                {user?.email} • <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{user?.role === 'ROLE_ADMIN' ? 'Admin' : user?.role === 'ROLE_STAFF' ? 'Staff' : `${user?.loyalty?.points || 0} PTS`}</span>
+                {user?.email} •{' '}
+                <span style={{ color: 'var(--gold)', fontWeight: 600 }}>
+                  {user?.role === 'ROLE_ADMIN'
+                    ? 'Admin'
+                    : user?.role === 'ROLE_STAFF'
+                    ? 'Staff'
+                    : `${user?.loyalty?.tier ? user.loyalty.tier + ' • ' : ''}${(user?.loyalty?.points ?? 0).toLocaleString('vi-VN')} PTS`}
+                </span>
               </div>
             </div>
 

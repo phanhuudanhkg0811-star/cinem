@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
+import { CustomSelect } from '../../components/common/CustomSelect'
 import { EmptyState, ErrorState } from '../../components/common/StateViews'
 import { PromotionCampaignModal } from '../../components/admin/PromotionCampaignModal'
 import { DeactivatePromotionModal } from '../../components/admin/DeactivatePromotionModal'
@@ -24,11 +25,26 @@ const STATUS_LABELS = {
   DEACTIVATED: 'Đã tạm ngưng'
 }
 
+const STATUS_OPTIONS = [
+  { value: '', label: 'Tất cả trạng thái' },
+  { value: 'ACTIVE', label: 'Đang chạy' },
+  { value: 'SCHEDULED', label: 'Sắp diễn ra' },
+  { value: 'EXHAUSTED', label: 'Hết lượt' },
+  { value: 'EXPIRED', label: 'Hết hạn' },
+  { value: 'DEACTIVATED', label: 'Đã tạm ngưng' }
+]
+
 const CHANNEL_LABELS = {
   ALL: 'Tất cả kênh',
   WEB_BOOKING: 'Web Đặt Vé',
   CONCESSION_POS: 'Bắp Nước & POS'
 }
+
+const CHANNEL_OPTIONS = [
+  { value: '', label: 'Mọi kênh áp dụng' },
+  { value: 'WEB_BOOKING', label: 'Web Đặt Vé' },
+  { value: 'CONCESSION_POS', label: 'Bắp Nước & POS' }
+]
 
 function formatDateTime(iso) {
   if (!iso) return '—'
@@ -190,27 +206,22 @@ export function AdminPromotionsPage() {
             aria-label="Tìm chiến dịch khuyến mãi"
           />
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Lọc theo trạng thái"
-        >
-          <option value="">Tất cả trạng thái</option>
-          {Object.entries(STATUS_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={channelFilter}
-          onChange={(e) => setChannelFilter(e.target.value)}
-          aria-label="Lọc theo kênh áp dụng"
-        >
-          <option value="">Mọi kênh áp dụng</option>
-          <option value="WEB_BOOKING">Web Đặt Vé</option>
-          <option value="CONCESSION_POS">Bắp Nước &amp; POS</option>
-        </select>
+        <div style={{ width: 190, flexShrink: 0 }}>
+          <CustomSelect
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={STATUS_OPTIONS}
+            placeholder="Lọc trạng thái"
+          />
+        </div>
+        <div style={{ width: 210, flexShrink: 0 }}>
+          <CustomSelect
+            value={channelFilter}
+            onChange={setChannelFilter}
+            options={CHANNEL_OPTIONS}
+            placeholder="Lọc kênh áp dụng"
+          />
+        </div>
       </div>
 
       {actionError && (
@@ -253,7 +264,14 @@ export function AdminPromotionsPage() {
                   <tr key={c.id}>
                     <td>
                       <div className="promo-name-cell">
-                        <strong>{c.campaignName}</strong>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <strong>{c.campaignName}</strong>
+                          {c.isFeaturedHero && (
+                            <span style={{ fontSize: 10, background: 'rgba(229, 169, 60, 0.2)', color: 'var(--gold)', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>
+                              ★ Hero
+                            </span>
+                          )}
+                        </div>
                         {c.description && <small className="admin-muted">{c.description}</small>}
                         {c.status === 'DEACTIVATED' && c.deactivationReason && (
                           <small className="promo-deactivate-note">

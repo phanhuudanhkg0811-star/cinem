@@ -77,6 +77,10 @@ export function AdminLayout() {
             <Icon name="tag" />
             <span>Khuyến mãi</span>
           </NavLink>
+          <NavLink to="/admin/landing">
+            <Icon name="sparkles" />
+            <span>Landing Page</span>
+          </NavLink>
           <NavLink to="/admin/users">
             <Icon name="user" />
             <span>Người dùng</span>

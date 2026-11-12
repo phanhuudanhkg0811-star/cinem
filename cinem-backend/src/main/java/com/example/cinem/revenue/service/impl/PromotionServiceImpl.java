@@ -17,10 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -110,6 +107,9 @@ public class PromotionServiceImpl implements PromotionService {
                 .usageLimit(request.usageLimit())
                 .usedCount(0)
                 .applicableChannels(params.channels())
+                .bannerUrl(trimOrNull(request.bannerUrl()))
+                .isFeaturedHero(request.isFeaturedHero() != null ? request.isFeaturedHero() : false)
+                .displayOrder(request.displayOrder() != null ? request.displayOrder() : 0)
                 .status(initialStatus)
                 .isActive(!CouponPolicyHelper.STATUS_DEACTIVATED.equals(initialStatus))
                 .build();
@@ -146,6 +146,13 @@ public class PromotionServiceImpl implements PromotionService {
         coupon.setExpiresAt(params.expiresAt());
         coupon.setUsageLimit(request.usageLimit());
         coupon.setApplicableChannels(params.channels());
+        coupon.setBannerUrl(trimOrNull(request.bannerUrl()));
+        if (request.isFeaturedHero() != null) {
+            coupon.setIsFeaturedHero(request.isFeaturedHero());
+        }
+        if (request.displayOrder() != null) {
+            coupon.setDisplayOrder(request.displayOrder());
+        }
 
         // Keep DEACTIVATED status if suspended by manager; otherwise recompute from new schedule & quota
         if (!CouponPolicyHelper.STATUS_DEACTIVATED.equalsIgnoreCase(prevState)) {
@@ -213,6 +220,19 @@ public class PromotionServiceImpl implements PromotionService {
         recordAudit(managerId, "PROMOTION_ACTIVATE", saved.getId(),
                 "Reactivated campaign " + saved.getCode() + " -> " + nextStatus);
         return toDto(saved, now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PromotionCampaignDTO> getLandingPromotions() {
+        Instant now = Instant.now();
+        return couponRepository.findByUserIdIsNullOrderByCreatedAtDesc().stream()
+                .filter(c -> Boolean.TRUE.equals(c.getIsActive()))
+                .map(c -> toDto(c, now))
+                .filter(dto -> CouponPolicyHelper.STATUS_ACTIVE.equals(dto.status()))
+                .sorted(Comparator.comparing(PromotionCampaignDTO::displayOrder, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(PromotionCampaignDTO::createdAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
     }
 
     private Coupon findCampaignOrThrow(Long id) {
@@ -330,6 +350,9 @@ public class PromotionServiceImpl implements PromotionService {
                 coupon.getApplicableChannels() != null ? coupon.getApplicableChannels() : CouponPolicyHelper.CHANNEL_ALL,
                 effectiveStatus,
                 coupon.getIsActive(),
+                coupon.getBannerUrl(),
+                coupon.getIsFeaturedHero() != null ? coupon.getIsFeaturedHero() : false,
+                coupon.getDisplayOrder() != null ? coupon.getDisplayOrder() : 0,
                 coupon.getDeactivationReason(),
                 coupon.getDeactivatedAt(),
                 coupon.getDeactivatedBy(),

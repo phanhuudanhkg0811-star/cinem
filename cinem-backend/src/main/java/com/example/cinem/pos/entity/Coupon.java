@@ -78,6 +78,17 @@ public class Coupon {
     @Builder.Default
     private Boolean isActive = true;
 
+    @Column(name = "banner_url", length = 500)
+    private String bannerUrl;
+
+    @Column(name = "is_featured_hero", nullable = false)
+    @Builder.Default
+    private Boolean isFeaturedHero = false;
+
+    @Column(name = "display_order", nullable = false)
+    @Builder.Default
+    private Integer displayOrder = 0;
+
     @Column(name = "expires_at")
     private Instant expiresAt;
 

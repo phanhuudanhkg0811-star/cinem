@@ -15,4 +15,6 @@ public interface PromotionService {
     PromotionCampaignDTO deactivateCampaign(Long id, String reason, Long managerId);
 
     PromotionCampaignDTO activateCampaign(Long id, Long managerId);
+
+    java.util.List<PromotionCampaignDTO> getLandingPromotions();
 }

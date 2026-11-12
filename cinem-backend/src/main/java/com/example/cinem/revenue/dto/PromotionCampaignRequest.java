@@ -42,7 +42,14 @@ public record PromotionCampaignRequest(
         @Min(value = 1, message = "Giới hạn lượt sử dụng phải lớn hơn 0")
         Integer usageLimit,
 
-        String applicableChannels
+        String applicableChannels,
+
+        @Size(max = 500, message = "Đường dẫn ảnh banner tối đa 500 ký tự")
+        String bannerUrl,
+
+        Boolean isFeaturedHero,
+
+        Integer displayOrder
 ) {
 }
 

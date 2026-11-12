@@ -19,6 +19,7 @@ import { AdminRoomsPage } from '../pages/admin/AdminRoomsPage'
 import { AdminShowtimesPage } from '../pages/admin/AdminShowtimesPage'
 import { AdminPricingRulesPage } from '../pages/admin/AdminPricingRulesPage'
 import { AdminPromotionsPage } from '../pages/admin/AdminPromotionsPage'
+import { AdminLandingPage } from '../pages/admin/AdminLandingPage'
 import { AdminUsersPage } from '../pages/admin/AdminUsersPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
@@ -65,6 +66,7 @@ export function AppRoutes() {
             <Route path="showtimes" element={<AdminShowtimesPage />} />
             <Route path="pricing" element={<AdminPricingRulesPage />} />
             <Route path="promotions" element={<AdminPromotionsPage />} />
+            <Route path="landing" element={<AdminLandingPage />} />
             <Route path="users" element={<AdminUsersPage />} />
           </Route>
         </Route>
