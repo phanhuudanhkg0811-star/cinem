@@ -253,7 +253,14 @@ export function AdminPromotionsPage() {
                   <tr key={c.id}>
                     <td>
                       <div className="promo-name-cell">
-                        <strong>{c.campaignName}</strong>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <strong>{c.campaignName}</strong>
+                          {c.isFeaturedHero && (
+                            <span style={{ fontSize: 10, background: 'rgba(229, 169, 60, 0.2)', color: 'var(--gold)', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>
+                              ★ Hero
+                            </span>
+                          )}
+                        </div>
                         {c.description && <small className="admin-muted">{c.description}</small>}
                         {c.status === 'DEACTIVATED' && c.deactivationReason && (
                           <small className="promo-deactivate-note">

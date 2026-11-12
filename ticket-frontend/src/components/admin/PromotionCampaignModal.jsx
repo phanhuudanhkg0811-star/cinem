@@ -47,6 +47,11 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
   const [applicableChannels, setApplicableChannels] = useState(
     campaign?.applicableChannels ?? 'ALL'
   )
+  const [bannerUrl, setBannerUrl] = useState(campaign?.bannerUrl ?? '')
+  const [isFeaturedHero, setIsFeaturedHero] = useState(campaign?.isFeaturedHero ?? false)
+  const [displayOrder, setDisplayOrder] = useState(
+    campaign?.displayOrder != null ? String(campaign.displayOrder) : '0'
+  )
   const [validationError, setValidationError] = useState('')
 
   useEffect(() => {
@@ -137,7 +142,10 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
       startsAt: startDate.toISOString(),
       expiresAt: endDate.toISOString(),
       usageLimit: numericUsageLimit,
-      applicableChannels
+      applicableChannels,
+      bannerUrl: bannerUrl.trim() || null,
+      isFeaturedHero,
+      displayOrder: Number(displayOrder) || 0
     })
   }
 
@@ -327,6 +335,60 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
               />
             </label>
           </div>
+
+          <div className="promo-form-grid">
+            <label className="fld">
+              <span>Đường dẫn ảnh banner (16:9 hoặc tỷ lệ ngang)</span>
+              <input
+                type="url"
+                value={bannerUrl}
+                onChange={(e) => setBannerUrl(e.target.value)}
+                placeholder="https://images.unsplash.com/... hoặc link ảnh rạp"
+                maxLength={500}
+                disabled={busy}
+              />
+            </label>
+
+            <label className="fld">
+              <span>Thứ tự hiển thị ưu tiên</span>
+              <input
+                type="number"
+                min={0}
+                value={displayOrder}
+                onChange={(e) => setDisplayOrder(e.target.value)}
+                placeholder="0"
+                disabled={busy}
+              />
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '8px 0 16px', padding: '10px 14px', background: 'rgba(229, 169, 60, 0.08)', borderRadius: 8, border: '1px solid rgba(229, 169, 60, 0.25)' }}>
+            <input
+              type="checkbox"
+              id="heroShowcaseCheck"
+              checked={isFeaturedHero}
+              onChange={(e) => setIsFeaturedHero(e.target.checked)}
+              disabled={busy}
+              style={{ width: 16, height: 16, accentColor: 'var(--gold)', cursor: 'pointer' }}
+            />
+            <label htmlFor="heroShowcaseCheck" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', cursor: 'pointer', margin: 0 }}>
+              Ghim ưu đãi này lên Hero Section (Thanh trình chiếu trang chủ)
+            </label>
+          </div>
+
+          {bannerUrl && (
+            <div style={{ marginBottom: 16 }}>
+              <span style={{ fontSize: 11, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Xem trước ảnh banner:</span>
+              <img
+                src={bannerUrl}
+                alt="Banner preview"
+                style={{ width: '100%', maxHeight: 140, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--line)' }}
+                onError={(e) => {
+                  e.target.style.display = 'none'
+                }}
+              />
+            </div>
+          )}
 
           <div className="modal-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} disabled={busy}>
