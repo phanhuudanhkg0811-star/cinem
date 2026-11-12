@@ -900,6 +900,7 @@
   border: 1px solid var(--line);
   text-align: center;
 }
+
 /* ---------- pricing ---------- */
 .pricing-section {
   margin-bottom: 36px;
@@ -1569,6 +1570,9 @@
 .promo-modal .custom-select-trigger {
   min-height: 44px;
   height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: 10px;
   background: var(--surface);
   border-color: var(--line);

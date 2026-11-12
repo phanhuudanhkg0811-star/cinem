@@ -49,7 +49,7 @@ export function CustomSelect({
       ref={containerRef}
       className={`custom-select-container ${isEffectiveOpen ? 'is-open' : ''}`}
       id={id}
-      style={{ position: 'relative', width: '100%', zIndex: isEffectiveOpen ? 60 : 1 }}
+      style={{ position: 'relative', width: '100%', minWidth: 0, maxWidth: '100%', zIndex: isEffectiveOpen ? 60 : 1 }}
     >
       {/* Trigger Button */}
       <button

@@ -642,7 +642,7 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
         if (e.target === e.currentTarget && !busy) onClose()
       }}
     >
-      <div className="modal promo-modal" style={{ maxWidth: 580 }}>
+      <div className="modal promo-modal" style={{ maxWidth: 640 }}>
         <h3>{isEditing ? 'Chỉnh sửa Slide Hero' : 'Thêm Slide Hero mới'}</h3>
         <p className="confirm-msg">
           Slide này sẽ xuất hiện trên thanh trình chiếu lớn (Hero Carousel) tại trang chủ khách hàng.
@@ -655,32 +655,19 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
         )}
 
         <form className="promo-form" onSubmit={handleSubmit}>
-          <div className="promo-form-grid">
-            <div className="fld">
-              <span>Loại nội dung Slide *</span>
-              <CustomSelect
-                value={slideType}
-                onChange={(val) => {
-                  setSlideType(val)
-                  if (val === 'MOVIE') setKind('Phim hot nhất tuần')
-                  else if (val === 'PROMOTION') setKind('Ưu đãi đặc biệt')
-                  else setKind('Sự kiện rạp')
-                }}
-                options={SLIDE_TYPE_OPTIONS}
-                disabled={busy}
-              />
-            </div>
-
-            <label className="fld">
-              <span>Nhãn nhỏ tiêu đề (Kind)</span>
-              <input
-                type="text"
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
-                placeholder="VD: Phim hot nhất tuần, Ưu đãi Giáng sinh"
-                disabled={busy}
-              />
-            </label>
+          <div className="fld">
+            <span>Loại nội dung Slide *</span>
+            <CustomSelect
+              value={slideType}
+              onChange={(val) => {
+                setSlideType(val)
+                if (val === 'MOVIE') setKind('Phim hot nhất tuần')
+                else if (val === 'PROMOTION') setKind('Ưu đãi đặc biệt')
+                else setKind('Sự kiện rạp')
+              }}
+              options={SLIDE_TYPE_OPTIONS}
+              disabled={busy}
+            />
           </div>
 
           {/* Conditional Input based on slideType */}
@@ -785,6 +772,17 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
 
           <div className="promo-form-grid">
             <label className="fld">
+              <span>Nhãn nhỏ tiêu đề (Kind)</span>
+              <input
+                type="text"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+                placeholder="VD: Phim hot nhất tuần, Ưu đãi Giáng sinh"
+                disabled={busy}
+              />
+            </label>
+
+            <label className="fld">
               <span>Thứ tự hiển thị</span>
               <input
                 type="number"
@@ -794,20 +792,20 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
                 disabled={busy}
               />
             </label>
+          </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 24, padding: '10px 14px', background: 'rgba(229, 169, 60, 0.08)', borderRadius: 8, border: '1px solid rgba(229, 169, 60, 0.25)' }}>
-              <input
-                type="checkbox"
-                id="slideActiveCheck"
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                disabled={busy}
-                style={{ width: 16, height: 16, accentColor: 'var(--gold)', cursor: 'pointer' }}
-              />
-              <label htmlFor="slideActiveCheck" style={{ fontSize: 13, fontWeight: 600, cursor: 'pointer', margin: 0 }}>
-                Kích hoạt hiển thị ngay
-              </label>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'rgba(229, 169, 60, 0.08)', borderRadius: 8, border: '1px solid rgba(229, 169, 60, 0.25)' }}>
+            <input
+              type="checkbox"
+              id="slideActiveCheck"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              disabled={busy}
+              style={{ width: 16, height: 16, accentColor: 'var(--gold)', cursor: 'pointer' }}
+            />
+            <label htmlFor="slideActiveCheck" style={{ fontSize: 13, fontWeight: 600, cursor: 'pointer', margin: 0 }}>
+              Kích hoạt hiển thị ngay
+            </label>
           </div>
 
           <div className="modal-actions" style={{ marginTop: 20 }}>
