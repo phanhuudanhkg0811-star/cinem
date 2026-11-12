@@ -1,6 +1,12 @@
 import { apiClient } from '../api/client'
 import { httpClient } from '../api/httpClient'
 
+function extractData(res) {
+  if (res == null) return res
+  if (Array.isArray(res)) return res
+  return res.data?.data ?? res.data ?? res
+}
+
 export const landingService = {
   /**
    * Public: Fetch active hero slides for the homepage carousel
@@ -22,7 +28,8 @@ export const landingService = {
    */
   async getAllHeroSlides() {
     const response = await httpClient.get('/v1/admin/landing/slides')
-    return response.data?.data || []
+    const list = extractData(response)
+    return Array.isArray(list) ? list : []
   },
 
   /**
@@ -30,7 +37,7 @@ export const landingService = {
    */
   async createHeroSlide(data) {
     const response = await httpClient.post('/v1/admin/landing/slides', data)
-    return response.data?.data
+    return extractData(response)
   },
 
   /**
@@ -38,7 +45,7 @@ export const landingService = {
    */
   async updateHeroSlide(id, data) {
     const response = await httpClient.put(`/v1/admin/landing/slides/${id}`, data)
-    return response.data?.data
+    return extractData(response)
   },
 
   /**
@@ -47,7 +54,7 @@ export const landingService = {
    */
   async reorderHeroSlides(items) {
     const response = await httpClient.patch('/v1/admin/landing/slides/reorder', { items })
-    return response.data
+    return extractData(response)
   },
 
   /**
@@ -55,7 +62,7 @@ export const landingService = {
    */
   async toggleHeroSlide(id) {
     const response = await httpClient.patch(`/v1/admin/landing/slides/${id}/toggle-active`)
-    return response.data?.data
+    return extractData(response)
   },
 
   /**
@@ -63,6 +70,6 @@ export const landingService = {
    */
   async deleteHeroSlide(id) {
     const response = await httpClient.delete(`/v1/admin/landing/slides/${id}`)
-    return response.data
+    return extractData(response)
   }
 }

@@ -29,14 +29,22 @@ export function AdminLandingPage() {
     reload: reloadPromotions
   } = useQuery(useCallback(() => listPromotions({ status: 'ALL' }), []))
 
-  const { data: movieData } = useQuery(useCallback(() => searchMovies({ limit: 50 }), []))
+  const { data: movieData } = useQuery(useCallback(() => searchMovies({ limit: 100 }), []))
 
   // Local state for smooth reordering
   const [localSlides, setLocalSlides] = useState(null)
   const slides = localSlides ?? slidesData ?? []
-  const availableCampaigns = promoData?.data?.data?.campaigns || []
+  const availableCampaigns =
+    promoData?.campaigns ??
+    promoData?.data?.campaigns ??
+    promoData?.data?.data?.campaigns ??
+    (Array.isArray(promoData) ? promoData : [])
   const promotions = availableCampaigns
-  const availableMovies = movieData?.data?.data?.items || movieData?.data?.data || []
+  const availableMovies =
+    movieData?.items ??
+    movieData?.data?.items ??
+    movieData?.data?.data?.items ??
+    (Array.isArray(movieData) ? movieData : [])
 
   // Modal and action states
   const [editingSlide, setEditingSlide] = useState(null) // null | 'new' | slide

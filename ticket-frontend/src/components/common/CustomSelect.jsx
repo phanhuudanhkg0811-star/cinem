@@ -106,35 +106,41 @@ export function CustomSelect({
           className="custom-select-menu"
           role="listbox"
         >
-          {options.map((opt) => {
-            const isSelected = opt.value === value
-            return (
-              <li
-                key={opt.value}
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => handleSelect(opt.value)}
-                className={`custom-select-option ${isSelected ? 'selected' : ''}`}
-              >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--gold)' : 'var(--text)' }}>
-                    {opt.label}
-                  </div>
-                  {opt.sublabel && (
-                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                      {opt.sublabel}
+          {options.length === 0 ? (
+            <li style={{ padding: '12px 14px', fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
+              Không có lựa chọn nào khả dụng
+            </li>
+          ) : (
+            options.map((opt) => {
+              const isSelected = opt.value === value
+              return (
+                <li
+                  key={opt.value}
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => handleSelect(opt.value)}
+                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--gold)' : 'var(--text)' }}>
+                      {opt.label}
                     </div>
-                  )}
-                </div>
+                    {opt.sublabel && (
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                        {opt.sublabel}
+                      </div>
+                    )}
+                  </div>
 
-                {isSelected && (
-                  <span style={{ color: 'var(--gold)', marginLeft: 8 }}>
-                    <Icon name="check" />
-                  </span>
-                )}
-              </li>
-            )
-          })}
+                  {isSelected && (
+                    <span style={{ color: 'var(--gold)', marginLeft: 8 }}>
+                      <Icon name="check" />
+                    </span>
+                  )}
+                </li>
+              )
+            })
+          )}
         </ul>
       )}
     </div>
