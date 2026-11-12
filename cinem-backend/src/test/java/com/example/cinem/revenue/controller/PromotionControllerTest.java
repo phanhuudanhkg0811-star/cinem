@@ -43,7 +43,8 @@ class PromotionControllerTest {
         PromotionCampaignDTO dto = new PromotionCampaignDTO(
                 1L, "Summer", "SUM20", "Desc", "PERCENTAGE", 20, 0, 50000,
                 Instant.now(), Instant.now().plusSeconds(3600), 100, 0, 100,
-                "ALL", "ACTIVE", true, null, null, null, Instant.now(), Instant.now());
+                "ALL", "ACTIVE", true, "https://example.com/banner.jpg", true, 1,
+                null, null, null, Instant.now(), Instant.now());
 
         PromotionCampaignSummaryDTO summary = new PromotionCampaignSummaryDTO(1, 1, 0, 0, 0, 0, 0, List.of(dto));
         when(promotionService.listCampaigns("ACTIVE", null, null)).thenReturn(summary);
@@ -55,7 +56,8 @@ class PromotionControllerTest {
 
         PromotionCampaignRequest req = new PromotionCampaignRequest(
                 "Summer", "SUM20", "Desc", "PERCENTAGE", 20, 0, 50000,
-                Instant.now(), Instant.now().plusSeconds(3600), 100, "ALL");
+                Instant.now(), Instant.now().plusSeconds(3600), 100, "ALL",
+                "https://example.com/banner.jpg", true, 1);
         when(promotionService.createCampaign(req, 1L)).thenReturn(dto);
 
         ResponseEntity<ApiResponse<PromotionCampaignDTO>> createRes = controller.createCampaign(req, admin);
