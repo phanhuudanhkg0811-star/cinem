@@ -3,12 +3,39 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Icon } from '../common/Icons'
 import { MOVIES, OFFERS, SLIDES, fmtDate } from '../../services/mockData'
+import { landingService } from '../../services/landingService'
 
 gsap.registerPlugin(ScrollTrigger)
 
 const DUR = 7000
 
+function createDefaultSlides() {
+  return SLIDES.map((s) => {
+    const m = s.movie ? MOVIES.find((x) => x.id === s.movie) : null
+    const o = s.offer != null ? OFFERS[s.offer] : null
+    const title = m ? m.title : o ? o.title : 'Cinem'
+    return {
+      kind: s.kind,
+      slideType: m ? 'MOVIE' : 'PROMOTION',
+      title,
+      words: title.split(' '),
+      bg: m ? m.backdrop : o ? o.img.replace('w=1200', 'w=1920').replace('w=800', 'w=1920') : '',
+      thumb: m ? m.poster.replace('w=600', 'w=240') : o ? o.img.replace(/w=\d+/, 'w=240') : '',
+      desc: m ? m.synopsis : o ? o.desc : '',
+      movie: m,
+      offer: o,
+      code: o?.code,
+      when: o?.when,
+      yt: m?.yt,
+      status: m?.status,
+      movieId: m?.id
+    }
+  })
+}
+
 export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
+  const [slides, setSlides] = useState(createDefaultSlides)
+  const slidesRef = useRef(slides)
   const [cur, setCur] = useState(0)
   const heroRef = useRef(null)
   const shutterRef = useRef(null)
@@ -19,6 +46,93 @@ export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
   useEffect(() => {
     curRef.current = cur
   }, [cur])
+
+  useEffect(() => {
+    slidesRef.current = slides
+  }, [slides])
+
+  // Fetch active hero slides from API
+  useEffect(() => {
+    let isMounted = true
+
+    landingService.getHeroSlides().then((data) => {
+      if (isMounted && data && data.length > 0) {
+        const mapped = data.map((s) => {
+          if (s.slideType === 'MOVIE') {
+            const m = MOVIES.find((x) => x.id === s.movieId) || {
+              id: s.movieId,
+              title: s.movieTitle,
+              backdrop: s.movieBackdrop,
+              poster: s.moviePoster,
+              age: s.movieAge || 'P',
+              rating: s.movieRating,
+              duration: s.movieDuration || 120,
+              release: s.movieRelease || '2026-11-20',
+              formats: s.movieFormats?.length ? s.movieFormats : ['2D'],
+              synopsis: s.movieSynopsis,
+              status: s.movieStatus || 'NOW_SHOWING',
+              yt: s.movieTrailerUrl || 'dQw4w9WgXcQ'
+            }
+            const title = s.movieTitle || m.title || 'Phim rạp'
+            return {
+              kind: s.kind || 'Phim hot nhất tuần',
+              slideType: 'MOVIE',
+              title,
+              words: title.split(' '),
+              bg: s.movieBackdrop || m.backdrop || m.poster,
+              thumb: s.moviePoster || m.poster,
+              desc: s.movieSynopsis || m.synopsis,
+              movie: m,
+              yt: s.movieTrailerUrl || m.yt,
+              status: m.status,
+              movieId: m.id
+            }
+          } else if (s.slideType === 'PROMOTION') {
+            const title = s.couponTitle || `Ưu đãi ${s.couponCode}`
+            const whenText = s.couponExpiresAt
+              ? `Hạn đến ${new Date(s.couponExpiresAt).toLocaleDateString('vi-VN')}`
+              : 'Đang diễn ra'
+            const bgImg =
+              s.couponBannerUrl ||
+              'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1920&q=80'
+            return {
+              kind: s.kind || 'Ưu đãi đặc biệt',
+              slideType: 'PROMOTION',
+              title,
+              words: title.split(' '),
+              bg: bgImg,
+              thumb: bgImg,
+              desc: s.couponDesc || 'Áp dụng mã giảm giá khi đặt vé trực tuyến hoặc quầy bắp nước.',
+              code: s.couponCode,
+              when: whenText,
+              ctaUrl: '#uu-dai'
+            }
+          } else {
+            const title = s.customTitle || 'Sự kiện đặc biệt'
+            const bgImg =
+              s.customImageUrl ||
+              'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1920&q=80'
+            return {
+              kind: s.kind || 'Sự kiện rạp',
+              slideType: 'CUSTOM',
+              title,
+              words: title.split(' '),
+              bg: bgImg,
+              thumb: bgImg,
+              desc: s.customDescription || s.customSubtitle || 'Khám phá thế giới điện ảnh đỉnh cao tại Cinem.',
+              ctaLabel: s.customCtaLabel,
+              ctaUrl: s.customCtaUrl
+            }
+          }
+        })
+        setSlides(mapped)
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   // Prepare auditorium seats SVG
   const renderSeatsSvg = () => {
@@ -98,38 +212,44 @@ export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
     }
   }, [])
 
-  const goToSlide = useCallback((n) => {
-    if (busyRef.current || n === curRef.current) return
-    const nextIdx = (n + SLIDES.length) % SLIDES.length
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const goToSlide = useCallback(
+    (n) => {
+      const list = slidesRef.current
+      if (busyRef.current || list.length === 0) return
+      const nextIdx = ((n % list.length) + list.length) % list.length
+      if (nextIdx === curRef.current && list.length > 1) return
 
-    if (reduceMotion) {
-      setCur(nextIdx)
-      runProgress(nextIdx)
-      return
-    }
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    busyRef.current = true
-    const blades = shutterRef.current?.querySelectorAll('i')
-    const sh = shutterRef.current
-
-    if (sh) sh.classList.add('closing')
-
-    gsap
-      .timeline({
-        onComplete() {
-          busyRef.current = false
-          if (sh) sh.classList.remove('closing')
-        }
-      })
-      .to(blades, { scaleY: 1, duration: 0.32, ease: 'power3.in' })
-      .add(() => {
+      if (reduceMotion) {
         setCur(nextIdx)
         runProgress(nextIdx)
-        setTimeout(() => animateIn(nextIdx), 10)
-      })
-      .to(blades, { scaleY: 0, duration: 0.5, ease: 'power3.out' }, '+=.06')
-  }, [animateIn, runProgress])
+        return
+      }
+
+      busyRef.current = true
+      const blades = shutterRef.current?.querySelectorAll('i')
+      const sh = shutterRef.current
+
+      if (sh) sh.classList.add('closing')
+
+      gsap
+        .timeline({
+          onComplete() {
+            busyRef.current = false
+            if (sh) sh.classList.remove('closing')
+          }
+        })
+        .to(blades, { scaleY: 1, duration: 0.32, ease: 'power3.in' })
+        .add(() => {
+          setCur(nextIdx)
+          runProgress(nextIdx)
+          setTimeout(() => animateIn(nextIdx), 10)
+        })
+        .to(blades, { scaleY: 0, duration: 0.5, ease: 'power3.out' }, '+=.06')
+    },
+    [animateIn, runProgress]
+  )
 
   const restartTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current)
@@ -227,11 +347,9 @@ export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
 
       <div className="screen" id="screen">
         <div id="slides">
-          {SLIDES.map((s, idx) => {
-            const m = s.movie ? MOVIES.find((x) => x.id === s.movie) : null
-            const o = s.offer != null ? OFFERS[s.offer] : null
-            const title = m ? m.title : o.title
-            const words = title.split(' ')
+          {slides.map((s, idx) => {
+            const m = s.movie
+            const words = s.words
 
             return (
               <article
@@ -240,12 +358,12 @@ export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
                 className={`slide ${idx === cur ? 'active' : ''}`}
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${idx + 1} / ${SLIDES.length}`}
+                aria-label={`${idx + 1} / ${slides.length}`}
               >
                 <div
                   className="slide-bg"
                   style={{
-                    backgroundImage: `url('${m ? m.backdrop : o.img.replace('w=1200', 'w=1920').replace('w=800', 'w=1920')}')`
+                    backgroundImage: s.bg ? `url('${s.bg}')` : 'none'
                   }}
                 />
                 <div className="slide-shade" />
@@ -261,43 +379,47 @@ export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
                   </h2>
 
                   <div className="slide-meta">
-                    {m ? (
+                    {s.slideType === 'MOVIE' && m ? (
                       <>
-                        <span className={`pill age-${m.age}`} style={{ border: 0 }}>
-                          {m.age}
+                        <span className={`pill age-${m.age || 'P'}`} style={{ border: 0 }}>
+                          {m.age || 'P'}
                         </span>
                         {m.rating ? (
                           <span className="pill pill-star">
                             <Icon name="star" />
                             {m.rating}
                           </span>
-                        ) : (
+                        ) : m.release ? (
                           <span className="pill">
                             Khởi chiếu {fmtDate(new Date(m.release), { day: '2-digit', month: '2-digit' })}
                           </span>
+                        ) : null}
+                        {m.duration && (
+                          <span className="pill">
+                            <Icon name="clock" />
+                            {m.duration} phút
+                          </span>
                         )}
-                        <span className="pill">
-                          <Icon name="clock" />
-                          {m.duration} phút
-                        </span>
-                        {m.formats.map((f) => (
+                        {(m.formats || []).map((f) => (
                           <span key={f} className="pill">
                             {f}
                           </span>
                         ))}
                       </>
-                    ) : (
+                    ) : s.slideType === 'PROMOTION' ? (
                       <>
-                        <span className="pill pill-star">{o.when}</span>
-                        <span className="pill">Mã {o.code}</span>
+                        {s.when && <span className="pill pill-star">{s.when}</span>}
+                        {s.code && <span className="pill">Mã {s.code}</span>}
                       </>
+                    ) : (
+                      <span className="pill pill-star">{s.kind}</span>
                     )}
                   </div>
 
                   <div className="slide-more">
-                    <p className="slide-desc">{m ? m.synopsis : o.desc}</p>
+                    <p className="slide-desc">{s.desc}</p>
                     <div className="slide-cta">
-                      {m ? (
+                      {s.slideType === 'MOVIE' && m ? (
                         m.status === 'NOW_SHOWING' ? (
                           <a
                             href="#dat-ve"
@@ -312,30 +434,34 @@ export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
                             <span>Tìm hiểu thêm</span>
                           </a>
                         )
-                      ) : (
+                      ) : s.slideType === 'PROMOTION' ? (
                         <a href="#uu-dai" className="btn btn-gold">
                           <span>Xem chi tiết ưu đãi</span>
                         </a>
+                      ) : (
+                        <a href={s.ctaUrl || '#dat-ve'} className="btn btn-gold">
+                          <span>{s.ctaLabel || 'Khám phá ngay'}</span>
+                        </a>
                       )}
 
-                      {m ? (
+                      {s.slideType === 'MOVIE' && s.yt ? (
                         <button
                           type="button"
                           className="btn btn-ghost"
-                          onClick={() => onOpenTrailer(m.yt)}
+                          onClick={() => onOpenTrailer(s.yt)}
                         >
                           <Icon name="play" />
                           <span>Xem trailer</span>
                         </button>
-                      ) : (
+                      ) : s.slideType === 'PROMOTION' && s.code ? (
                         <button
                           type="button"
                           className="btn btn-ghost"
-                          onClick={() => onCopyCode(o.code)}
+                          onClick={() => onCopyCode(s.code)}
                         >
                           <span>Sao chép mã</span>
                         </button>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -353,35 +479,26 @@ export function HeroSection({ onOpenTrailer, onPrefillMovie, onCopyCode }) {
 
       <div className="hero-ui" id="heroUi">
         <div className="reel" id="reel" role="tablist" aria-label="Chọn khung hình">
-          {SLIDES.map((s, idx) => {
-            const m = s.movie ? MOVIES.find((x) => x.id === s.movie) : null
-            const o = s.offer != null ? OFFERS[s.offer] : null
-            const title = m ? m.title : o.title
-            const thumb = m
-              ? m.poster.replace('w=600', 'w=240')
-              : o.img.replace(/w=\d+/, 'w=240')
-
-            return (
-              <button
-                key={idx}
-                type="button"
-                role="tab"
-                aria-label={title}
-                aria-selected={idx === cur}
-                className={idx === cur ? 'active' : ''}
-                onClick={() => goToSlide(idx)}
-              >
-                <img src={thumb} alt="" />
-                <i className="prog" />
-              </button>
-            )
-          })}
+          {slides.map((s, idx) => (
+            <button
+              key={idx}
+              type="button"
+              role="tab"
+              aria-label={s.title}
+              aria-selected={idx === cur}
+              className={idx === cur ? 'active' : ''}
+              onClick={() => goToSlide(idx)}
+            >
+              <img src={s.thumb} alt="" />
+              <i className="prog" />
+            </button>
+          ))}
         </div>
 
         <div className="hero-foot" id="heroFoot">
           <div className="frame-count" id="frameCount" aria-live="polite">
             {String(cur + 1).padStart(2, '0')}{' '}
-            <span>/ {String(SLIDES.length).padStart(2, '0')}</span>
+            <span>/ {String(slides.length).padStart(2, '0')}</span>
           </div>
           <div className="scroll-cue">
             <i />

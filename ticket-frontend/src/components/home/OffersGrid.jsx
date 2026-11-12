@@ -1,6 +1,41 @@
+import { useState, useEffect } from 'react'
 import { OFFERS } from '../../services/mockData'
+import { getLandingPromotions } from '../../services/promotionService'
 
 export function OffersGrid({ onCopyCode }) {
+  const [offersList, setOffersList] = useState(OFFERS)
+
+  useEffect(() => {
+    let isMounted = true
+    getLandingPromotions().then((promotions) => {
+      if (isMounted && promotions && promotions.length > 0) {
+        const mapped = promotions.map((p, idx) => ({
+          big: p.isFeaturedHero || idx === 0,
+          when: p.expiresAt
+            ? `Áp dụng đến ${new Date(p.expiresAt).toLocaleDateString('vi-VN')}`
+            : 'Đang diễn ra',
+          title: p.campaignName,
+          desc:
+            p.description ||
+            (p.discountType === 'PERCENTAGE'
+              ? `Giảm ${p.discountValue}% cho đơn hàng từ ${p.minOrderAmount ? p.minOrderAmount.toLocaleString('vi-VN') + 'đ' : '0đ'}. Áp dụng khi đặt online.`
+              : `Giảm ${p.discountValue?.toLocaleString('vi-VN')}đ trực tiếp trên tổng hóa đơn.`),
+          code: p.code,
+          img:
+            p.bannerUrl ||
+            (idx % 2 === 0
+              ? 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=1200&q=80'
+              : 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=800&q=80')
+        }))
+        setOffersList(mapped)
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   return (
     <section className="block" id="uu-dai" aria-labelledby="ofTitle">
       <div className="wrap">
@@ -10,16 +45,16 @@ export function OffersGrid({ onCopyCode }) {
               Ưu đãi
             </h2>
             <p className="sec-sub">
-              Nhập mã khi thanh toán. Mỗi mã dùng được một lần cho mỗi tài khoản.
+              Nhập mã khi thanh toán vé hoặc combo bắp nước để nhận ưu đãi đặc biệt.
             </p>
           </div>
-          <a href="#" className="link-more">
-            Tất cả ưu đãi
+          <a href="#dat-ve" className="link-more">
+            Đặt vé ngay
           </a>
         </div>
 
         <div className="offers" id="offers">
-          {OFFERS.map((o) => (
+          {offersList.map((o) => (
             <article
               key={o.code}
               className={`offer ${o.big ? 'big' : ''}`}
@@ -41,4 +76,3 @@ export function OffersGrid({ onCopyCode }) {
     </section>
   )
 }
-
