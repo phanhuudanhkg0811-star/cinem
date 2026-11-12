@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react'
+import { CustomSelect } from '../common/CustomSelect'
 import '../../styles/admin.css'
+
+const DISCOUNT_TYPE_OPTIONS = [
+  { value: 'PERCENTAGE', label: 'Phần trăm (%)' },
+  { value: 'FIXED_AMOUNT', label: 'Số tiền cố định (VNĐ)' }
+]
+
+const APPLICABLE_CHANNELS_OPTIONS = [
+  { value: 'ALL', label: 'Tất cả kênh (Web Đặt Vé & Bắp Nước)' },
+  { value: 'WEB_BOOKING', label: 'Chỉ Web Đặt Vé (UC04)' },
+  { value: 'CONCESSION_POS', label: 'Chỉ Quầy / Đơn Bắp Nước (UC16)' }
+]
 
 function toLocalDateTimeInput(isoValue) {
   if (!isoValue) return ''
@@ -217,17 +229,15 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
           </label>
 
           <div className="promo-form-grid">
-            <label className="fld">
+            <div className="fld">
               <span>Loại giảm giá *</span>
-              <select
+              <CustomSelect
                 value={discountType}
-                onChange={(e) => setDiscountType(e.target.value)}
+                onChange={setDiscountType}
+                options={DISCOUNT_TYPE_OPTIONS}
                 disabled={busy}
-              >
-                <option value="PERCENTAGE">Phần trăm (%)</option>
-                <option value="FIXED_AMOUNT">Số tiền cố định (VNĐ)</option>
-              </select>
-            </label>
+              />
+            </div>
 
             <label className="fld">
               <span>{discountType === 'PERCENTAGE' ? 'Mức giảm (%) *' : 'Số tiền giảm (VNĐ) *'}</span>
@@ -299,18 +309,15 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
               </label>
             )}
 
-            <label className="fld">
+            <div className="fld">
               <span>Kênh áp dụng</span>
-              <select
+              <CustomSelect
                 value={applicableChannels}
-                onChange={(e) => setApplicableChannels(e.target.value)}
+                onChange={setApplicableChannels}
+                options={APPLICABLE_CHANNELS_OPTIONS}
                 disabled={busy}
-              >
-                <option value="ALL">Tất cả kênh (Web Đặt Vé &amp; Bắp Nước)</option>
-                <option value="WEB_BOOKING">Chỉ Web Đặt Vé (UC04)</option>
-                <option value="CONCESSION_POS">Chỉ Quầy / Đơn Bắp Nước (UC16)</option>
-              </select>
-            </label>
+              />
+            </div>
           </div>
 
           <div className="promo-form-grid">

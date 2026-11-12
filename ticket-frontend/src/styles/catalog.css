@@ -31,6 +31,8 @@
   background: var(--surface);
   color: var(--muted);
   max-width: 520px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .filter-search:focus-within {
@@ -45,6 +47,9 @@
   background: none;
   outline: none;
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chip-row {

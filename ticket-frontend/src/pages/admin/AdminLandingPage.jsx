@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
+import { CustomSelect } from '../../components/common/CustomSelect'
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog'
 import { PromotionCampaignModal } from '../../components/admin/PromotionCampaignModal'
 import { useQuery } from '../../hooks/useQuery'
@@ -123,18 +124,18 @@ export function AdminLandingPage() {
   }
 
   return (
-    <div className="admin-page">
-      <div className="admin-head">
+    <div>
+      <div className="admin-title-row">
         <div>
-          <h2>Quản trị Landing Page</h2>
-          <p className="admin-sub">
+          <h1>Quản trị Landing Page</h1>
+          <p className="admin-muted">
             Cấu hình thanh trình chiếu nổi bật (Hero Slider) và quản lý danh mục ưu đãi hiển thị trên trang chủ.
           </p>
         </div>
         {activeTab === 'hero' && (
           <button
             type="button"
-            className="btn btn-gold btn-sm"
+            className="btn btn-gold"
             onClick={() => setEditingSlide('new')}
           >
             <Icon name="plus" />
@@ -144,21 +145,19 @@ export function AdminLandingPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="admin-tabs" style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--line)', marginBottom: 20 }}>
+      <div className="admin-tabs">
         <button
           type="button"
-          className={`btn btn-sm ${activeTab === 'hero' ? 'btn-gold' : 'btn-ghost'}`}
+          className={`admin-tab-btn ${activeTab === 'hero' ? 'active' : ''}`}
           onClick={() => setActiveTab('hero')}
-          style={{ borderRadius: '8px 8px 0 0', borderBottom: 0 }}
         >
           <Icon name="play" />
           <span>Hero Slider ({slides.length})</span>
         </button>
         <button
           type="button"
-          className={`btn btn-sm ${activeTab === 'offers' ? 'btn-gold' : 'btn-ghost'}`}
+          className={`admin-tab-btn ${activeTab === 'offers' ? 'active' : ''}`}
           onClick={() => setActiveTab('offers')}
-          style={{ borderRadius: '8px 8px 0 0', borderBottom: 0 }}
         >
           <Icon name="tag" />
           <span>Ưu đãi Trang chủ ({promotions.length})</span>
@@ -539,6 +538,12 @@ export function AdminLandingPage() {
   )
 }
 
+const SLIDE_TYPE_OPTIONS = [
+  { value: 'MOVIE', label: 'Phim trong rạp (MOVIE)' },
+  { value: 'PROMOTION', label: 'Chiến dịch Khuyến mãi (PROMOTION)' },
+  { value: 'CUSTOM', label: 'Banner tùy chỉnh (CUSTOM)' }
+]
+
 // Modal for Creating / Editing Hero Slide
 function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, onSuccess }) {
   const isEditing = Boolean(slide)
@@ -556,6 +561,18 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
   const [isActive, setIsActive] = useState(slide?.isActive ?? true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  const movieOptions = availableMovies.map((m) => ({
+    value: String(m.id),
+    label: m.title,
+    sublabel: `${m.ageRating || 'P'} · ${m.durationMinutes || m.duration || '—'}p · ${m.status || ''}`
+  }))
+
+  const couponOptions = availableCampaigns.map((c) => ({
+    value: String(c.id),
+    label: `${c.campaignName} (${c.code})`,
+    sublabel: `Mã: ${c.code} · Giảm ${c.discountValue}${c.discountType === 'PERCENTAGE' ? '%' : 'đ'}`
+  }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -617,7 +634,7 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
         if (e.target === e.currentTarget && !busy) onClose()
       }}
     >
-      <div className="modal promo-modal" style={{ maxWidth: 560 }}>
+      <div className="modal promo-modal" style={{ maxWidth: 580 }}>
         <h3>{isEditing ? 'Chỉnh sửa Slide Hero' : 'Thêm Slide Hero mới'}</h3>
         <p className="confirm-msg">
           Slide này sẽ xuất hiện trên thanh trình chiếu lớn (Hero Carousel) tại trang chủ khách hàng.
@@ -631,23 +648,20 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
 
         <form className="promo-form" onSubmit={handleSubmit}>
           <div className="promo-form-grid">
-            <label className="fld">
+            <div className="fld">
               <span>Loại nội dung Slide *</span>
-              <select
+              <CustomSelect
                 value={slideType}
-                onChange={(e) => {
-                  setSlideType(e.target.value)
-                  if (e.target.value === 'MOVIE') setKind('Phim hot nhất tuần')
-                  else if (e.target.value === 'PROMOTION') setKind('Ưu đãi đặc biệt')
+                onChange={(val) => {
+                  setSlideType(val)
+                  if (val === 'MOVIE') setKind('Phim hot nhất tuần')
+                  else if (val === 'PROMOTION') setKind('Ưu đãi đặc biệt')
                   else setKind('Sự kiện rạp')
                 }}
+                options={SLIDE_TYPE_OPTIONS}
                 disabled={busy}
-              >
-                <option value="MOVIE">Phim trong rạp (MOVIE)</option>
-                <option value="PROMOTION">Chiến dịch Khuyến mãi (PROMOTION)</option>
-                <option value="CUSTOM">Banner tùy chỉnh (CUSTOM)</option>
-              </select>
-            </label>
+              />
+            </div>
 
             <label className="fld">
               <span>Nhãn nhỏ tiêu đề (Kind)</span>
@@ -663,41 +677,29 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
 
           {/* Conditional Input based on slideType */}
           {slideType === 'MOVIE' && (
-            <label className="fld" style={{ marginBottom: 16 }}>
+            <div className="fld">
               <span>Chọn Phim hiển thị *</span>
-              <select
+              <CustomSelect
                 value={movieId}
-                onChange={(e) => setMovieId(e.target.value)}
+                onChange={setMovieId}
+                options={movieOptions}
+                placeholder="-- Chọn phim trong danh mục --"
                 disabled={busy}
-                required
-              >
-                <option value="">-- Chọn phim trong danh mục --</option>
-                {availableMovies.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.title} ({m.ageRating || 'P'} · {m.durationMinutes || m.duration}p · {m.status})
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
           )}
 
           {slideType === 'PROMOTION' && (
-            <label className="fld" style={{ marginBottom: 16 }}>
+            <div className="fld">
               <span>Chọn Chiến dịch Ưu đãi *</span>
-              <select
+              <CustomSelect
                 value={couponId}
-                onChange={(e) => setCouponId(e.target.value)}
+                onChange={setCouponId}
+                options={couponOptions}
+                placeholder="-- Chọn khuyến mãi trong danh mục --"
                 disabled={busy}
-                required
-              >
-                <option value="">-- Chọn khuyến mãi trong danh mục --</option>
-                {availableCampaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.campaignName} (Mã: {c.code} · Giảm {c.discountValue}{c.discountType === 'PERCENTAGE' ? '%' : 'đ'})
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
           )}
 
           {slideType === 'CUSTOM' && (
@@ -726,7 +728,7 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
                 </label>
               </div>
 
-              <label className="fld" style={{ marginBottom: 16 }}>
+              <label className="fld">
                 <span>Mô tả chi tiết</span>
                 <textarea
                   value={customDescription}
@@ -737,7 +739,7 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
                 />
               </label>
 
-              <label className="fld" style={{ marginBottom: 16 }}>
+              <label className="fld">
                 <span>Đường dẫn ảnh nền (1920x1080)</span>
                 <input
                   type="url"
@@ -785,14 +787,14 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
               />
             </label>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 24 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 24, padding: '10px 14px', background: 'rgba(229, 169, 60, 0.08)', borderRadius: 8, border: '1px solid rgba(229, 169, 60, 0.25)' }}>
               <input
                 type="checkbox"
                 id="slideActiveCheck"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
                 disabled={busy}
-                style={{ width: 16, height: 16, accentColor: 'var(--gold)' }}
+                style={{ width: 16, height: 16, accentColor: 'var(--gold)', cursor: 'pointer' }}
               />
               <label htmlFor="slideActiveCheck" style={{ fontSize: 13, fontWeight: 600, cursor: 'pointer', margin: 0 }}>
                 Kích hoạt hiển thị ngay
