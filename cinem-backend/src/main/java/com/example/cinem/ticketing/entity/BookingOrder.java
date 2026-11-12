@@ -47,6 +47,9 @@ public class BookingOrder {
     @Builder.Default
     private Integer discountAmount = 0;
 
+    @Column(name = "coupon_code", length = 50)
+    private String couponCode;
+
     @Column(name = "total_amount", nullable = false)
     private Integer totalAmount;
 
