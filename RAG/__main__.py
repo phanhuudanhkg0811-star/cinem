@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import config
 from .pipeline import RAGPipeline
+from .server import serve
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -20,7 +21,10 @@ def build_parser() -> argparse.ArgumentParser:
     ask = subparsers.add_parser("ask", help="Hỏi một câu")
     ask.add_argument("question")
     chat = subparsers.add_parser("chat", help="Hỏi liên tục; mỗi câu độc lập")
-    for command in (ingest, ask, chat):
+    serve_cmd = subparsers.add_parser("serve", help="Chạy HTTP API server cho backend/web")
+    serve_cmd.add_argument("--host", default="127.0.0.1")
+    serve_cmd.add_argument("--port", type=int, default=8001)
+    for command in (ingest, ask, chat, serve_cmd):
         command.add_argument("--index", type=Path, default=config.DEFAULT_INDEX)
     for command in (ask, chat):
         command.add_argument("--chat-model", default=config.CHAT_MODEL)
@@ -49,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
             result = pipeline.ingest(args.data, embedding_model=args.embedding_model,
                                      chunk_size=args.chunk_size, overlap=args.overlap)
             print(json.dumps(result, ensure_ascii=False, indent=2))
+        elif args.command == "serve":
+            serve(index_path=args.index, host=args.host, port=args.port)
         else:
             options = {"top_k": args.top_k, "min_score": args.min_score,
                        "chat_model": args.chat_model,

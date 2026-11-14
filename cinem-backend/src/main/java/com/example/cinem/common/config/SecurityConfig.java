@@ -89,6 +89,10 @@ public class SecurityConfig {
                                 "/api/v1/promotions/landing",
                                 "/v1/landing/hero-slides",
                                 "/api/v1/landing/hero-slides",
+                                "/bot/**",
+                                "/api/bot/**",
+                                "/v1/bot/**",
+                                "/api/v1/bot/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
