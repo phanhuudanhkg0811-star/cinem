@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { HomePage } from '../pages/customer/HomePage'
 import { SeatSelectionPage } from '../pages/customer/SeatSelectionPage'
 import { FnbSelectionPage } from '../pages/customer/FnbSelectionPage'
@@ -26,6 +26,7 @@ import { RegisterPage } from '../pages/auth/RegisterPage'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
 import PaymentCallbackPage from '../pages/customer/PaymentCallbackPage'
 import MockPaymentPage from '../pages/customer/MockPaymentPage'
+import { CinemBotWidget } from '../components/bot/CinemBotWidget'
 
 // The QR scanner bundle is only needed at the gate, so keep it out of the customer bundle.
 const StaffCheckinPage = lazy(() =>
@@ -36,7 +37,12 @@ const StaffFnbPage = lazy(() =>
   import('../pages/staff/StaffFnbPage').then((m) => ({ default: m.StaffFnbPage }))
 )
 
+const HIDDEN_BOT_PREFIXES = ['/admin', '/staff', '/auth', '/payment']
+
 export function AppRoutes() {
+  const { pathname } = useLocation()
+  const showCinemBot = !HIDDEN_BOT_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+
   return (
     <>
       <ScrollToTop />
@@ -92,6 +98,7 @@ export function AppRoutes() {
         {/* Fallback route */}
         <Route path="*" element={<HomePage />} />
       </Routes>
+      {showCinemBot && <CinemBotWidget />}
     </>
   )
 }
