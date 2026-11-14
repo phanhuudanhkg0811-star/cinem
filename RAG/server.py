@@ -14,7 +14,7 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
         def _send_json(self, status: int, payload: dict) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -66,6 +66,12 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
                 min_score = float(min_score)
             except (TypeError, ValueError):
                 self._send_json(400, {"error": "top_k hoặc min_score không hợp lệ."})
+                return
+
+            if not pipeline.index_path.exists():
+                self._send_json(503, {
+                    "error": "Chưa có chỉ mục RAG. Hãy chạy 'python -m RAG ingest' trước."
+                })
                 return
 
             try:

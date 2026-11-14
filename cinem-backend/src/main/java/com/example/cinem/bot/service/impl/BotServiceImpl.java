@@ -22,13 +22,14 @@ public class BotServiceImpl implements BotService {
     private final RestClient restClient;
 
     public BotServiceImpl(
+            RestClient.Builder restClientBuilder,
             @Value("${cinem.rag.base-url:http://localhost:8001}") String ragBaseUrl,
             @Value("${cinem.rag.timeout-ms:30000}") int timeoutMs) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(3000);
         requestFactory.setReadTimeout(timeoutMs);
 
-        this.restClient = RestClient.builder()
+        this.restClient = restClientBuilder
                 .baseUrl(ragBaseUrl)
                 .requestFactory(requestFactory)
                 .build();
@@ -72,10 +73,12 @@ public class BotServiceImpl implements BotService {
         } catch (RestClientResponseException ex) {
             HttpStatus status = ex.getStatusCode().is4xxClientError()
                     ? HttpStatus.BAD_REQUEST
-                    : HttpStatus.BAD_GATEWAY;
+                    : HttpStatus.SERVICE_UNAVAILABLE;
+            String body = ex.getResponseBodyAsString();
+            String detail = (body != null && !body.isBlank()) ? body : ex.getStatusText();
             throw new ResponseStatusException(
                     status,
-                    "Lỗi từ dịch vụ CinemBot RAG: " + ex.getStatusText(),
+                    "Lỗi từ dịch vụ CinemBot RAG: " + detail,
                     ex
             );
         }
