@@ -65,12 +65,20 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
                 .filter(r -> r.getReviewText() != null && !r.getReviewText().isBlank())
                 .toList();
 
-        Object[] stats = reviewRepository.calculateAverageAndCount(movieId);
-        double avgRating = stats != null && stats.length > 0 && stats[0] != null
-                ? ((Number) stats[0]).doubleValue()
-                : 0.0;
-        int totalCount = stats != null && stats.length > 1 && stats[1] != null
-                ? ((Number) stats[1]).intValue()
+        Object[] rawStats = reviewRepository.calculateAverageAndCount(movieId);
+        Object[] stats = (rawStats != null && rawStats.length > 0 && rawStats[0] instanceof Object[] nested)
+                ? nested
+                : rawStats;
+
+        double avgRating = stats != null && stats.length > 0 && stats[0] instanceof Number num
+                ? num.doubleValue()
+                : recentReviews.stream()
+                        .filter(r -> r.getRatingStars() != null)
+                        .mapToInt(MovieReview::getRatingStars)
+                        .average()
+                        .orElse(0.0);
+        int totalCount = stats != null && stats.length > 1 && stats[1] instanceof Number num
+                ? num.intValue()
                 : recentReviews.size();
 
         if (textReviews.isEmpty()) {
