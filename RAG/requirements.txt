@@ -1,0 +1,6 @@
+# Embeddings chạy local; Gemini generation dùng REST standard library.
+sentence-transformers>=5,<6
+# Đọc PDF nếu dùng tùy chọn ingest file --data.
+pypdf>=5,<7
+# Kết nối PostgreSQL để nạp phim và đánh giá.
+psycopg[binary]>=3.2,<4

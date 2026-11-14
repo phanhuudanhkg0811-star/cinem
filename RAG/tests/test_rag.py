@@ -1,0 +1,314 @@
+"""Kiểm thử pipeline bằng dữ liệu tạm, không cần model hay API key."""
+
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError, URLError
+
+from RAG.__main__ import build_parser, main
+from RAG.config import CHAT_MODEL, EMBED_MODEL, NO_EVIDENCE, load_env
+from RAG.documents import Document, load_documents, split_documents
+from RAG.embeddings import load_sentence_model
+from RAG.gemini import GeminiClient
+from RAG.pipeline import RAGPipeline
+from RAG.store import VectorStore
+
+
+class RAGTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.data = self.root / "data"
+        self.data.mkdir()
+        self.index = self.root / "storage" / "index.json"
+        self.pipeline = RAGPipeline(self.index)
+        self.encoder = self.fake_encoder([[1.0, 0.0], [0.0, 1.0]])
+        model_patch = patch("RAG.embeddings.load_sentence_model", return_value=self.encoder)
+        model_patch.start()
+        self.addCleanup(model_patch.stop)
+
+    def write(self, name, content):
+        path = self.data / name
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def seed(self):
+        self.write("movies.md", "Phim Mặt Trời thuộc thể loại khoa học viễn tưởng.")
+        self.write("snacks.txt", "Bắp rang bơ có giá 45000 đồng.")
+
+    def test_load_formats_preserve_record_sources(self):
+        self.write("movies.json", '[{"title": "Mặt Trời"}, {"title": "Đại Dương"}]')
+        self.write("rooms.csv", '\ufeffroom,seats\nA,120\nB,80\n')
+        self.write("policy.jsonl", '{"policy": "không hút thuốc"}\n\n{"policy": "giữ vé"}\n')
+        self.write("readme.md", "Tài liệu rạp phim")
+        self.write("notes.txt", "Ghi chú")
+        self.write(".private.txt", "không nạp")
+        self.write("ignored.py", "không nạp")
+        documents = load_documents(self.data)
+        self.assertEqual(len(documents), 8)
+        self.assertIn("rooms.csv#row=2", [d.source for d in documents])
+        self.assertIn("policy.jsonl#line=3", [d.source for d in documents])
+        self.assertTrue(any("Mặt Trời" in d.text for d in documents))
+
+    def test_chunk_offsets_overlap_and_stable_ids(self):
+        text = "Đặt vé xem phim tại rạp. " * 20
+        chunks = split_documents([Document(text, "policy.txt")], 70, 15)
+        self.assertGreater(len(chunks), 1)
+        self.assertEqual(chunks[-1].end, len(text))
+        self.assertEqual(chunks, split_documents([Document(text, "policy.txt")], 70, 15))
+        for chunk in chunks:
+            self.assertEqual(chunk.text, text[chunk.start:chunk.end])
+            self.assertLessEqual(len(chunk.text), 70)
+        for previous, current in zip(chunks, chunks[1:]):
+            self.assertEqual(current.start, previous.end - 15)
+        with self.assertRaises(ValueError):
+            split_documents([Document(text, "x")], 70, 70)
+
+    def test_reload_retrieval_and_citation(self):
+        self.seed()
+        summary = self.pipeline.ingest(self.data)
+        self.assertEqual(summary["documents"], 2)
+        self.assertEqual(summary["embedding_model"], EMBED_MODEL)
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        with patch.object(GeminiClient, "generate", return_value="Phim Mặt Trời [1]."):
+            result = RAGPipeline(self.index).ask("khoa học viễn tưởng", top_k=1)
+        self.assertEqual(result["sources"][0]["source"], "movies.md")
+        self.assertIn("Mặt Trời", result["answer"])
+        self.assertIn("[1]", result["answer"])
+
+    def test_no_match_does_not_call_gemini(self):
+        self.seed()
+        self.pipeline.ingest(self.data)
+        self.encoder.encode.return_value.tolist.return_value = [[-1.0, -1.0]]
+        with patch.object(GeminiClient, "generate") as generate:
+            result = self.pipeline.ask("quantumcryptography")
+        self.assertEqual(result["answer"], NO_EVIDENCE)
+        self.assertEqual(result["sources"], [])
+        generate.assert_not_called()
+
+    def test_search_ranks_dense_vectors_and_applies_threshold(self):
+        self.seed()
+        self.pipeline.ingest(self.data)
+        self.encoder.encode.return_value.tolist.return_value = [[0.8, 0.6]]
+        with patch.object(GeminiClient, "generate", return_value="Phim Mặt Trời [1].") as generate:
+            result = self.pipeline.ask("phim", top_k=1, min_score=0.7)
+        generate.assert_called_once()
+        self.assertEqual(result["sources"][0]["source"], "movies.md")
+        self.assertAlmostEqual(result["sources"][0]["score"], 0.8)
+        result = self.pipeline.ask("phim", min_score=0.9)
+        self.assertEqual(result["sources"], [])
+
+    def test_reingest_removes_deleted_data_and_failed_ingest_preserves_index(self):
+        self.seed()
+        self.pipeline.ingest(self.data)
+        (self.data / "movies.md").unlink()
+        self.encoder.encode.return_value.tolist.return_value = [[0.0, 1.0]]
+        self.pipeline.ingest(self.data)
+        self.assertEqual(len(VectorStore.load(self.index).chunks), 1)
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        self.assertEqual(self.pipeline.ask("viễn tưởng")["sources"], [])
+        original = self.index.read_bytes()
+        self.write("broken.json", "{invalid json")
+        with self.assertRaises(ValueError):
+            self.pipeline.ingest(self.data)
+        self.assertEqual(original, self.index.read_bytes())
+
+    def test_context_budget_and_offsets(self):
+        self.seed()
+        self.pipeline.ingest(self.data)
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        with patch.object(GeminiClient, "generate", return_value="Câu trả lời [1].") as generate:
+            result = self.pipeline.ask("khoa học", max_context_chars=12)
+        source = result["sources"][0]
+        self.assertLessEqual(sum(len(s["text"]) for s in result["sources"]), 12)
+        original = (self.data / source["source"]).read_text(encoding="utf-8")
+        self.assertEqual(source["text"], original[source["start"]:source["end"]])
+        self.assertIn(source["text"], generate.call_args.args[2])
+
+    def fake_encoder(self, values):
+        encoder = Mock()
+        encoder.max_seq_length = 512
+        encoder.tokenizer.side_effect = lambda texts, **kwargs: {
+            "input_ids": [list(range(len(text.split()) + 2)) for text in texts]
+        }
+        encoder.encode.return_value.tolist.return_value = values
+        encoder.get_embedding_dimension.return_value = 2
+        return encoder
+
+    def test_local_embedding_generation_and_model_reload(self):
+        self.seed()
+        encoder = self.fake_encoder([[1.0, 0.0], [0.0, 1.0]])
+        model = "intfloat/multilingual-e5-small"
+        with patch("RAG.embeddings.load_sentence_model", return_value=encoder), \
+                patch("RAG.gemini.urlopen", side_effect=AssertionError("Ingest must not call Gemini")):
+            RAGPipeline(self.index, api_key="").ingest(self.data, embedding_model=model)
+        self.assertEqual(encoder.encode.call_args.kwargs["prompt"], "passage: ")
+        encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        with patch("RAG.embeddings.load_sentence_model", return_value=encoder) as load_model, \
+                patch.object(GeminiClient, "generate", return_value="Phim khoa học viễn tưởng [1].") as generate:
+            result = RAGPipeline(self.index).ask("phim", chat_model="test-chat")
+        self.assertEqual(result["sources"][0]["source"], "movies.md")
+        self.assertEqual(load_model.call_args.args[0], model)
+        self.assertEqual(encoder.encode.call_args.kwargs["prompt"], "query: ")
+        self.assertTrue(encoder.encode.call_args.kwargs["normalize_embeddings"])
+        self.assertEqual(generate.call_args.args[0], "test-chat")
+        self.assertIn("movies.md", generate.call_args.args[2])
+        encoder.encode.return_value.tolist.return_value = [[1.0, 0.0, 0.0]]
+        with patch("RAG.embeddings.load_sentence_model", return_value=encoder):
+            with self.assertRaisesRegex(ValueError, "Số chiều"):
+                self.pipeline.ask("phim")
+
+    def test_ingest_needs_no_api_key_but_answers_require_it(self):
+        self.seed()
+        encoder = self.fake_encoder([[1.0, 0.0], [0.0, 1.0]])
+        pipeline = RAGPipeline(self.index, api_key="")
+        with patch("RAG.embeddings.load_sentence_model", return_value=encoder), \
+                patch("RAG.gemini.urlopen", side_effect=AssertionError("Must stay local")):
+            pipeline.ingest(self.data)
+            encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+            with self.assertRaisesRegex(ValueError, "Thiếu GEMINI_API_KEY"):
+                pipeline.ask("phim")
+
+    def test_overlong_text_and_bad_vectors_preserve_existing_index(self):
+        self.seed()
+        encoder = self.fake_encoder([[1.0, 0.0], [0.0, 1.0]])
+        with patch("RAG.embeddings.load_sentence_model", return_value=encoder):
+            self.pipeline.ingest(self.data)
+            original = self.index.read_bytes()
+            encoder.max_seq_length = 3
+            with self.assertRaisesRegex(ValueError, "giới hạn"):
+                self.pipeline.ingest(self.data)
+            self.assertEqual(original, self.index.read_bytes())
+            encoder.max_seq_length = 512
+            for bad in ([], [[0.0, 0.0], [0.0, 0.0]], [[float("nan"), 1.0], [1.0, 0.0]]):
+                encoder.encode.return_value.tolist.return_value = bad
+                with self.assertRaises(ValueError):
+                    self.pipeline.ingest(self.data)
+                self.assertEqual(original, self.index.read_bytes())
+
+    def test_model_reused_between_queries(self):
+        factory = Mock(return_value=self.fake_encoder([[1.0, 0.0]]))
+        load_sentence_model.cache_clear()
+        self.addCleanup(load_sentence_model.cache_clear)
+        with patch.dict(sys.modules, {"sentence_transformers": SimpleNamespace(SentenceTransformer=factory)}):
+            first = load_sentence_model("test-model", "cpu", str(self.root), True)
+            second = load_sentence_model("test-model", "cpu", str(self.root), True)
+        self.assertIs(first, second)
+        factory.assert_called_once()
+        self.assertFalse(factory.call_args.kwargs["trust_remote_code"])
+        self.assertTrue(factory.call_args.kwargs["local_files_only"])
+
+    def test_old_index_version_requests_reingest(self):
+        self.seed()
+        self.pipeline.ingest(self.data)
+        data = json.loads(self.index.read_text())
+        data["version"] = 1
+        self.index.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "ingest"):
+            self.pipeline.ask("phim")
+
+    def test_http_payload_and_connection_errors(self):
+        client = GeminiClient(api_key="test-key")
+        with patch("RAG.gemini.urlopen") as open_url:
+            open_url.return_value.__enter__.return_value = io.BytesIO(json.dumps({
+                "candidates": [{"content": {"parts": [
+                    {"text": "internal thought", "thought": True}, {"text": "answer [1]"}
+                ]}, "finishReason": "STOP"}]
+            }).encode())
+            self.assertEqual(client.generate("model", "question", "context"), "answer [1]")
+            request = open_url.call_args.args[0]
+            payload = json.loads(request.data)
+            self.assertIn("context", payload["contents"][0]["parts"][0]["text"])
+            self.assertIn("systemInstruction", payload)
+            self.assertEqual(request.get_header("X-goog-api-key"), "test-key")
+            self.assertNotIn("test-key", request.full_url)
+            self.assertEqual(request.full_url, client.BASE_URL + "/models/model:generateContent")
+        for error in (URLError("offline"), TimeoutError(),
+                      HTTPError(client.BASE_URL, 404, "test-key", {}, None)):
+            with patch("RAG.gemini.urlopen", side_effect=error):
+                with self.assertRaises(RuntimeError):
+                    client.generate("model", "question", "context")
+
+    def test_empty_data_corrupt_index_and_invalid_queries(self):
+        with self.assertRaises(ValueError):
+            self.pipeline.ingest(self.data)
+        with self.assertRaises(ValueError):
+            self.pipeline.ask("câu hỏi")
+        self.seed()
+        self.pipeline.ingest(self.data)
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        for options in ({"top_k": 0}, {"min_score": -1}, {"min_score": float("nan")},
+                        {"max_context_chars": 0}):
+            with self.assertRaises(ValueError):
+                self.pipeline.ask("phim", **options)
+        with self.assertRaises(ValueError):
+            self.pipeline.ask("  ")
+        self.index.write_text("{}", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Chỉ mục không hợp lệ"):
+            self.pipeline.ask("phim")
+
+    def test_cli_ingest_ask_json_and_error_exit(self):
+        self.seed()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["ingest", "--data", str(self.data), "--index", str(self.index)]), 0)
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        output = io.StringIO()
+        with redirect_stdout(output), \
+                patch.object(GeminiClient, "generate", return_value="Trả lời Gemini [1].") as generate:
+            self.assertEqual(main(["ask", "viễn tưởng", "--index", str(self.index), "--json"]), 0)
+        result = json.loads(output.getvalue())
+        self.assertTrue(result["sources"])
+        self.assertEqual(result["answer"], "Trả lời Gemini [1].")
+        generate.assert_called_once()
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["ask", "question", "--index", str(self.root / "missing.json")]), 1)
+
+    def test_cli_defaults_to_local_embeddings_and_gemini_answers(self):
+        parser = build_parser()
+        self.assertEqual(parser.parse_args(["ingest"]).embedding_model, EMBED_MODEL)
+        self.assertEqual(parser.parse_args(["ask", "question"]).chat_model, CHAT_MODEL)
+
+    def test_dotenv_precedence_quotes_and_no_shell_expansion(self):
+        primary = self.root / "rag.env"
+        secondary = self.root / "project.env"
+        primary.write_text('export GEMINI_API_KEY="primary-key" # comment\n'
+                           "RAG_CHAT_MODEL='primary-model'\nRAG_EMBED_MODEL=$LITERAL\n", encoding="utf-8")
+        secondary.write_text("GEMINI_API_KEY=secondary-key\nRAG_CHAT_MODEL=secondary-model\n"
+                             "GOOGLE_API_KEY=fallback-key\nPOSTGRES_PASSWORD=unrelated\n", encoding="utf-8")
+        environ = {"RAG_CHAT_MODEL": "shell-model"}
+        load_env((primary, secondary), environ)
+        self.assertEqual(environ["GEMINI_API_KEY"], "primary-key")
+        self.assertEqual(environ["RAG_CHAT_MODEL"], "shell-model")
+        self.assertEqual(environ["GOOGLE_API_KEY"], "fallback-key")
+        self.assertEqual(environ["RAG_EMBED_MODEL"], "$LITERAL")
+        self.assertNotIn("POSTGRES_PASSWORD", environ)
+
+    def test_missing_key_quota_and_blocked_output_are_clear_without_key_leaks(self):
+        with patch("RAG.gemini.urlopen") as open_url:
+            with self.assertRaisesRegex(ValueError, "Thiếu GEMINI_API_KEY"):
+                GeminiClient(api_key="").generate("model", "question", "context")
+            open_url.assert_not_called()
+        client = GeminiClient(api_key="secret-test-key")
+        error = HTTPError(client.BASE_URL, 429, "secret-test-key", {}, io.BytesIO(b"secret-test-key"))
+        with patch("RAG.gemini.urlopen", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "quota") as failure:
+                client.generate("model", "question", "context")
+        self.assertNotIn("secret-test-key", str(failure.exception))
+        for response in ({"promptFeedback": {"blockReason": "SAFETY"}},
+                         {"candidates": []},
+                         {"candidates": [{"finishReason": "MAX_TOKENS"}]},
+                         {"candidates": [{"content": {"parts": [{"text": "hidden", "thought": True}]}}]}):
+            with patch.object(client, "post", return_value=response):
+                with self.assertRaises(RuntimeError):
+                    client.generate("model", "question", "context")
+
+
+if __name__ == "__main__":
+    unittest.main()
