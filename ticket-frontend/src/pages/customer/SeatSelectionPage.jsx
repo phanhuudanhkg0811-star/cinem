@@ -347,14 +347,14 @@ export function SeatSelectionPage() {
               </span>
               <span className="booking-step-arrow">&rarr;</span>
               <span className="booking-step-item" style={{ color: 'var(--muted)' }}>
-                <span className="booking-step-num" style={{ background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)' }}>
+                <span className="booking-step-num" style={{ background: 'color-mix(in srgb, var(--text) 8%, transparent)', color: 'var(--muted)' }}>
                   2
                 </span>
                 <span>Bắp nước</span>
               </span>
               <span className="booking-step-arrow">&rarr;</span>
               <span className="booking-step-item" style={{ color: 'var(--muted)' }}>
-                <span className="booking-step-num" style={{ background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)' }}>
+                <span className="booking-step-num" style={{ background: 'color-mix(in srgb, var(--text) 8%, transparent)', color: 'var(--muted)' }}>
                   3
                 </span>
                 <span>Thanh toán</span>
@@ -417,7 +417,7 @@ export function SeatSelectionPage() {
                     style={{
                       maxWidth: 720,
                       width: '100%',
-                      background: 'linear-gradient(180deg, rgba(26, 32, 48, 0.95) 0%, rgba(15, 18, 26, 0.98) 100%)',
+                      background: 'linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%)',
                       border: '1.5px solid rgba(229, 169, 60, 0.45)',
                       borderRadius: 18,
                       padding: '20px 24px',
@@ -445,7 +445,7 @@ export function SeatSelectionPage() {
                         </div>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+                            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
                               Đặt vé nhóm — Tự động xếp ghế liền kề
                             </h3>
                           </div>
@@ -494,8 +494,8 @@ export function SeatSelectionPage() {
                                   width: 38,
                                   height: 38,
                                   borderRadius: 10,
-                                  border: isCurrent ? '1.5px solid var(--gold)' : '1px solid rgba(255, 255, 255, 0.12)',
-                                  background: isCurrent ? 'var(--gold)' : 'rgba(255, 255, 255, 0.04)',
+                                  border: isCurrent ? '1.5px solid var(--gold)' : '1px solid color-mix(in srgb, var(--text) 12%, transparent)',
+                                  background: isCurrent ? 'var(--gold)' : 'color-mix(in srgb, var(--text) 4%, transparent)',
                                   color: isCurrent ? '#000' : 'var(--text)',
                                   fontWeight: 800,
                                   fontSize: 14,
@@ -531,8 +531,8 @@ export function SeatSelectionPage() {
                                   padding: '0 12px',
                                   height: 38,
                                   borderRadius: 10,
-                                  border: isCurrent ? '1.5px solid var(--gold)' : '1px solid rgba(255, 255, 255, 0.12)',
-                                  background: isCurrent ? 'rgba(229, 169, 60, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                                  border: isCurrent ? '1.5px solid var(--gold)' : '1px solid color-mix(in srgb, var(--text) 12%, transparent)',
+                                  background: isCurrent ? 'rgba(229, 169, 60, 0.18)' : 'color-mix(in srgb, var(--text) 4%, transparent)',
                                   color: isCurrent ? 'var(--gold)' : 'var(--muted)',
                                   fontWeight: 700,
                                   fontSize: 12,
@@ -612,7 +612,7 @@ export function SeatSelectionPage() {
                   flexDirection: 'column',
                   gap: 12,
                   padding: '24px 28px',
-                  background: 'rgba(255, 255, 255, 0.02)',
+                  background: 'color-mix(in srgb, var(--text) 2%, transparent)',
                   borderRadius: 20,
                   border: '1px solid var(--line)',
                   boxShadow: '0 20px 48px rgba(0, 0, 0, 0.4)'
@@ -646,21 +646,21 @@ export function SeatSelectionPage() {
                           const isSweetbox = seat.seatType === 'SWEETBOX'
 
                           // Dynamic styling based on status and type
-                          let bgColor = 'rgba(255, 255, 255, 0.05)'
-                          let borderColor = 'rgba(255, 255, 255, 0.16)'
+                          let bgColor = 'color-mix(in srgb, var(--text) 5%, transparent)'
+                          let borderColor = 'color-mix(in srgb, var(--text) 16%, transparent)'
                           let textColor = 'var(--text)'
                           let cursor = 'pointer'
                           let boxShadow = 'none'
 
                           if (isBooked) {
-                            bgColor = 'rgba(255, 255, 255, 0.02)'
-                            borderColor = 'rgba(255, 255, 255, 0.04)'
-                            textColor = 'rgba(255, 255, 255, 0.2)'
+                            bgColor = 'color-mix(in srgb, var(--text) 2%, transparent)'
+                            borderColor = 'color-mix(in srgb, var(--text) 4%, transparent)'
+                            textColor = 'var(--ink-faint)'
                             cursor = 'not-allowed'
                           } else if (isHeld) {
                             bgColor = 'rgba(245, 158, 11, 0.12)'
                             borderColor = 'rgba(245, 158, 11, 0.55)'
-                            textColor = '#f59e0b'
+                            textColor = 'var(--ink-amber)'
                             cursor = 'not-allowed'
                           } else if (isSelected) {
                             bgColor = 'var(--gold)'
@@ -670,7 +670,7 @@ export function SeatSelectionPage() {
                           } else if (isSweetbox) {
                             bgColor = 'rgba(236, 72, 153, 0.12)'
                             borderColor = 'rgba(236, 72, 153, 0.45)'
-                            textColor = '#f472b6'
+                            textColor = 'var(--ink-pink)'
                           } else if (isVip) {
                             bgColor = 'rgba(229, 169, 60, 0.12)'
                             borderColor = 'rgba(229, 169, 60, 0.45)'
@@ -747,7 +747,7 @@ export function SeatSelectionPage() {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 18, height: 18, borderRadius: 4, background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.16)' }} />
+                  <div style={{ width: 18, height: 18, borderRadius: 4, background: 'color-mix(in srgb, var(--text) 5%, transparent)', border: '1px solid color-mix(in srgb, var(--text) 16%, transparent)' }} />
                   <span>Ghế thường</span>
                 </div>
 
@@ -757,8 +757,8 @@ export function SeatSelectionPage() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 28, height: 18, borderRadius: 4, background: 'rgba(236, 72, 153, 0.15)', border: '1px solid #f472b6' }} />
-                  <span style={{ color: '#f472b6' }}>Ghế đôi (Sweetbox)</span>
+                  <div style={{ width: 28, height: 18, borderRadius: 4, background: 'rgba(236, 72, 153, 0.15)', border: '1px solid var(--ink-pink)' }} />
+                  <span style={{ color: 'var(--ink-pink)' }}>Ghế đôi (Sweetbox)</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -767,14 +767,14 @@ export function SeatSelectionPage() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 18, height: 18, borderRadius: 4, background: 'rgba(245, 158, 11, 0.15)', border: '1.5px dashed rgba(245, 158, 11, 0.6)', color: '#f59e0b', fontSize: 10, display: 'grid', placeItems: 'center' }}>
+                  <div style={{ width: 18, height: 18, borderRadius: 4, background: 'rgba(245, 158, 11, 0.15)', border: '1.5px dashed rgba(245, 158, 11, 0.6)', color: 'var(--ink-amber)', fontSize: 10, display: 'grid', placeItems: 'center' }}>
                     🔒
                   </div>
-                  <span style={{ color: '#f59e0b' }}>Đang giữ chỗ</span>
+                  <span style={{ color: 'var(--ink-amber)' }}>Đang giữ chỗ</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 18, height: 18, borderRadius: 4, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.06)', color: 'rgba(255, 255, 255, 0.2)', fontSize: 10, display: 'grid', placeItems: 'center' }}>
+                  <div style={{ width: 18, height: 18, borderRadius: 4, background: 'color-mix(in srgb, var(--text) 2%, transparent)', border: '1px solid color-mix(in srgb, var(--text) 6%, transparent)', color: 'var(--ink-faint)', fontSize: 10, display: 'grid', placeItems: 'center' }}>
                     ✕
                   </div>
                   <span>Đã bán</span>
@@ -792,7 +792,7 @@ export function SeatSelectionPage() {
           bottom: 0,
           left: 0,
           right: 0,
-          background: 'rgba(15, 18, 26, 0.94)',
+          background: 'color-mix(in srgb, var(--bg) 94%, transparent)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
           borderTop: '1px solid var(--line)',
@@ -827,8 +827,8 @@ export function SeatSelectionPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
             {selectedSeats.length > 0 && (
               <div style={{ textAlign: 'right', marginRight: 8 }}>
-                <div style={{ fontSize: 11, color: isWarningTime ? '#f87171' : 'var(--muted)' }}>Thời gian giữ ghế:</div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: isWarningTime ? '#f87171' : 'var(--gold)' }}>
+                <div style={{ fontSize: 11, color: isWarningTime ? 'var(--ink-red)' : 'var(--muted)' }}>Thời gian giữ ghế:</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: isWarningTime ? 'var(--ink-red)' : 'var(--gold)' }}>
                   {formatTimer(remainingSeconds)}
                 </div>
               </div>
@@ -880,7 +880,7 @@ export function SeatSelectionPage() {
         >
           <div
             style={{
-              background: '#161f30',
+              background: 'var(--surface)',
               border: '1px solid var(--line)',
               borderRadius: 20,
               padding: 32,

@@ -114,7 +114,9 @@ Accept: application/json
 |---|---|---|---|
 | `GET` | `/fnb/items` | List available F&B combos and items | Public |
 | `POST` | `/fnb/pos/order` | Place counter sale order with stock deduction | `STAFF`, `ADMIN` |
-| `POST` | `/fnb/pos/handover` | Mark pre-ordered online combo as dispensed | `STAFF`, `ADMIN` |
+| `POST` | `/staff/fnb/lookup` | Look up an F&B order by ticket QR, ticket code (`TCK-`), booking order code (`CNM-`) or F&B receipt code (`FNB-`); read-only | `STAFF`, `ADMIN` |
+| `POST` | `/staff/fnb/orders/{receiptCode}/fulfill` | Confirm handover of a pre-ordered or standalone F&B order (409 if already handed over) | `STAFF`, `ADMIN` |
+| `GET` | `/staff/fnb/orders` | Handover history: filter by `status`, `from`, `to`, `q`; paged (`page`, `limit`) | `STAFF`, `ADMIN` |
 
 ### 2.8 🤖 AI Services (`/ai`)
 

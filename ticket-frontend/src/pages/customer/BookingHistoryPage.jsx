@@ -188,7 +188,7 @@ export function BookingHistoryPage() {
             display: 'flex',
             gap: 12,
             marginBottom: 24,
-            borderBottom: '1px solid #1e293b',
+            borderBottom: '1px solid var(--line)',
             paddingBottom: 12
           }}
         >
@@ -202,8 +202,8 @@ export function BookingHistoryPage() {
               padding: '10px 20px',
               borderRadius: 8,
               border: 'none',
-              background: mainCategory === 'tickets' ? 'var(--gold, #e5a93c)' : '#1e293b',
-              color: mainCategory === 'tickets' ? '#0f172a' : '#94a3b8',
+              background: mainCategory === 'tickets' ? 'var(--gold, #e5a93c)' : 'var(--elev)',
+              color: mainCategory === 'tickets' ? '#0f172a' : 'var(--muted)',
               fontWeight: 700,
               fontSize: '0.95rem',
               cursor: 'pointer',
@@ -224,8 +224,8 @@ export function BookingHistoryPage() {
               padding: '10px 20px',
               borderRadius: 8,
               border: 'none',
-              background: mainCategory === 'fnb' ? 'var(--gold, #e5a93c)' : '#1e293b',
-              color: mainCategory === 'fnb' ? '#0f172a' : '#94a3b8',
+              background: mainCategory === 'fnb' ? 'var(--gold, #e5a93c)' : 'var(--elev)',
+              color: mainCategory === 'fnb' ? '#0f172a' : 'var(--muted)',
               fontWeight: 700,
               fontSize: '0.95rem',
               cursor: 'pointer',
@@ -241,7 +241,7 @@ export function BookingHistoryPage() {
           <div className="state-box" style={{ textAlign: 'center', padding: '48px 24px' }}>
             <AlertCircle size={44} style={{ color: 'var(--gold, #e5a93c)', marginBottom: 16 }} />
             <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>Vui lòng đăng nhập để xem lịch sử</h2>
-            <p style={{ color: 'var(--muted, #94a3b8)', marginBottom: 20 }}>
+            <p style={{ color: 'var(--muted)', marginBottom: 20 }}>
               Đăng nhập tài khoản Cinem để quản lý toàn bộ vé điện tử và đơn bắp nước đã mua.
               <br />
               Nếu bạn đã đặt mua dưới dạng <strong>Khách vãng lai</strong>, hãy sử dụng tính năng tra cứu nhanh bên dưới.
@@ -297,7 +297,7 @@ export function BookingHistoryPage() {
 
                 {/* Loading Indicator */}
                 {ticketLoading && (
-                  <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted, #94a3b8)' }}>
+                  <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>
                     <div style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 8 }}>Đang tải danh sách vé...</div>
                   </div>
                 )}
@@ -305,9 +305,9 @@ export function BookingHistoryPage() {
                 {/* Orders List */}
                 {!ticketLoading && !ticketError && ticketOrders.length === 0 && (
                   <div className="state-box" style={{ textAlign: 'center', padding: '50px 20px' }}>
-                    <Film size={48} style={{ color: 'var(--muted, #94a3b8)', opacity: 0.5, marginBottom: 16 }} />
+                    <Film size={48} style={{ color: 'var(--muted)', opacity: 0.5, marginBottom: 16 }} />
                     <h3 style={{ fontSize: '1.2rem', marginBottom: 8 }}>Chưa có đơn vé nào trong danh mục này</h3>
-                    <p style={{ color: 'var(--muted, #94a3b8)', marginBottom: 20 }}>
+                    <p style={{ color: 'var(--muted)', marginBottom: 20 }}>
                       Bạn chưa có vé nào thuộc trạng thái này. Khám phá ngay các bộ phim bom tấn đang chiếu tại rạp!
                     </p>
                     <Link to="/movies" className="btn btn-gold">
@@ -359,7 +359,7 @@ export function BookingHistoryPage() {
 
                               <div className="ticket-badges-row" style={{ marginBottom: 8 }}>
                                 <span className="ticket-tag format">{movie.format || '2D'}</span>
-                                <span className="ticket-tag age">{movie.ageRating || 'P'}</span>
+                                <span className={`ticket-tag-age age-${movie.ageRating || 'P'}`}>{movie.ageRating || 'P'}</span>
                                 {movie.durationMinutes > 0 && (
                                   <span className="ticket-tag lang">{movie.durationMinutes} phút</span>
                                 )}
@@ -378,7 +378,7 @@ export function BookingHistoryPage() {
 
                               {/* Seats list */}
                               <div style={{ marginTop: 12 }}>
-                                <span style={{ fontSize: '0.8rem', color: 'var(--muted, #94a3b8)', marginRight: 6 }}>
+                                <span style={{ fontSize: '0.8rem', color: 'var(--muted)', marginRight: 6 }}>
                                   Ghế ngồi ({tickets.length} vé):
                                 </span>
                                 <div className="seats-badge-list" style={{ display: 'inline-flex' }}>
@@ -420,9 +420,9 @@ export function BookingHistoryPage() {
                                 <Link
                                   to={`/movies/${movie.id}#reviews-section`}
                                   className="btn btn-ghost btn-sm"
-                                  style={{ gap: 6, fontSize: '0.82rem', color: '#38bdf8' }}
+                                  style={{ gap: 6, fontSize: '0.82rem', color: 'var(--ink-sky)' }}
                                 >
-                                  <Star size={14} style={{ color: '#38bdf8' }} />
+                                  <Star size={14} style={{ color: 'var(--ink-sky)' }} />
                                   <span>Đánh giá phim</span>
                                   <ArrowRight size={13} />
                                 </Link>
@@ -475,7 +475,7 @@ export function BookingHistoryPage() {
 
                 {/* Loading Indicator */}
                 {fnbLoading && (
-                  <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted, #94a3b8)' }}>
+                  <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>
                     <div style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 8 }}>Đang tải danh sách đơn bắp nước...</div>
                   </div>
                 )}
@@ -483,9 +483,9 @@ export function BookingHistoryPage() {
                 {/* Empty State */}
                 {!fnbLoading && !fnbError && fnbOrders.length === 0 && (
                   <div className="state-box" style={{ textAlign: 'center', padding: '50px 20px' }}>
-                    <Popcorn size={48} style={{ color: 'var(--muted, #94a3b8)', opacity: 0.5, marginBottom: 16 }} />
+                    <Popcorn size={48} style={{ color: 'var(--muted)', opacity: 0.5, marginBottom: 16 }} />
                     <h3 style={{ fontSize: '1.2rem', marginBottom: 8 }}>Chưa có đơn bắp nước nào</h3>
-                    <p style={{ color: 'var(--muted, #94a3b8)', marginBottom: 20 }}>
+                    <p style={{ color: 'var(--muted)', marginBottom: 20 }}>
                       Bạn chưa có đơn bắp nước nào trong mục này. Hãy thưởng thức các combo bắp nước thơm ngon khi xem phim nhé!
                     </p>
                   </div>
@@ -503,7 +503,7 @@ export function BookingHistoryPage() {
                           {/* Card Header */}
                           <div className="order-card-header">
                             <div className="order-code-group">
-                              <span className="order-code" style={{ fontFamily: 'monospace', color: '#fbbf24', letterSpacing: '1px' }}>
+                              <span className="order-code" style={{ fontFamily: 'monospace', color: 'var(--ink-amber-bright)', letterSpacing: '1px' }}>
                                 {order.posReceiptCode}
                               </span>
                               <span className="order-date">
@@ -513,11 +513,11 @@ export function BookingHistoryPage() {
                             </div>
                             <div className="order-badges">
                               {isFulfilled ? (
-                                <span className="status-badge" style={{ background: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', border: '1px solid rgba(34, 197, 94, 0.4)' }}>
+                                <span className="status-badge" style={{ background: 'rgba(34, 197, 94, 0.2)', color: 'var(--ink-green)', border: '1px solid rgba(34, 197, 94, 0.4)' }}>
                                   Đã nhận món
                                 </span>
                               ) : (
-                                <span className="status-badge" style={{ background: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
+                                <span className="status-badge" style={{ background: 'rgba(245, 158, 11, 0.2)', color: 'var(--ink-amber-bright)', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
                                   Chờ nhận tại quầy
                                 </span>
                               )}
@@ -531,14 +531,14 @@ export function BookingHistoryPage() {
                                 width: 80,
                                 height: 80,
                                 borderRadius: 12,
-                                background: '#1e293b',
+                                background: 'var(--elev)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 flexShrink: 0
                               }}
                             >
-                              <Popcorn size={40} style={{ color: '#e5a93c' }} />
+                              <Popcorn size={40} style={{ color: 'var(--gold)' }} />
                             </div>
 
                             <div className="order-movie-info" style={{ flex: 1 }}>
@@ -552,20 +552,20 @@ export function BookingHistoryPage() {
                                   <span
                                     key={idx}
                                     style={{
-                                      background: '#1e293b',
-                                      color: '#cbd5e1',
+                                      background: 'var(--elev)',
+                                      color: 'var(--text)',
                                       padding: '3px 10px',
                                       borderRadius: 6,
                                       fontSize: '0.82rem'
                                     }}
                                   >
-                                    {it.itemName} <strong style={{ color: '#fbbf24' }}>x{it.quantity}</strong>
+                                    {it.itemName} <strong style={{ color: 'var(--ink-amber-bright)' }}>x{it.quantity}</strong>
                                   </span>
                                 ))}
                               </div>
 
-                              <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                                Phương thức thanh toán: <strong style={{ color: '#e2e8f0' }}>{order.paymentMethod || 'MOMO'}</strong>
+                              <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                                Phương thức thanh toán: <strong style={{ color: 'var(--text)' }}>{order.paymentMethod || 'MOMO'}</strong>
                               </div>
                             </div>
 

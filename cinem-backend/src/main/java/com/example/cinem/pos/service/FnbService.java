@@ -19,7 +19,5 @@ public interface FnbService {
     List<FnbOrderResponse> getMyOrders(Long userId, String fulfillmentStatus);
 
     FnbOrderResponse lookupGuestOrder(String receiptCode, String guestEmail);
-
-    FnbOrderResponse fulfillOrder(String receiptCode, Long staffId);
 }
 

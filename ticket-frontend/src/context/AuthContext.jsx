@@ -1,10 +1,65 @@
 import { useState, useEffect, useCallback } from 'react'
 import { AuthContext } from './authContextInstance'
 import { authService } from '../services/authService'
+import { loyaltyService } from '../services/loyaltyService'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+
+  const attachLoyalty = useCallback(async (baseUser) => {
+    if (!baseUser) return null
+    try {
+      const loyaltyData = await loyaltyService.getMyProfile(baseUser)
+      if (loyaltyData) {
+        return {
+          ...baseUser,
+          loyalty: {
+            points: loyaltyData.currentPoints ?? 0,
+            tier: loyaltyData.membershipTier || 'MEMBER',
+            profile: loyaltyData
+          }
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+    return baseUser
+  }, [])
+
+  const refreshLoyalty = useCallback(async () => {
+    if (!user) return null
+    try {
+      const loyaltyData = await loyaltyService.getMyProfile(user)
+      if (loyaltyData) {
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                loyalty: {
+                  points: loyaltyData.currentPoints ?? 0,
+                  tier: loyaltyData.membershipTier || 'MEMBER',
+                  profile: loyaltyData
+                }
+              }
+            : null
+        )
+        return loyaltyData
+      }
+    } catch {
+      // ignore
+    }
+    return null
+  }, [user])
+
+  // Listen to loyalty points update event
+  useEffect(() => {
+    const handleLoyaltyUpdate = () => {
+      refreshLoyalty()
+    }
+    window.addEventListener('cinem:loyalty_updated', handleLoyaltyUpdate)
+    return () => window.removeEventListener('cinem:loyalty_updated', handleLoyaltyUpdate)
+  }, [refreshLoyalty])
 
   // Listen to silent refresh expiration
   useEffect(() => {
@@ -27,7 +82,8 @@ export function AuthProvider({ children }) {
         // If refresh succeeded, fetch current user profile
         const userProfile = await authService.getCurrentUser()
         if (isMounted && userProfile) {
-          setUser(userProfile)
+          const userWithLoyalty = await attachLoyalty(userProfile)
+          if (isMounted) setUser(userWithLoyalty)
         }
       } catch {
         // Expected when user is not logged in yet or cookie expired
@@ -42,34 +98,46 @@ export function AuthProvider({ children }) {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [attachLoyalty])
 
-  const login = useCallback(async (email, password) => {
-    const data = await authService.login({ email, password })
-    if (data?.user) {
-      setUser(data.user)
-      return data.user
-    }
-    return null
-  }, [])
+  const login = useCallback(
+    async (email, password) => {
+      const data = await authService.login({ email, password })
+      if (data?.user) {
+        const enriched = await attachLoyalty(data.user)
+        setUser(enriched)
+        return enriched
+      }
+      return null
+    },
+    [attachLoyalty]
+  )
 
-  const loginWithGoogle = useCallback(async (idToken) => {
-    const data = await authService.loginWithGoogle(idToken)
-    if (data?.user) {
-      setUser(data.user)
-      return data.user
-    }
-    return null
-  }, [])
+  const loginWithGoogle = useCallback(
+    async (idToken) => {
+      const data = await authService.loginWithGoogle(idToken)
+      if (data?.user) {
+        const enriched = await attachLoyalty(data.user)
+        setUser(enriched)
+        return enriched
+      }
+      return null
+    },
+    [attachLoyalty]
+  )
 
-  const register = useCallback(async (memberData) => {
-    const data = await authService.register(memberData)
-    if (data?.user) {
-      setUser(data.user)
-      return data.user
-    }
-    return null
-  }, [])
+  const register = useCallback(
+    async (memberData) => {
+      const data = await authService.register(memberData)
+      if (data?.user) {
+        const enriched = await attachLoyalty(data.user)
+        setUser(enriched)
+        return enriched
+      }
+      return null
+    },
+    [attachLoyalty]
+  )
 
   const logout = useCallback(async () => {
     try {
@@ -98,7 +166,8 @@ export function AuthProvider({ children }) {
         loginWithGoogle,
         register,
         logout,
-        updateProfile
+        updateProfile,
+        refreshLoyalty
       }}
     >
       {children}

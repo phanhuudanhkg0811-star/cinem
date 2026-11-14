@@ -21,6 +21,7 @@ import com.example.cinem.pos.entity.FnbOrderLine;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
+import com.example.cinem.pos.service.CouponPolicyHelper;
 import com.example.cinem.revenue.service.PriceQuote;
 import com.example.cinem.revenue.service.PricingCalculationService;
 import com.example.cinem.ticketing.dto.BookingOrderResponse;
@@ -28,8 +29,10 @@ import com.example.cinem.ticketing.dto.CreateBookingRequest;
 import com.example.cinem.ticketing.dto.MyBookingOrderSummaryDTO;
 import com.example.cinem.ticketing.dto.TicketDetailResponseDTO;
 import com.example.cinem.ticketing.entity.BookingOrder;
+import com.example.cinem.ticketing.entity.PaymentTransaction;
 import com.example.cinem.ticketing.entity.Ticket;
 import com.example.cinem.ticketing.repository.BookingOrderRepository;
+import com.example.cinem.ticketing.repository.PaymentTransactionRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
 import com.example.cinem.ticketing.service.BookingService;
 import com.example.cinem.ticketing.service.SeatLockService;
@@ -66,13 +69,26 @@ public class BookingServiceImpl implements BookingService {
     private final CouponRepository couponRepository;
     private final PricingCalculationService pricingCalculationService;
     private final EmailService emailService;
+    private final PaymentTransactionRepository paymentTransactionRepository;
 
     @Override
     @Transactional
     public BookingOrderResponse createBooking(CreateBookingRequest request, Long userId) {
-        log.info("Processing booking for showtimeId={}, seatCount={}, userId={}, clientToken={}",
-                request.showtimeId(), request.seatIds().size(), userId, request.clientToken());
+        log.info("Processing direct booking for showtimeId={}, seatCount={}, userId={}",
+                request.showtimeId(), request.seatIds().size(), userId);
+        return createBookingInternal(request, userId, "PAID");
+    }
 
+    @Override
+    @Transactional
+    public BookingOrderResponse initiatePendingBooking(CreateBookingRequest request, Long userId) {
+        log.info("Initiating pending booking for showtimeId={}, seatCount={}, userId={}, clientToken={}",
+                request.showtimeId(), request.seatIds().size(), userId, request.clientToken());
+        return createBookingInternal(request, userId, "PENDING_PAYMENT");
+    }
+
+    private BookingOrderResponse createBookingInternal(CreateBookingRequest request, Long userId,
+            String initialStatus) {
         Showtime showtime = showtimeRepository.findByIdWithDetails(request.showtimeId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy suất chiếu với ID: " + request.showtimeId()));
@@ -164,39 +180,30 @@ public class BookingServiceImpl implements BookingService {
 
         int subtotal = seatSubtotal + fnbSubtotal;
         int discountAmount = 0;
+        String appliedCouponCode = null;
 
         // Apply coupon code if provided
         if (request.couponCode() != null && !request.couponCode().isBlank()) {
             String couponCode = request.couponCode().trim().toUpperCase();
-            Coupon coupon = couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(couponCode)
+            Coupon coupon = couponRepository.findByCodeIgnoreCase(couponCode)
+                    .or(() -> couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(couponCode))
                     .orElseThrow(() -> new BadRequestException(
                             "Mã giảm giá '" + couponCode + "' không tồn tại hoặc đã hết hiệu lực."));
 
-            if (coupon.getExpiresAt() != null && coupon.getExpiresAt().isBefore(Instant.now())) {
-                throw new BadRequestException("Mã giảm giá '" + couponCode + "' đã hết hạn sử dụng.");
-            }
+            discountAmount = CouponPolicyHelper.validateAndComputeDiscount(
+                    coupon,
+                    subtotal,
+                    CouponPolicyHelper.CHANNEL_WEB_BOOKING,
+                    userId,
+                    Instant.now());
 
-            if (subtotal < coupon.getMinOrderAmount()) {
-                throw new BadRequestException(
-                        "Đơn hàng chưa đạt giá trị tối thiểu " + coupon.getMinOrderAmount() + "đ để áp dụng mã này.");
-            }
-
-            if ("FIXED_AMOUNT".equalsIgnoreCase(coupon.getDiscountType())) {
-                discountAmount = coupon.getDiscountValue();
-            } else if ("PERCENTAGE".equalsIgnoreCase(coupon.getDiscountType())) {
-                discountAmount = (subtotal * coupon.getDiscountValue()) / 100;
-                if (coupon.getMaxDiscountAmount() != null && discountAmount > coupon.getMaxDiscountAmount()) {
-                    discountAmount = coupon.getMaxDiscountAmount();
+            if (coupon.getId() != null) {
+                int updated = couponRepository.incrementUsedCountAtomically(coupon.getId());
+                if (updated == 0 && coupon.getUsageLimit() != null) {
+                    throw new ConflictException("Mã khuyến mãi '" + couponCode + "' đã hết lượt sử dụng.");
                 }
             }
-
-            discountAmount = Math.min(discountAmount, subtotal);
-
-            // Single-use reward vouchers redeemed from loyalty points start with "CNM-"
-            if (coupon.getCode().startsWith("CNM-")) {
-                coupon.setIsActive(false);
-                couponRepository.save(coupon);
-            }
+            appliedCouponCode = coupon.getCode();
         }
 
         int totalAmount = Math.max(0, subtotal - discountAmount);
@@ -205,7 +212,7 @@ public class BookingServiceImpl implements BookingService {
         String dateStr = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
         String orderCode = "CNM-" + dateStr + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
-        // 6. Save BookingOrder (PAID status)
+        // 6. Save BookingOrder with initial status
         BookingOrder bookingOrder = BookingOrder.builder()
                 .orderCode(orderCode)
                 .userId(userId)
@@ -213,16 +220,16 @@ public class BookingServiceImpl implements BookingService {
                 .seatSubtotal(seatSubtotal)
                 .fnbSubtotal(fnbSubtotal)
                 .discountAmount(discountAmount)
+                .couponCode(appliedCouponCode)
                 .totalAmount(totalAmount)
-                .status("PAID")
+                .status(initialStatus)
                 .guestEmail(customerEmail)
                 .guestPhone(customerPhone)
                 .build();
 
         bookingOrder = bookingOrderRepository.saveAndFlush(bookingOrder);
 
-        // 7. Create Tickets (status = "ISSUED") with cryptographic HMAC-SHA256
-        // signature
+        // 7. Create Tickets with status ISSUED (protects physical seats in DB)
         List<BookingOrderResponse.TicketDetailDTO> ticketDTOs = new ArrayList<>();
 
         for (PhysicalSeat seat : seats) {
@@ -258,7 +265,7 @@ public class BookingServiceImpl implements BookingService {
                     ticket.getQrPayload()));
         }
 
-        // 8. Create FnbOrder (if F&B chosen)
+        // 8. Create FnbOrder (PENDING status)
         if (!fnbItemsToOrder.isEmpty()) {
             String fnbReceiptCode = "FNB-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
             FnbOrder fnbOrder = FnbOrder.builder()
@@ -269,7 +276,7 @@ public class BookingServiceImpl implements BookingService {
                     .guestEmail(customerEmail)
                     .guestPhone(customerPhone)
                     .totalAmount(fnbSubtotal)
-                    .paymentMethod(request.paymentMethod() != null ? request.paymentMethod() : "INTEGRATED_ONLINE")
+                    .paymentMethod(sanitizeFnbPaymentMethod(request.paymentMethod()))
                     .fulfillmentStatus("PENDING")
                     .build();
 
@@ -286,26 +293,27 @@ public class BookingServiceImpl implements BookingService {
             fnbOrderRepository.save(fnbOrder);
         }
 
-        // 9. Giải phóng Redis Seat Lock sau khi đã phát hành vé thành công
-        seatLockService.releaseLocksForBooking(showtime.getId(), request.seatIds());
+        // If PAID right away (direct walk-in or legacy booking)
+        if ("PAID".equalsIgnoreCase(initialStatus)) {
+            seatLockService.releaseLocksForBooking(showtime.getId(), request.seatIds());
 
-        // 10. Tích lũy 5% điểm thưởng thành viên Cinem Rewards (UC10)
-        if (userId != null && totalAmount > 0) {
+            if (userId != null && totalAmount > 0) {
+                try {
+                    loyaltyService.accumulatePoints(userId, bookingOrder.getId(), orderCode, totalAmount);
+                } catch (Exception ex) {
+                    log.warn("Failed to accumulate loyalty points for user {}: {}", userId, ex.getMessage());
+                }
+            }
+
             try {
-                loyaltyService.accumulatePoints(userId, bookingOrder.getId(), orderCode, totalAmount);
+                emailService.sendBookingTicketEmail(bookingOrder, bookingOrder.getTickets());
             } catch (Exception ex) {
-                log.warn("Failed to accumulate loyalty points for user {}: {}", userId, ex.getMessage());
+                log.warn("Failed to dispatch booking ticket email for order #{}: {}", orderCode, ex.getMessage());
             }
         }
 
-        // 11. Gửi email xác nhận đặt vé điện tử kèm mã QR và hướng dẫn (Async)
-        try {
-            emailService.sendBookingTicketEmail(bookingOrder, bookingOrder.getTickets());
-        } catch (Exception ex) {
-            log.warn("Failed to dispatch booking ticket email for order #{}: {}", orderCode, ex.getMessage());
-        }
-
-        log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode, totalAmount);
+        log.info("Booking order processed: orderCode={}, totalAmount={}, status={}", orderCode, totalAmount,
+                initialStatus);
 
         return new BookingOrderResponse(
                 bookingOrder.getId(),
@@ -324,10 +332,134 @@ public class BookingServiceImpl implements BookingService {
                 customerName,
                 customerEmail,
                 customerPhone,
-                request.paymentMethod() != null ? request.paymentMethod() : "MOMO",
+                request.paymentMethod() != null ? request.paymentMethod() : "VNPAY",
                 ticketDTOs,
                 fnbLineDTOs,
                 bookingOrder.getCreatedAt() != null ? bookingOrder.getCreatedAt() : Instant.now());
+    }
+
+    @Override
+    @Transactional
+    public BookingOrderResponse completePaidBooking(String orderCode, String transactionId, String paymentChannel,
+            String gatewayResponse) {
+        log.info("Completing paid booking: orderCode={}, txnId={}, channel={}", orderCode, transactionId,
+                paymentChannel);
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
+
+        if ("PAID".equalsIgnoreCase(bookingOrder.getStatus())) {
+            log.info("Booking {} is already marked as PAID. Returning existing record.", orderCode);
+            return getBookingByOrderCode(orderCode);
+        }
+
+        bookingOrder.setStatus("PAID");
+        bookingOrder = bookingOrderRepository.saveAndFlush(bookingOrder);
+
+        // Record Payment Transaction
+        String channel = (paymentChannel != null && !paymentChannel.isBlank()) ? paymentChannel : "VNPAY";
+        String txnRef = (transactionId != null && !transactionId.isBlank()) ? transactionId
+                : ("TXN-" + UUID.randomUUID().toString().substring(0, 8));
+
+        PaymentTransaction transaction = PaymentTransaction.builder()
+                .bookingOrder(bookingOrder)
+                .gatewayTxnRef(txnRef)
+                .paymentChannel(channel)
+                .amount(bookingOrder.getTotalAmount())
+                .status("SUCCESS")
+                .gatewayResponse(gatewayResponse)
+                .build();
+        paymentTransactionRepository.save(transaction);
+
+        // Update F&B order payment method if present
+        fnbOrderRepository.findByBookingOrderId(bookingOrder.getId()).ifPresent(fnb -> {
+            fnb.setPaymentMethod(sanitizeFnbPaymentMethod(channel));
+            fnbOrderRepository.save(fnb);
+        });
+
+        // Release Redis Seat Lock after booking is confirmed
+        List<Ticket> tickets = ticketRepository.findByBookingOrderId(bookingOrder.getId());
+        List<Long> seatIds = tickets.stream().map(t -> t.getSeat().getId()).toList();
+        if (!seatIds.isEmpty()) {
+            seatLockService.releaseLocksForBooking(bookingOrder.getShowtime().getId(), seatIds);
+        }
+
+        // Tích lũy 5% điểm thưởng thành viên Cinem Rewards (UC10)
+        if (bookingOrder.getUserId() != null && bookingOrder.getTotalAmount() > 0) {
+            try {
+                loyaltyService.accumulatePoints(bookingOrder.getUserId(), bookingOrder.getId(), orderCode,
+                        bookingOrder.getTotalAmount());
+            } catch (Exception ex) {
+                log.warn("Failed to accumulate loyalty points for user {}: {}", bookingOrder.getUserId(),
+                        ex.getMessage());
+            }
+        }
+
+        // Gửi email xác nhận đặt vé điện tử kèm mã QR và hướng dẫn (Async)
+        try {
+            emailService.sendBookingTicketEmail(bookingOrder, tickets);
+        } catch (Exception ex) {
+            log.warn("Failed to dispatch booking ticket email for order #{}: {}", orderCode, ex.getMessage());
+        }
+
+        log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode,
+                bookingOrder.getTotalAmount());
+        return getBookingByOrderCode(orderCode);
+    }
+
+    @Override
+    @Transactional
+    public void markPaymentFailed(String orderCode, String reason, String transactionId, String paymentChannel,
+            String gatewayResponse) {
+        log.info("Marking booking payment failed: orderCode={}, reason={}, txnId={}", orderCode, reason, transactionId);
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
+
+        if ("PAID".equalsIgnoreCase(bookingOrder.getStatus())
+                || "PAYMENT_FAILED".equalsIgnoreCase(bookingOrder.getStatus())) {
+            log.warn("Booking {} already finalized with status {}. Ignoring failed callback.",
+                    orderCode, bookingOrder.getStatus());
+            return;
+        }
+
+        bookingOrder.setStatus("PAYMENT_FAILED");
+        bookingOrderRepository.save(bookingOrder);
+
+        if (bookingOrder.getCouponCode() != null && !bookingOrder.getCouponCode().isBlank()) {
+            couponRepository.releaseUsedCountAtomically(bookingOrder.getCouponCode());
+        }
+
+        if (transactionId != null && !transactionId.isBlank()) {
+            String channel = (paymentChannel != null && !paymentChannel.isBlank()) ? paymentChannel : "VNPAY";
+            PaymentTransaction transaction = PaymentTransaction.builder()
+                    .bookingOrder(bookingOrder)
+                    .gatewayTxnRef(transactionId)
+                    .paymentChannel(channel)
+                    .amount(bookingOrder.getTotalAmount())
+                    .status("FAILED")
+                    .gatewayResponse(gatewayResponse != null ? gatewayResponse : "{\"reason\":\"" + reason + "\"}")
+                    .build();
+            paymentTransactionRepository.save(transaction);
+        }
+
+        // Delete tickets to free the database unique constraint
+        // uk_showtime_physical_seat
+        List<Ticket> tickets = ticketRepository.findByBookingOrderId(bookingOrder.getId());
+        List<Long> seatIds = tickets.stream().map(t -> t.getSeat().getId()).toList();
+        if (!tickets.isEmpty()) {
+            ticketRepository.deleteAll(tickets);
+            bookingOrder.getTickets().clear();
+        }
+
+        // Release Redis Seat Lock so seats are immediately available
+        if (!seatIds.isEmpty()) {
+            seatLockService.releaseLocksForBooking(bookingOrder.getShowtime().getId(), seatIds);
+        }
+
+        // Cancel F&B order if present
+        fnbOrderRepository.findByBookingOrderId(bookingOrder.getId()).ifPresent(fnb -> {
+            fnb.setFulfillmentStatus("CANCELLED");
+            fnbOrderRepository.save(fnb);
+        });
     }
 
     @Override
@@ -362,6 +494,19 @@ public class BookingServiceImpl implements BookingService {
                         t.getQrPayload()))
                 .toList();
 
+        List<BookingOrderResponse.BookingFnbLineDTO> fnbLineDTOs = new ArrayList<>();
+        fnbOrderRepository.findByBookingOrderId(bookingOrder.getId()).ifPresent(fnbOrder -> {
+            for (var line : fnbOrder.getOrderLines()) {
+                fnbLineDTOs.add(new BookingOrderResponse.BookingFnbLineDTO(
+                        line.getFnbItem() != null ? line.getFnbItem().getId() : null,
+                        line.getFnbItem() != null ? line.getFnbItem().getItemName() : "Combo Bắp Nước",
+                        line.getQuantity(),
+                        line.getSubtotalPrice() / Math.max(1, line.getQuantity()),
+                        line.getSubtotalPrice()
+                ));
+            }
+        });
+
         return new BookingOrderResponse(
                 bookingOrder.getId(),
                 bookingOrder.getOrderCode(),
@@ -381,7 +526,7 @@ public class BookingServiceImpl implements BookingService {
                 customerPhone,
                 "ONLINE",
                 ticketDTOs,
-                List.of(),
+                fnbLineDTOs,
                 bookingOrder.getCreatedAt());
     }
 
@@ -566,5 +711,16 @@ public class BookingServiceImpl implements BookingService {
                 ticket.getCheckedInAt(),
                 ticket.getGateId(),
                 ticket.getCreatedAt());
+    }
+
+    private String sanitizeFnbPaymentMethod(String method) {
+        if (method == null || method.isBlank()) {
+            return "INTEGRATED_ONLINE";
+        }
+        String upper = method.trim().toUpperCase(Locale.ROOT);
+        return switch (upper) {
+            case "VNPAY", "MOMO", "VIETQR", "CASH", "CARD", "MOCK_FALLBACK" -> upper;
+            default -> "INTEGRATED_ONLINE";
+        };
     }
 }

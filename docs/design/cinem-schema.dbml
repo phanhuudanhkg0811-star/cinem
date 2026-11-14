@@ -193,11 +193,18 @@ Table fnb_items {
 Table fnb_orders {
   id bigint [pk, increment]
   pos_receipt_code varchar(32) [unique, not null]
-  booking_order_id bigint [note: 'null for direct walk-in counter sale']
-  staff_id bigint
+  booking_order_id bigint [note: 'null for standalone F&B order / counter sale']
+  user_id bigint [note: 'customer account, null for guests']
+  staff_id bigint [note: 'staff who handed the order over']
+  guest_name varchar(100)
+  guest_phone varchar(20)
+  guest_email varchar(255)
+  discount_amount int [not null, default: 0]
+  coupon_code varchar(50)
   total_amount int [not null]
-  payment_method varchar(30) [not null, note: 'CASH, CARD, INTEGRATED_ONLINE']
+  payment_method varchar(30) [not null, note: 'CASH, CARD, INTEGRATED_ONLINE, MOMO, VNPAY, VIETQR']
   fulfillment_status varchar(20) [default: 'PENDING', note: 'PENDING, FULFILLED']
+  fulfilled_at timestamptz [note: 'handover time, null while PENDING']
   created_at timestamptz [default: `now()`]
 }
 
@@ -363,6 +370,7 @@ Ref: payment_transactions.booking_order_id > booking_orders.id
 
 Ref: fnb_orders.booking_order_id > booking_orders.id
 Ref: fnb_orders.staff_id > users.id
+Ref: fnb_orders.user_id > users.id
 Ref: fnb_order_lines.fnb_order_id > fnb_orders.id [delete: cascade]
 Ref: fnb_order_lines.fnb_item_id > fnb_items.id
 

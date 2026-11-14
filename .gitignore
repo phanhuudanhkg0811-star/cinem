@@ -26,5 +26,5 @@ docker-compose.override.yml
 # --- Local docs/artifacts ---
 *.pdf
 *.local.md
-
+*.docx
 local.md

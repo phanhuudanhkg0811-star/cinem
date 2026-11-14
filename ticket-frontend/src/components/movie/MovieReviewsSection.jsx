@@ -3,9 +3,11 @@ import { reviewService } from '../../services/reviewService'
 import { useQuery } from '../../hooks/useQuery'
 import { MovieReviewForm } from './MovieReviewForm'
 import { MovieReviewList } from './MovieReviewList'
+import { AiReviewSummary } from './AiReviewSummary'
 
 export function MovieReviewsSection({ movieId, user, onRatingUpdated }) {
   const [page, setPage] = useState(1)
+  const [summaryRefreshToken, setSummaryRefreshToken] = useState(0)
 
   const reviewsFetcher = useCallback(
     () => reviewService.getMovieReviews(movieId, { page, limit: 10 }),
@@ -27,6 +29,7 @@ export function MovieReviewsSection({ movieId, user, onRatingUpdated }) {
     const saved = await reviewService.submitReview(movieId, payload)
     reloadReviews()
     reloadEligibility()
+    setSummaryRefreshToken((prev) => prev + 1)
     setPage(1)
     if (saved?.ratingStars != null && onRatingUpdated) {
       onRatingUpdated(saved.ratingStars)
@@ -45,6 +48,9 @@ export function MovieReviewsSection({ movieId, user, onRatingUpdated }) {
           </p>
         </div>
       </div>
+
+      {/* AI Review Summary (UC07) */}
+      <AiReviewSummary movieId={movieId} refreshToken={summaryRefreshToken} />
 
       {/* Review Form with dynamic key so it resets when eligibility / user changes */}
       <MovieReviewForm

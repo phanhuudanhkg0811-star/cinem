@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { Icon } from '../common/Icons'
 import { ProfileModal } from '../common/ProfileModal'
 import { useAuth } from '../../hooks/useAuth'
+import { STAFF_HOME, STAFF_ROLES } from '../../utils/staff'
 
 export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
   const { user, isAuthenticated, logout } = useAuth()
+  const canCheckin = STAFF_ROLES.includes(user?.role)
   const [isScrolled, setIsScrolled] = useState(false)
   const [theme, setTheme] = useState(() => {
     try {
@@ -96,6 +98,13 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
               <span className="label">Đặt bắp nước</span>
             </button>
 
+            {canCheckin && (
+              <Link to={STAFF_HOME} className="btn btn-ghost btn-sm hide-m">
+                <Icon name="shield-check" />
+                <span className="label">Soát vé</span>
+              </Link>
+            )}
+
             <button
               type="button"
               className="icon-btn"
@@ -165,7 +174,8 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       borderRadius: 99
                     }}
                   >
-                    {user?.loyalty?.points || 0} PTS
+                    {user?.loyalty?.tier ? `${user.loyalty.tier} • ` : ''}
+                    {(user?.loyalty?.points ?? 0).toLocaleString('vi-VN')} PTS
                   </span>
                   <Icon
                     name="chevron-down"
@@ -186,7 +196,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       top: 'calc(100% + 8px)',
                       right: 0,
                       width: 240,
-                      background: 'var(--card-bg, #16181f)',
+                      background: 'var(--surface)',
                       backdropFilter: 'blur(16px)',
                       WebkitBackdropFilter: 'blur(16px)',
                       border: '1px solid var(--line)',
@@ -204,8 +214,8 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                       style={{
                         padding: '10px 12px',
                         borderRadius: 10,
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.04)',
+                        background: 'color-mix(in srgb, var(--text) 4%, transparent)',
+                        border: '1px solid var(--line)',
                         marginBottom: 4
                       }}
                     >
@@ -243,16 +253,24 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         }}
                       >
                         <span style={{ color: 'var(--gold)', fontWeight: 600 }}>
-                          {user?.role === 'ROLE_ADMIN' ? 'Quản trị viên (Admin)' : user?.role === 'ROLE_STAFF' ? 'Nhân viên (Staff)' : 'Cinem Member'}
+                          {user?.role === 'ROLE_ADMIN'
+                            ? 'Quản trị viên (Admin)'
+                            : user?.role === 'ROLE_STAFF'
+                            ? 'Nhân viên (Staff)'
+                            : user?.loyalty?.tier
+                            ? `Hội viên ${user.loyalty.tier}`
+                            : 'Cinem Member'}
                         </span>
-                        <span style={{ color: 'var(--muted)' }}>{user?.loyalty?.points || 0} điểm</span>
+                        <span style={{ color: 'var(--gold)', fontWeight: 700 }}>
+                          {(user?.loyalty?.points ?? 0).toLocaleString('vi-VN')} điểm
+                        </span>
                       </div>
                     </div>
 
                     {/* Admin Dashboard Link */}
                     {user?.role === 'ROLE_ADMIN' && (
                       <Link
-                        to="/admin/movies"
+                        to="/admin/dashboard"
                         onClick={() => setIsDropdownOpen(false)}
                         style={{
                           display: 'flex',
@@ -300,9 +318,9 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                     )}
 
                     {/* Staff Ticket Checkin Link */}
-                    {user?.role === 'ROLE_STAFF' && (
+                    {canCheckin && (
                       <Link
-                        to="/staff/checkin"
+                        to={STAFF_HOME}
                         onClick={() => setIsDropdownOpen(false)}
                         style={{
                           display: 'flex',
@@ -370,7 +388,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         boxSizing: 'border-box',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <Icon name="ticket" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
@@ -398,7 +416,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         boxSizing: 'border-box',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <Icon name="popcorn" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
@@ -426,7 +444,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         boxSizing: 'border-box',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -458,7 +476,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                         textAlign: 'left',
                         transition: 'background 0.15s ease'
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 7%, transparent)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <Icon name="edit" style={{ width: 16, height: 16, color: 'var(--gold)' }} />
@@ -568,7 +586,7 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
               style={{
                 padding: '12px 14px',
                 borderRadius: 12,
-                background: 'rgba(255, 255, 255, 0.03)',
+                background: 'color-mix(in srgb, var(--text) 4%, transparent)',
                 border: '1px solid var(--line)',
                 marginBottom: 6
               }}
@@ -577,9 +595,30 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
                 {user?.fullName || 'Thành viên'}
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                {user?.email} • <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{user?.role === 'ROLE_ADMIN' ? 'Admin' : user?.role === 'ROLE_STAFF' ? 'Staff' : `${user?.loyalty?.points || 0} PTS`}</span>
+                {user?.email} •{' '}
+                <span style={{ color: 'var(--gold)', fontWeight: 600 }}>
+                  {user?.role === 'ROLE_ADMIN'
+                    ? 'Admin'
+                    : user?.role === 'ROLE_STAFF'
+                    ? 'Staff'
+                    : `${user?.loyalty?.tier ? user.loyalty.tier + ' • ' : ''}${(user?.loyalty?.points ?? 0).toLocaleString('vi-VN')} PTS`}
+                </span>
               </div>
             </div>
+
+            {canCheckin && (
+              <Link to={STAFF_HOME} className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="shield-check" />
+                <span>Trạm soát vé</span>
+              </Link>
+            )}
+
+            {user?.role === 'ROLE_ADMIN' && (
+              <Link to="/admin/dashboard" className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="dashboard" />
+                <span>Trang quản trị</span>
+              </Link>
+            )}
 
             <Link
               to="/my-tickets"

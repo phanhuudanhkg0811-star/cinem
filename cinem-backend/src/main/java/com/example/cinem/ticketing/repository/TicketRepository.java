@@ -1,10 +1,13 @@
 package com.example.cinem.ticketing.repository;
 
 import com.example.cinem.ticketing.entity.Ticket;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -35,4 +38,15 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     Optional<Ticket> findByTicketCode(String ticketCode);
 
     List<Ticket> findByBookingOrderId(Long bookingOrderId);
+
+    List<Ticket> findByBookingOrderIdIn(Collection<Long> bookingOrderIds);
+
+    /** Row lock so two gates scanning the same ticket cannot both admit it (UC15). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.ticketUuid = :ticketUuid")
+    Optional<Ticket> findByTicketUuidForUpdate(@Param("ticketUuid") UUID ticketUuid);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.ticketCode = :ticketCode")
+    Optional<Ticket> findByTicketCodeForUpdate(@Param("ticketCode") String ticketCode);
 }

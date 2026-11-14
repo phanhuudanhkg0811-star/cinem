@@ -93,6 +93,22 @@ export const reviewService = {
       MOCK_MOVIE_REVIEWS[numericId].unshift(newReview)
       return newReview
     }
+  },
+
+  /**
+   * Fetch AI-generated review summary (Pros/Cons/Consensus) for a movie (UC07).
+   * @param {number|string} movieId
+   * @param {{ refresh?: boolean }} options
+   */
+  async getAiReviewSummary(movieId, { refresh = false } = {}) {
+    try {
+      const response = await apiClient.get(`/v1/movies/${movieId}/reviews/ai-summary`, {
+        params: refresh ? { refresh: true } : undefined
+      })
+      return response.data?.data || null
+    } catch {
+      return null
+    }
   }
 }
 

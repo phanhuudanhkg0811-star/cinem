@@ -49,6 +49,10 @@ export function AdminLayout() {
           Cinem
         </Link>
         <nav className="admin-nav" aria-label="Quản trị">
+          <NavLink to="/admin/dashboard">
+            <Icon name="dashboard" />
+            <span>Tổng quan</span>
+          </NavLink>
           <NavLink to="/admin/movies">
             <Icon name="ticket" />
             <span>Phim</span>
@@ -68,6 +72,26 @@ export function AdminLayout() {
           <NavLink to="/admin/pricing">
             <Icon name="credit-card" />
             <span>Bảng giá</span>
+          </NavLink>
+          <NavLink to="/admin/promotions">
+            <Icon name="tag" />
+            <span>Khuyến mãi</span>
+          </NavLink>
+          <NavLink to="/admin/landing">
+            <Icon name="sparkles" />
+            <span>Landing Page</span>
+          </NavLink>
+          <NavLink to="/admin/users">
+            <Icon name="user" />
+            <span>Người dùng</span>
+          </NavLink>
+          <NavLink to="/staff/checkin">
+            <Icon name="shield-check" />
+            <span>Soát vé</span>
+          </NavLink>
+          <NavLink to="/staff/fnb">
+            <Icon name="shield-check" />
+            <span>Giao bắp nước</span>
           </NavLink>
         </nav>
         <Link to="/" className="admin-back">

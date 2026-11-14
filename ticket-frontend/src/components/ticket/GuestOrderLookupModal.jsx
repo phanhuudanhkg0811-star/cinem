@@ -211,7 +211,7 @@ export function GuestOrderLookupModal({ onClose, onFoundFnbOrder, onFoundBooking
                   left: 12,
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: '#64748b',
+                  color: '#94a3b8',
                   pointerEvents: 'none'
                 }}
               >
@@ -241,7 +241,7 @@ export function GuestOrderLookupModal({ onClose, onFoundFnbOrder, onFoundBooking
                 onBlur={(e) => (e.target.style.borderColor = 'rgba(255, 255, 255, 0.15)')}
               />
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 5 }}>
+            <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 5 }}>
               {orderType === 'fnb'
                 ? 'Mã biên nhận bắp nước 8 ký tự, bắt đầu bằng FNB-'
                 : 'Mã đơn đặt vé xem phim điện tử, bắt đầu bằng CNM-'}
@@ -268,7 +268,7 @@ export function GuestOrderLookupModal({ onClose, onFoundFnbOrder, onFoundBooking
                   left: 12,
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: '#64748b',
+                  color: '#94a3b8',
                   pointerEvents: 'none'
                 }}
               >
@@ -295,7 +295,7 @@ export function GuestOrderLookupModal({ onClose, onFoundFnbOrder, onFoundBooking
                 onBlur={(e) => (e.target.style.borderColor = 'rgba(255, 255, 255, 0.15)')}
               />
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 5 }}>
+            <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 5 }}>
               Email dùng để xác thực quyền xem thông tin vé/đơn hàng
             </div>
           </div>

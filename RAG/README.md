@@ -1,0 +1,186 @@
+# RAG cho Cinem
+
+Đọc dữ liệu → chia đoạn → **SentenceTransformer chạy local** → tìm đoạn liên quan
+→ **Gemini API sinh câu trả lời**, kèm nguồn.
+
+Yêu cầu Python **3.10+**. Chạy các lệnh dưới đây từ thư mục **`cinem/`**.
+Môi trường đã kiểm tra trên máy này dùng **Python 3.13**.
+
+## Cài đặt
+
+```bash
+python3.13 -m venv RAG/.venv
+source RAG/.venv/bin/activate
+python -m pip install -r RAG/requirements.txt
+```
+
+Nếu đã có `RAG/.venv`, chỉ cần kích hoạt và cài/cập nhật requirements.
+Tất cả lệnh `python` bên dưới dùng môi trường ảo này.
+Sentence Transformers dùng PyTorch làm backend mặc định để thực hiện các phép
+tính của model đã huấn luyện và tạo vector. Cấu hình hiện tại chạy trên CPU,
+không yêu cầu GPU. PyTorch được cài tự động cùng `sentence-transformers`.
+Sentence Transformers tải model từ Hugging Face lần đầu, sau đó tạo embeddings
+trên máy. Weights lưu trong `RAG/storage/models`, cache hỗ trợ mặc định cũng nằm
+trong `RAG/storage/`. Không cần API key để tạo embeddings.
+
+## API key trong `.env`
+
+Chương trình tự đọc `RAG/.env` và `cinem/.env`, không phụ thuộc thư mục hiện hành.
+Bạn đã có `GEMINI_API_KEY` trong `RAG/.env` thì dùng trực tiếp. Cấu hình mẫu:
+
+```dotenv
+GEMINI_API_KEY=your_gemini_api_key_here
+RAG_EMBED_MODEL=intfloat/multilingual-e5-small
+RAG_EMBED_DEVICE=cpu
+RAG_EMBED_LOCAL_ONLY=false
+RAG_CHAT_MODEL=gemini-3.5-flash-lite
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5433
+POSTGRES_DB=cinem_db
+POSTGRES_USER=cinem_user
+POSTGRES_PASSWORD=your_local_database_password
+```
+
+Xem [`RAG/.env.example`](.env.example). Ưu tiên: **môi trường shell > RAG/.env >
+cinem/.env** cho cùng một biến. Chấp nhận `GOOGLE_API_KEY` nếu chưa có
+`GEMINI_API_KEY`. Hỗ trợ dòng `export`, dấu nháy đơn/đôi và comment; không thực thi
+shell, không nội suy `$VARIABLE`, không hỗ trợ giá trị nhiều dòng.
+API key chỉ dùng khi Gemini sinh câu trả lời, không dùng ở bước embedding,
+không lưu vào chỉ mục. `.env` đã được
+Git bỏ qua. Sau khi sửa `.env`, khởi động lại tiến trình Python.
+
+## Nạp phim và đánh giá từ database
+
+Luồng ingest lấy dữ liệu trực tiếp từ PostgreSQL: thông tin phim, thể loại, mô tả,
+điểm trung bình và từng đánh giá có nội dung. Mặc định kết nối database local do
+Docker Compose mở tại `localhost:5433`. Các biến `POSTGRES_*` phải trùng với file
+`cinem/.env` mà Docker Compose sử dụng; có thể đặt riêng `RAG_DATABASE_URL` nếu
+dùng PostgreSQL/Supabase ở nơi khác. Không đưa thông tin đăng nhập vào Git.
+
+```bash
+docker compose up -d postgres
+python -m RAG ingest
+python -m RAG ask "Khán giả nhận xét gì về phim?" --top-k 5
+python -m RAG chat
+```
+
+Ingest đọc database và thay toàn bộ `RAG/storage/index.json`. Mỗi phim là một
+tài liệu; mỗi đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay
+ID người dùng. Đánh giá rỗng không được embedding. Khi dữ liệu phim/review thay đổi,
+chạy lại `python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi chỉ mục.
+Đổi model embedding cần ingest lại.
+`cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng cho một bộ chỉ mục,
+có thể truyền rõ `--data <đường-dẫn>`; chế độ mặc định vẫn luôn lấy dữ liệu từ database.
+
+Chỉ số trung bình được truy vấn từ database để giữ đúng giá trị. Embedding dùng
+để tìm mô tả và nội dung nhận xét theo ý nghĩa; không thay thế phép tính SQL cho
+các câu hỏi cần số liệu chính xác như đếm đánh giá hoặc tính trung bình.
+
+## Hỏi đáp
+
+```bash
+python -m RAG ask "Phim nào được khán giả khen diễn xuất?" --top-k 3
+python -m RAG ask "Điểm trung bình của phim là bao nhiêu?" --json
+```
+
+Mặc định dùng [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)
+với Sentence Transformers, vector 384 chiều, chuẩn hóa L2 và cosine similarity.
+Model hỗ trợ tiếng Việt; tự thêm `passage: ` cho tài liệu và `query: ` cho câu hỏi
+theo hướng dẫn model. ID model, số chiều và hai prompt được lưu trong chỉ mục để
+truy vấn dùng cùng cách mã hóa. Model được giữ trong RAM trong cùng tiến trình,
+tránh nạp lại ở mỗi câu trong `chat`.
+
+Giới hạn E5 là 512 token mỗi input, kể cả prefix và token đặc biệt. Nếu vượt giới
+hạn, chương trình báo lỗi và yêu cầu giảm `--chunk-size` hoặc rút ngắn câu hỏi,
+không âm thầm bỏ phần văn bản cuối. `--chunk-size` vẫn tính theo ký tự.
+Câu trả lời được sinh bằng Gemini với context truy xuất và chỉ dẫn trích nguồn;
+chỉ câu hỏi và các đoạn được chọn mới được gửi đến Gemini.
+
+Chỉ mục dùng định dạng phiên bản 2, chỉ hỗ trợ Sentence Transformers.
+Nếu đã có chỉ mục phiên bản cũ, chạy lại `ingest` để tạo lại.
+Đổi model embedding cũng cần ingest lại. Không so sánh vector của hai model khác nhau.
+Chương trình không tự đổi model khi có lỗi.
+
+`--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. Có thể chọn
+đường dẫn chỉ mục bằng `--index` cho cả `ingest` và `ask`.
+
+## Cấu hình model
+
+Có thể đổi model bằng `.env` hoặc tham số CLI:
+
+```bash
+python -m RAG ingest --embedding-model intfloat/multilingual-e5-small
+python -m RAG ask "Có phim khoa học viễn tưởng nào?" --chat-model gemini-3.5-flash-lite
+```
+
+`RAG_EMBED_MODEL` nhận ID model Sentence Transformers hoặc đường dẫn model cục bộ.
+Prefix E5 được nhận diện theo tên model; model khác dùng prompt rỗng theo mặc định.
+Với model khác yêu cầu instruction riêng, cần cấu hình `query_prompt` và
+`document_prompt` trong `SentenceTransformerEmbedder` tương ứng trước khi ingest.
+`RAG_EMBED_DEVICE` mặc định `cpu`, có thể đổi thành `mps`/`cuda` nếu máy hỗ trợ.
+
+Sau khi tải model thành công, đặt `RAG_EMBED_LOCAL_ONLY=true` trong `.env` để chỉ
+nạp model từ cache, không kiểm tra/tải model qua mạng. Bước `ingest` chạy local,
+không cần Gemini API key. Bước hỏi đáp dùng Gemini để sinh câu trả lời, cần
+API key trong `.env` và kết nối mạng.
+
+Gemini client chỉ dùng `generateContent` để trả lời. Xem
+[text generation](https://ai.google.dev/gemini-api/docs/text-generation).
+Model sinh câu trả lời mặc định là
+[`gemini-3.5-flash-lite`](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite).
+
+Lỗi thiếu key, key không hợp lệ, model không tồn tại, phản hồi bị chặn và vượt quota
+được báo trên stderr; CLI trả mã lỗi 1. HTTP 429: kiểm tra quota/rate limit trong
+Google AI Studio rồi thử lại. Ingest lỗi giữ chỉ mục cũ, không tự retry API.
+
+## Dùng từ Python
+
+```python
+from pathlib import Path
+from RAG import RAGPipeline
+
+rag = RAGPipeline(index_path=Path("RAG/storage/index.json"))
+rag.ingest()
+result = rag.ask("Có phim nào?", top_k=3)
+print(result["answer"])
+for source in result["sources"]:
+    print(source["citation"], source["source"], source["score"])
+```
+
+Kết quả có `question`, `answer`, `sources`. Mỗi nguồn có số trích dẫn,
+ID đoạn, đường dẫn, văn bản, khoảng ký tự `[start:end]` và điểm cosine.
+`--min-score` mặc định `0.1`; điểm là độ tương đồng, không phải xác suất đúng.
+Không có đoạn đạt ngưỡng thì trả thông báo thiếu dữ liệu và không gọi LLM.
+`--max-context-chars` mặc định `6000`, giới hạn tổng văn bản nguồn đưa vào câu trả lời.
+Ngưỡng tương đồng cần điều chỉnh theo dữ liệu; LLM vẫn cần được kiểm tra với nguồn.
+Điểm cosine E5 thường khá cao ngay cả giữa đoạn ít liên quan, nên ngưỡng `0.1`
+không đủ để xác định câu hỏi có thể trả lời hay không; cần hiệu chỉnh trên bộ câu hỏi
+thực tế và kiểm tra nội dung nguồn.
+`chat` tra cứu từng câu độc lập, chưa lưu lịch sử hội thoại.
+
+Chỉ mục JSON chứa cả nội dung và vector, phù hợp bộ dữ liệu nhỏ chạy cục bộ;
+truy vấn duyệt toàn bộ vector. Với dữ liệu lớn cần thay kho vector chuyên dụng.
+
+## Các file Python
+
+| File | Vai trò |
+| --- | --- |
+| `config.py` | Đường dẫn mặc định, model và tự nạp `.env` |
+| `documents.py` | Biểu diễn document, chia đoạn; hỗ trợ file khi truyền rõ `--data` |
+| `database.py` | Đọc phim/thể loại/review từ PostgreSQL, không lấy thông tin tài khoản |
+| `embeddings.py` | SentenceTransformer local, cache model, kiểm tra token |
+| `store.py` | Lưu/load chỉ mục và cosine retrieval |
+| `gemini.py` | HTTP client Gemini chỉ sinh câu trả lời |
+| `pipeline.py` | Điều phối ingest, hỏi đáp và nguồn trích dẫn |
+| `__main__.py` | CLI `ingest`, `ask`, `chat` |
+| `tests/test_rag.py` | Kiểm thử pipeline, nạp `.env` và mock Gemini |
+
+## Kiểm thử
+
+```bash
+python -m unittest discover -s RAG/tests -v
+```
+
+Unit tests không tải model, không gọi mạng; SentenceTransformer và Gemini được
+mock. Có kiểm tra ingest chạy local không gọi Gemini, hỏi đáp cần API key,
+và Gemini nhận đúng các đoạn nguồn được truy xuất.

@@ -4,9 +4,11 @@ import com.example.cinem.common.response.ApiResponse;
 import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.engagement.dto.CreateReviewRequest;
 import com.example.cinem.engagement.dto.MovieReviewsResponseDTO;
+import com.example.cinem.engagement.dto.ReviewAiSummaryDTO;
 import com.example.cinem.engagement.dto.ReviewEligibilityDTO;
 import com.example.cinem.engagement.dto.ReviewResponseDTO;
 import com.example.cinem.engagement.service.MovieReviewService;
+import com.example.cinem.engagement.service.ReviewAiSummaryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 public class MovieReviewController {
 
     private final MovieReviewService movieReviewService;
+    private final ReviewAiSummaryService reviewAiSummaryService;
 
     @PostMapping
     @PreAuthorize("isAuthenticated()")
@@ -51,6 +54,15 @@ public class MovieReviewController {
     ) {
         Long userId = (currentUser != null) ? currentUser.getId() : null;
         ReviewEligibilityDTO response = movieReviewService.checkReviewEligibility(movieId, userId);
+        return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @GetMapping("/ai-summary")
+    public ResponseEntity<ApiResponse<ReviewAiSummaryDTO>> getAiReviewSummary(
+            @PathVariable Long movieId,
+            @RequestParam(defaultValue = "false") boolean refresh
+    ) {
+        ReviewAiSummaryDTO response = reviewAiSummaryService.getOrGenerateSummary(movieId, refresh);
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 }

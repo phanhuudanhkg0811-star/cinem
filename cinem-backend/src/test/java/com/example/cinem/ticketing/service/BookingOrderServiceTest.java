@@ -16,6 +16,7 @@ import com.example.cinem.revenue.service.PricingCalculationService;
 import com.example.cinem.ticketing.dto.MyBookingOrderSummaryDTO;
 import com.example.cinem.ticketing.entity.BookingOrder;
 import com.example.cinem.ticketing.repository.BookingOrderRepository;
+import com.example.cinem.ticketing.repository.PaymentTransactionRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
 import com.example.cinem.ticketing.service.impl.BookingServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +57,7 @@ class BookingOrderServiceTest {
     @Mock private PricingCalculationService pricingCalculationService;
     @Mock private CouponRepository couponRepository;
     @Mock private EmailService emailService;
+    @Mock private PaymentTransactionRepository paymentTransactionRepository;
 
     @InjectMocks
     private BookingServiceImpl bookingService;

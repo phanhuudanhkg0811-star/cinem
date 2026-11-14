@@ -1,6 +1,7 @@
 package com.example.cinem.pos.service.impl;
 
 import com.example.cinem.common.exception.BadRequestException;
+import com.example.cinem.common.exception.ConflictException;
 import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
@@ -13,6 +14,7 @@ import com.example.cinem.pos.entity.FnbOrderLine;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
+import com.example.cinem.pos.service.CouponPolicyHelper;
 import com.example.cinem.pos.service.FnbService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,28 +56,17 @@ public class FnbServiceImpl implements FnbService {
     @Transactional(readOnly = true)
     public ApplyCouponResponse validateCoupon(ApplyCouponRequest request) {
         String code = request.code().trim().toUpperCase();
-        Coupon coupon = couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(code)
-                .orElseThrow(() -> new BadRequestException("Mã giảm giá '" + code + "' không tồn tại hoặc đã hết hiệu lực."));
+        Coupon coupon = couponRepository.findByCodeIgnoreCase(code)
+                .or(() -> couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(code))
+                .orElseThrow(() -> new BadRequestException(
+                        "Mã giảm giá '" + code + "' không tồn tại hoặc đã hết hiệu lực."));
 
-        if (coupon.getExpiresAt() != null && coupon.getExpiresAt().isBefore(Instant.now())) {
-            throw new BadRequestException("Mã giảm giá '" + code + "' đã hết hạn sử dụng.");
-        }
-
-        if (request.orderAmount() < coupon.getMinOrderAmount()) {
-            throw new BadRequestException("Đơn hàng chưa đạt giá trị tối thiểu " + coupon.getMinOrderAmount() + "đ để áp dụng mã này.");
-        }
-
-        int discount = 0;
-        if ("FIXED_AMOUNT".equalsIgnoreCase(coupon.getDiscountType())) {
-            discount = coupon.getDiscountValue();
-        } else if ("PERCENTAGE".equalsIgnoreCase(coupon.getDiscountType())) {
-            discount = (request.orderAmount() * coupon.getDiscountValue()) / 100;
-            if (coupon.getMaxDiscountAmount() != null && discount > coupon.getMaxDiscountAmount()) {
-                discount = coupon.getMaxDiscountAmount();
-            }
-        }
-
-        discount = Math.min(discount, request.orderAmount());
+        int discount = CouponPolicyHelper.validateAndComputeDiscount(
+                coupon,
+                request.orderAmount(),
+                null,
+                null,
+                Instant.now());
         int finalAmount = Math.max(0, request.orderAmount() - discount);
 
         return new ApplyCouponResponse(
@@ -83,8 +74,7 @@ public class FnbServiceImpl implements FnbService {
                 coupon.getDescription(),
                 discount,
                 finalAmount,
-                true
-        );
+                true);
     }
 
     @Override
@@ -94,7 +84,7 @@ public class FnbServiceImpl implements FnbService {
         List<Coupon> allCoupons = couponRepository.findByIsActiveTrueOrderByCreatedAtDesc();
 
         return allCoupons.stream()
-                .filter(c -> c.getExpiresAt() == null || c.getExpiresAt().isAfter(now))
+                .filter(c -> CouponPolicyHelper.STATUS_ACTIVE.equals(CouponPolicyHelper.computeEffectiveStatus(c, now)))
                 .filter(c -> c.getUserId() == null || (userId != null && c.getUserId().equals(userId)))
                 .map(c -> new CouponResponse(
                         c.getId(),
@@ -106,8 +96,7 @@ public class FnbServiceImpl implements FnbService {
                         c.getMaxDiscountAmount(),
                         c.getIsActive(),
                         c.getExpiresAt(),
-                        c.getUserId()
-                ))
+                        c.getUserId()))
                 .toList();
     }
 
@@ -153,7 +142,8 @@ public class FnbServiceImpl implements FnbService {
         for (CreateFnbOrderRequest.OrderItemDto itemDto : request.items()) {
             FnbItem item = itemMap.get(itemDto.itemId());
             if (item == null || !Boolean.TRUE.equals(item.getIsAvailable())) {
-                throw new BadRequestException("Món bắp nước không khả dụng hoặc không tồn tại (ID: " + itemDto.itemId() + ")");
+                throw new BadRequestException(
+                        "Món bắp nước không khả dụng hoặc không tồn tại (ID: " + itemDto.itemId() + ")");
             }
             if (itemDto.quantity() <= 0) {
                 throw new BadRequestException("Số lượng món phải lớn hơn 0");
@@ -177,13 +167,30 @@ public class FnbServiceImpl implements FnbService {
             orderLines.add(line);
         }
 
-        // Coupon calculation
+        // Coupon calculation & atomic quota consumption
         int discount = 0;
         String appliedCouponCode = null;
         if (request.couponCode() != null && !request.couponCode().isBlank()) {
-            ApplyCouponResponse couponRes = validateCoupon(new ApplyCouponRequest(request.couponCode(), subtotal));
-            discount = couponRes.discountAmount();
-            appliedCouponCode = couponRes.code();
+            String code = request.couponCode().trim().toUpperCase();
+            Coupon coupon = couponRepository.findByCodeIgnoreCase(code)
+                    .or(() -> couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(code))
+                    .orElseThrow(() -> new BadRequestException(
+                            "Mã giảm giá '" + code + "' không tồn tại hoặc đã hết hiệu lực."));
+
+            discount = CouponPolicyHelper.validateAndComputeDiscount(
+                    coupon,
+                    subtotal,
+                    CouponPolicyHelper.CHANNEL_CONCESSION_POS,
+                    currentUserId,
+                    Instant.now());
+
+            if (coupon.getId() != null) {
+                int updated = couponRepository.incrementUsedCountAtomically(coupon.getId());
+                if (updated == 0 && coupon.getUsageLimit() != null) {
+                    throw new ConflictException("Mã khuyến mãi '" + code + "' đã hết lượt sử dụng.");
+                }
+            }
+            appliedCouponCode = coupon.getCode();
         }
 
         int finalTotal = Math.max(0, subtotal - discount);
@@ -221,7 +228,8 @@ public class FnbServiceImpl implements FnbService {
         }
 
         // Generate mock MoMo payment link / QR simulation
-        String paymentUrl = "https://test-payment.momo.vn/v2/gateway/pay?orderId=" + receiptCode + "&amount=" + finalTotal;
+        String paymentUrl = "https://test-payment.momo.vn/v2/gateway/pay?orderId=" + receiptCode + "&amount="
+                + finalTotal;
 
         return mapToOrderResponse(savedOrder, customerName, customerPhone, customerEmail, subtotal, paymentUrl);
     }
@@ -230,7 +238,8 @@ public class FnbServiceImpl implements FnbService {
     @Transactional(readOnly = true)
     public FnbOrderResponse getOrderByCode(String posReceiptCode) {
         FnbOrder order = fnbOrderRepository.findByPosReceiptCode(posReceiptCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng bắp nước với mã: " + posReceiptCode));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy đơn hàng bắp nước với mã: " + posReceiptCode));
 
         String customerName = order.getUser() != null ? order.getUser().getFullName() : order.getGuestName();
         String customerPhone = order.getUser() != null ? order.getUser().getPhoneNumber() : order.getGuestPhone();
@@ -249,7 +258,8 @@ public class FnbServiceImpl implements FnbService {
 
         List<FnbOrder> orders;
         if (fulfillmentStatus != null && !fulfillmentStatus.isBlank() && !"ALL".equalsIgnoreCase(fulfillmentStatus)) {
-            orders = fnbOrderRepository.findByUserIdAndFulfillmentStatusOrderByCreatedAtDesc(userId, fulfillmentStatus.toUpperCase());
+            orders = fnbOrderRepository.findByUserIdAndFulfillmentStatusOrderByCreatedAtDesc(userId,
+                    fulfillmentStatus.toUpperCase());
         } else {
             orders = fnbOrderRepository.findByUserIdOrderByCreatedAtDesc(userId);
         }
@@ -270,36 +280,18 @@ public class FnbServiceImpl implements FnbService {
             throw new BadRequestException("Vui lòng cung cấp đầy đủ mã đơn hàng và địa chỉ email.");
         }
 
-        FnbOrder order = fnbOrderRepository.findByPosReceiptCodeAndGuestEmailIgnoreCase(receiptCode.trim(), guestEmail.trim())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng bắp nước với mã " + receiptCode + " và email " + guestEmail));
+        FnbOrder order = fnbOrderRepository
+                .findByPosReceiptCodeAndGuestEmailIgnoreCase(receiptCode.trim(), guestEmail.trim())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy đơn hàng bắp nước với mã " + receiptCode + " và email " + guestEmail));
 
-        String customerName = order.getGuestName() != null ? order.getGuestName() : (order.getUser() != null ? order.getUser().getFullName() : "Quý Khách");
-        String customerPhone = order.getGuestPhone() != null ? order.getGuestPhone() : (order.getUser() != null ? order.getUser().getPhoneNumber() : "");
+        String customerName = order.getGuestName() != null ? order.getGuestName()
+                : (order.getUser() != null ? order.getUser().getFullName() : "Quý Khách");
+        String customerPhone = order.getGuestPhone() != null ? order.getGuestPhone()
+                : (order.getUser() != null ? order.getUser().getPhoneNumber() : "");
         int subtotal = order.getTotalAmount() + order.getDiscountAmount();
 
         return mapToOrderResponse(order, customerName, customerPhone, guestEmail, subtotal, null);
-    }
-
-    @Override
-    @Transactional
-    public FnbOrderResponse fulfillOrder(String receiptCode, Long staffId) {
-        FnbOrder order = fnbOrderRepository.findByPosReceiptCode(receiptCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng bắp nước với mã: " + receiptCode));
-
-        order.setFulfillmentStatus("FULFILLED");
-        if (staffId != null) {
-            order.setStaff(userRepository.findById(staffId).orElse(null));
-        }
-
-        FnbOrder updated = fnbOrderRepository.save(order);
-        log.info("FnbOrder #{} fulfilled by staff {}", receiptCode, staffId);
-
-        String customerName = updated.getUser() != null ? updated.getUser().getFullName() : updated.getGuestName();
-        String customerPhone = updated.getUser() != null ? updated.getUser().getPhoneNumber() : updated.getGuestPhone();
-        String customerEmail = updated.getUser() != null ? updated.getUser().getEmail() : updated.getGuestEmail();
-        int subtotal = updated.getTotalAmount() + updated.getDiscountAmount();
-
-        return mapToOrderResponse(updated, customerName, customerPhone, customerEmail, subtotal, null);
     }
 
     private FnbItemResponse mapToItemResponse(FnbItem item) {
@@ -310,19 +302,18 @@ public class FnbServiceImpl implements FnbService {
                 item.getUnitPrice(),
                 item.getStockQuantity(),
                 item.getIsAvailable(),
-                item.getImageUrl()
-        );
+                item.getImageUrl());
     }
 
-    private FnbOrderResponse mapToOrderResponse(FnbOrder order, String customerName, String customerPhone, String customerEmail, int subtotal, String paymentUrl) {
+    private FnbOrderResponse mapToOrderResponse(FnbOrder order, String customerName, String customerPhone,
+            String customerEmail, int subtotal, String paymentUrl) {
         List<FnbOrderResponse.OrderLineDto> items = order.getOrderLines().stream()
                 .map(line -> new FnbOrderResponse.OrderLineDto(
                         line.getFnbItem().getId(),
                         line.getFnbItem().getItemName(),
                         line.getFnbItem().getUnitPrice(),
                         line.getQuantity(),
-                        line.getSubtotalPrice()
-                ))
+                        line.getSubtotalPrice()))
                 .toList();
 
         return new FnbOrderResponse(
@@ -339,8 +330,7 @@ public class FnbServiceImpl implements FnbService {
                 order.getFulfillmentStatus(),
                 paymentUrl,
                 order.getCreatedAt(),
-                items
-        );
+                items);
     }
 
     private String generateReceiptCode() {
@@ -351,4 +341,3 @@ public class FnbServiceImpl implements FnbService {
         return sb.toString();
     }
 }
-
