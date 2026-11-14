@@ -40,7 +40,6 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
             MovieReviewRepository reviewRepository,
             ReviewAiSummaryRepository summaryRepository,
             ObjectMapper objectMapper,
-            RestClient.Builder restClientBuilder,
             @Value("${cinem.gemini.api-key:}") String geminiApiKey,
             @Value("${cinem.gemini.summary-model:gemini-2.5-flash}") String geminiModel) {
         this.reviewRepository = reviewRepository;
@@ -52,7 +51,7 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(4000);
         factory.setReadTimeout(20000);
-        this.restClient = restClientBuilder.requestFactory(factory).build();
+        this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 
     @Override
@@ -154,11 +153,12 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
         );
 
         try {
+            String requestJson = objectMapper.writeValueAsString(requestBody);
             String rawResponse = restClient.post()
                     .uri(GEMINI_ENDPOINT, geminiModel, geminiApiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
-                    .body(requestBody)
+                    .body(requestJson)
                     .retrieve()
                     .body(String.class);
 
