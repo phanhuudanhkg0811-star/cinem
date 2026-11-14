@@ -93,6 +93,62 @@ export const reviewService = {
       MOCK_MOVIE_REVIEWS[numericId].unshift(newReview)
       return newReview
     }
+  },
+
+  /**
+   * Fetch AI-generated review summary (Pros/Cons/Consensus) for a movie (UC07).
+   * @param {number|string} movieId
+   * @param {{ refresh?: boolean }} options
+   */
+  async getAiReviewSummary(movieId, { refresh = false } = {}) {
+    const numericId = Number(movieId)
+    try {
+      const response = await apiClient.get(`/v1/movies/${movieId}/reviews/ai-summary`, {
+        params: refresh ? { refresh: true } : undefined
+      })
+      if (response.data?.data) {
+        return response.data.data
+      }
+    } catch {
+      // Fall back to local mock aggregation when backend is unavailable.
+    }
+
+    const mockReviews = MOCK_MOVIE_REVIEWS[numericId] || []
+    if (mockReviews.length === 0) {
+      return {
+        movieId: numericId,
+        consensus: 'Chưa có đủ nhận xét chi tiết để tổng hợp.',
+        pros: [],
+        cons: [],
+        sentimentScore: 0,
+        totalAnalyzedReviews: 0,
+        generatedByAi: false,
+        lastUpdated: null
+      }
+    }
+
+    const avg =
+      mockReviews.reduce((sum, item) => sum + (Number(item.ratingStars) || 0), 0) /
+      mockReviews.length
+    const pros = mockReviews
+      .filter((item) => Number(item.ratingStars) >= 4 && item.reviewText)
+      .map((item) => item.reviewText.trim())
+      .slice(0, 3)
+    const cons = mockReviews
+      .filter((item) => Number(item.ratingStars) <= 2 && item.reviewText)
+      .map((item) => item.reviewText.trim())
+      .slice(0, 3)
+
+    return {
+      movieId: numericId,
+      consensus: `Đa số khán giả đánh giá ${avg >= 4 ? 'tích cực' : 'khá tốt'} với điểm trung bình ${avg.toFixed(1)}/5 từ ${mockReviews.length} nhận xét.`,
+      pros,
+      cons,
+      sentimentScore: Math.round((avg / 5) * 100) / 100,
+      totalAnalyzedReviews: mockReviews.length,
+      generatedByAi: false,
+      lastUpdated: new Date().toISOString()
+    }
   }
 }
 
