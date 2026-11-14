@@ -101,14 +101,48 @@ export const reviewService = {
    * @param {{ refresh?: boolean }} options
    */
   async getAiReviewSummary(movieId, { refresh = false } = {}) {
+    const numericId = Number(movieId)
+    let backendData = null
+
     try {
       const response = await apiClient.get(`/v1/movies/${movieId}/reviews/ai-summary`, {
         params: refresh ? { refresh: true } : undefined
       })
-      return response.data?.data || null
+      backendData = response.data?.data || null
+      if (backendData && backendData.totalAnalyzedReviews > 0) {
+        return backendData
+      }
     } catch {
-      return null
+      // Fall through to check if getMovieReviews is displaying mock reviews for this movie.
     }
+
+    const mockReviews = MOCK_MOVIE_REVIEWS[numericId]
+    if (Array.isArray(mockReviews) && mockReviews.length > 0) {
+      const avg =
+        mockReviews.reduce((sum, item) => sum + (Number(item.ratingStars) || 0), 0) /
+        mockReviews.length
+      const pros = mockReviews
+        .filter((item) => Number(item.ratingStars) >= 4 && item.reviewText)
+        .map((item) => item.reviewText.trim())
+        .slice(0, 3)
+      const cons = mockReviews
+        .filter((item) => Number(item.ratingStars) <= 2 && item.reviewText)
+        .map((item) => item.reviewText.trim())
+        .slice(0, 3)
+
+      return {
+        movieId: numericId,
+        consensus: `Đa số khán giả đánh giá ${avg >= 4 ? 'tích cực' : 'khá tốt'} với điểm trung bình ${avg.toFixed(1)}/5 từ ${mockReviews.length} nhận xét.`,
+        pros,
+        cons,
+        sentimentScore: Math.round((avg / 5) * 100) / 100,
+        totalAnalyzedReviews: mockReviews.length,
+        generatedByAi: false,
+        lastUpdated: new Date().toISOString()
+      }
+    }
+
+    return backendData
   }
 }
 
