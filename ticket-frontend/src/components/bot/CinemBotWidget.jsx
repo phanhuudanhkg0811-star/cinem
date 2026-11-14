@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ArrowUpRight, Bot, SendHorizontal, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, Bot, SendHorizontal, Trash2, X } from 'lucide-react'
 import { BOT_QUICK_PROMPTS, useCinemBot } from '../../hooks/useCinemBot'
 import { BotMessageBubble } from './BotMessageBubble'
 import '../../styles/bot.css'
@@ -51,14 +51,8 @@ export function CinemBotWidget() {
         >
           <header className="bot-panel__header">
             <div className="bot-panel__identity">
-              <span className="bot-panel__logo" aria-hidden="true">
-                <Bot size={18} />
-              </span>
               <div className="bot-panel__titles">
-                <h2 className="bot-panel__name">
-                  CinemBot
-                  <span className="bot-panel__badge">AI</span>
-                </h2>
+                <h2 className="bot-panel__name">CinemBot</h2>
                 <p className="bot-panel__subtitle">Gợi ý phim &amp; tổng hợp đánh giá khán giả</p>
               </div>
             </div>
@@ -91,9 +85,6 @@ export function CinemBotWidget() {
             {messages.length === 0 ? (
               <div className="bot-welcome">
                 <div className="bot-welcome__hero">
-                  <div className="bot-welcome__badge">
-                    <Sparkles size={18} aria-hidden="true" />
-                  </div>
                   <h3 className="bot-welcome__title">Xin chào! Mình là CinemBot</h3>
                   <p className="bot-welcome__desc">
                     Hỏi mình về thể loại, nội dung phim, điểm trung bình hoặc nhận xét của khán giả.
@@ -140,7 +131,7 @@ export function CinemBotWidget() {
             )}
           </div>
 
-          <footer className="bot-panel__footer">
+          <div className="bot-panel__footer">
             <form className="bot-form" onSubmit={handleSubmit}>
               <input
                 ref={inputRef}
@@ -165,7 +156,7 @@ export function CinemBotWidget() {
             <p className="bot-panel__disclaimer">
               Thông tin được tổng hợp từ dữ liệu phim và đánh giá trên Cinem.
             </p>
-          </footer>
+          </div>
         </section>
       )}
 

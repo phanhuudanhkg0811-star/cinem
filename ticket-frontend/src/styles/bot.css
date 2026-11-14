@@ -104,42 +104,15 @@
   min-width: 0;
 }
 
-.bot-panel__logo {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--gold) 18%, transparent);
-  color: var(--gold);
-  border: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
-}
-
 .bot-panel__titles {
   min-width: 0;
 }
 
 .bot-panel__name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--text);
-}
-
-.bot-panel__badge {
-  padding: 2px 6px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  background: color-mix(in srgb, var(--gold) 20%, transparent);
-  color: var(--gold);
-  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 }
 
 .bot-panel__subtitle {
@@ -211,19 +184,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 8px;
-}
-
-.bot-welcome__badge {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--gold) 15%, transparent);
-  color: var(--gold);
-  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  gap: 6px;
 }
 
 .bot-welcome__title {
@@ -513,6 +474,7 @@
 /* Footer */
 .bot-panel__footer {
   flex-shrink: 0;
+  margin-top: 0;
   padding: 10px 14px 12px;
   border-top: 1px solid var(--line);
   background: var(--surface);
