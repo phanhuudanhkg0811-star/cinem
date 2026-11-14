@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Bot, MessageSquareText, SendHorizontal, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, Bot, SendHorizontal, Sparkles, Trash2, X } from 'lucide-react'
 import { BOT_QUICK_PROMPTS, useCinemBot } from '../../hooks/useCinemBot'
 import { BotMessageBubble } from './BotMessageBubble'
 import '../../styles/bot.css'
@@ -52,11 +52,14 @@ export function CinemBotWidget() {
           <header className="bot-panel__header">
             <div className="bot-panel__identity">
               <span className="bot-panel__logo" aria-hidden="true">
-                <Sparkles size={16} />
+                <Bot size={18} />
               </span>
               <div className="bot-panel__titles">
-                <h2 className="bot-panel__name">CinemBot</h2>
-                <p className="bot-panel__subtitle">Trợ lý gợi ý phim &amp; đánh giá khán giả</p>
+                <h2 className="bot-panel__name">
+                  CinemBot
+                  <span className="bot-panel__badge">AI</span>
+                </h2>
+                <p className="bot-panel__subtitle">Gợi ý phim &amp; tổng hợp đánh giá khán giả</p>
               </div>
             </div>
 
@@ -87,13 +90,15 @@ export function CinemBotWidget() {
           <div className="bot-panel__body">
             {messages.length === 0 ? (
               <div className="bot-welcome">
-                <div className="bot-welcome__badge">
-                  <Bot size={20} aria-hidden="true" />
+                <div className="bot-welcome__hero">
+                  <div className="bot-welcome__badge">
+                    <Sparkles size={18} aria-hidden="true" />
+                  </div>
+                  <h3 className="bot-welcome__title">Xin chào! Mình là CinemBot</h3>
+                  <p className="bot-welcome__desc">
+                    Hỏi mình về thể loại, nội dung phim, điểm trung bình hoặc nhận xét của khán giả.
+                  </p>
                 </div>
-                <h3 className="bot-welcome__title">Xin chào! Mình là CinemBot</h3>
-                <p className="bot-welcome__desc">
-                  Hỏi mình về thể loại phim, mô tả nội dung, điểm đánh giá trung bình hoặc nhận xét của khán giả.
-                </p>
                 <div className="bot-chips">
                   {BOT_QUICK_PROMPTS.map((prompt) => (
                     <button
@@ -103,7 +108,8 @@ export function CinemBotWidget() {
                       onClick={() => sendMessage(prompt)}
                       disabled={isLoading}
                     >
-                      {prompt}
+                      <span>{prompt}</span>
+                      <ArrowUpRight size={14} className="bot-chip__icon" aria-hidden="true" />
                     </button>
                   ))}
                 </div>
@@ -168,10 +174,10 @@ export function CinemBotWidget() {
         className={`bot-launcher${isOpen ? ' is-open' : ''}`}
         onClick={toggleOpen}
         aria-expanded={isOpen}
-        aria-label={isOpen ? 'Thu gọn CinemBot' : 'Mở trợ lý CinemBot'}
+        title={isOpen ? 'Thu gọn CinemBot' : 'Hỏi CinemBot AI'}
+        aria-label={isOpen ? 'Thu gọn CinemBot' : 'Mở trợ lý AI CinemBot'}
       >
-        {isOpen ? <X size={20} /> : <MessageSquareText size={20} />}
-        {!isOpen && <span className="bot-launcher__label">Hỏi CinemBot</span>}
+        {isOpen ? <X size={20} /> : <Bot size={24} />}
       </button>
     </div>
   )
