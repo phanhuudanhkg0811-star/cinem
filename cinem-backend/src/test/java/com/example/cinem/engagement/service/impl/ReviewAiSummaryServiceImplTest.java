@@ -111,4 +111,30 @@ class ReviewAiSummaryServiceImplTest {
         assertThat(dto.sentimentScore()).isEqualTo(0.7);
         verify(summaryRepository, times(1)).save(any(ReviewAiSummary.class));
     }
+
+    @Test
+    @DisplayName("Recomputes and updates summary when forceRefresh=true despite matching cache count")
+    void getOrGenerateSummary_forceRefresh_recomputesAndUpdatesCache() {
+        MovieReview review = MovieReview.builder().id(5L).ratingStars(5).reviewText("Phim rat dang xem").build();
+        when(reviewRepository.findByMovieIdOrderByCreatedAtDesc(eq(4L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(review)));
+        when(reviewRepository.calculateAverageAndCount(4L))
+                .thenReturn(new Object[]{new Object[]{5.0, 1L}});
+
+        ReviewAiSummary existing = ReviewAiSummary.builder()
+                .id(12L)
+                .movieId(4L)
+                .summaryText("Old summary")
+                .totalAnalyzedReviews(1)
+                .lastUpdated(Instant.now().minusSeconds(3600))
+                .build();
+        when(summaryRepository.findByMovieId(4L)).thenReturn(Optional.of(existing));
+        when(summaryRepository.save(any(ReviewAiSummary.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ReviewAiSummaryDTO dto = service.getOrGenerateSummary(4L, true);
+
+        assertThat(dto.consensus()).contains("5.0/5");
+        assertThat(dto.pros()).containsExactly("Phim rat dang xem");
+        verify(summaryRepository, times(1)).save(existing);
+    }
 }
