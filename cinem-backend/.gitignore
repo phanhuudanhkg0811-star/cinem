@@ -31,3 +31,12 @@ build/
 
 ### VS Code ###
 .vscode/
+# --- Environment (extra safety) ---
+.env.*
+!.env.example
+
+# --- Python (scripts outside RAG/, e.g. tests/blackbox) ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/

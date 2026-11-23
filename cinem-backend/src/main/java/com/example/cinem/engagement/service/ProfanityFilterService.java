@@ -47,7 +47,9 @@ public class ProfanityFilterService {
     public ProfanityFilterService() {
         List<Pattern> patterns = new ArrayList<>();
         for (String regex : SENSITIVE_PATTERNS) {
-            patterns.add(Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
+            // UNICODE_CHARACTER_CLASS: since JDK 19, \b is ASCII-only by default and misses words starting with "đ"
+            patterns.add(Pattern.compile(regex,
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS));
         }
         this.compiledPatterns = Collections.unmodifiableList(patterns);
     }

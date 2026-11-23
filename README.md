@@ -1,19 +1,25 @@
 # 🎬 Cinem – Cinema Ticket Booking & Theater Management System
 
-An enterprise online movie ticket booking and theater management platform powered by Spring Boot, React, PostgreSQL with pgvector, Redis, and Google Gemini AI.
+An online movie ticket booking and theater management platform built with Spring Boot, React, PostgreSQL, Redis and Google Gemini AI (CinemBot RAG chatbot and AI review summaries).
+
+Current release: **R0.5 – Beta (`v0.5-beta`)**.
 
 ---
 
 ## 1. Tech Stack Overview
 
-| Layer             | Technology                       | Version    | Notes                                            |
-| ----------------- | -------------------------------- | ---------- | ------------------------------------------------ |
-| **Frontend**      | React 19 + Vite 8 + Tailwind CSS | 19.2 / 8.3 | SPA on Port `5173`                               |
-| **Backend**       | Spring Boot 4.1.1 (Java 21)      | 4.1.1      | REST API on Port `8080`, Context Path `/api`     |
-| **Database**      | PostgreSQL 16 + pgvector         | 16         | Relational data & vector embeddings, Port `5433` |
-| **Cache & Locks** | Redis                            | 7.x        | Real-time seat locking (5m TTL), Port `6379`     |
-| **AI Engine**     | Google Gemini API                | 1.5 / 2.0  | RAG Chatbot (CinemBot) & Showtime Optimization   |
-| **Orchestration** | Docker & Docker Compose          | Latest     | Standardized container development environment   |
+| Layer               | Technology                                   | Version          | Notes                                                                 |
+| ------------------- | -------------------------------------------- | ---------------- | --------------------------------------------------------------------- |
+| **Frontend**        | React + Vite (plain CSS, CSS variables)      | 19 / 8           | SPA on port `5173` (served by nginx in Docker, proxies `/api/`)        |
+| **Backend**         | Spring Boot (Java 21, Maven Wrapper)         | 4.1.1            | REST API on port `8080`, context path `/api`, endpoints under `/v1/…` |
+| **Database**        | PostgreSQL                                   | 16 (alpine)      | Port `5433` on the host, database `cinem_db`                          |
+| **Cache & Locks**   | Redis                                        | 7.x              | Seat holds with a 300-second (5-minute) TTL, port `6379`              |
+| **CinemBot (RAG)**  | Python service (`RAG/`)                      | Python 3.10+     | `multilingual-e5-small` embeddings, in-memory vector index, port `8001` |
+| **AI Engine**       | Google Gemini API                            | 2.5 Flash / 3.5 Flash-Lite | `gemini-2.5-flash`: review summaries (UC07); `gemini-3.5-flash-lite`: CinemBot answers (UC06) |
+| **Payment**         | VNPAY sandbox + internal mock payment page   | –                | MoMo and VietQR are simulated by the mock page in R0.5                |
+| **Orchestration**   | Docker & Docker Compose                      | Latest           | PostgreSQL, Redis, backend and frontend containers                    |
+
+Authentication uses stateless JWT (access token 15 minutes, refresh token 7 days) with three roles: `CUSTOMER`, `STAFF`, `ADMIN`.
 
 ---
 
@@ -22,29 +28,33 @@ An enterprise online movie ticket booking and theater management platform powere
 ```
 cinem/
 ├── cinem-backend/       # Spring Boot REST API (Java 21)
-├── ticket-frontend/     # React SPA (Vite + Tailwind CSS)
-├── supabase/            # Supabase PostgreSQL migrations, seeds & tests
-├── docs/                # Comprehensive engineering documentation
-│   ├── development-phases.md  # 10-Week Roadmap & Sprint Backlogs
-│   ├── requirements/          # SRS & 18 Use Case Specifications
-│   ├── design/                # Architecture, ERD & Sequence Diagrams
-│   ├── api/                   # REST API Specification
-│   ├── ui/                    # UI/UX Specifications & Design System
-│   ├── testing/               # Quality Assurance & Test Plan
-│   └── reports/               # Sprint Progress & Status Reports
-├── .github/workflows/   # CI/CD Workflows (GitHub Actions)
-├── docker-compose.yml   # Multi-container service orchestration
-├── Makefile             # Development helper shortcuts
-├── AGENTS.md            # AI Agent context & guidelines
-└── CONTRIBUTING.md      # Team git flow & commit conventions
-├── cinem-backend/       # Spring Boot REST API
-├── ticket-frontend/     # React SPA
-├── database/            # SQL scripts (tự động chạy khi init DB)
-├── RAG/                 # Python: nạp dữ liệu, truy xuất và hỏi đáp kèm nguồn
-├── docker-compose.yml   # Orchestrate tất cả services
-├── Makefile             # Shortcut commands
-├── .env.example         # Template biến môi trường
-└── README.md
+│   └── src/main/java/com/example/cinem/
+│       ├── identity/    # Auth, JWT, users & roles
+│       ├── catalog/     # Movies, genres, rooms, seats, showtimes
+│       ├── ticketing/   # Seat locks, bookings, payments, QR check-in
+│       ├── pos/         # F&B menu, orders, staff POS
+│       ├── engagement/  # Reviews, AI summaries, loyalty
+│       ├── revenue/     # Pricing rules, promotions, analytics
+│       ├── bot/         # CinemBot relay to the RAG service
+│       └── landing/, notification/, common/
+├── ticket-frontend/     # React SPA (Vite)
+├── RAG/                 # Python CinemBot retrieval service (ingest / ask / serve)
+├── supabase/            # PostgreSQL migrations, seeds & tests
+├── tests/
+│   └── blackbox/        # PA4 black-box API tests against the running stack
+├── docs/                # Engineering documentation
+│   ├── requirements/    # SRS & use cases
+│   ├── design/          # Architecture & DB schema (DBML)
+│   ├── api/             # REST API specification
+│   ├── ui/              # UI/UX specification
+│   ├── testing/         # Test plan & black-box test evidence
+│   └── reports/         # Progress reports
+├── .github/workflows/   # CI (GitHub Actions)
+├── docker-compose.yml   # Multi-container orchestration
+├── Makefile             # Development shortcuts (`make help`)
+├── .env.example         # Environment variable template
+├── AGENTS.md            # AI agent context & guidelines
+└── CONTRIBUTING.md      # Git flow & commit conventions
 ```
 
 ---
@@ -54,97 +64,112 @@ cinem/
 ### Prerequisites
 
 - [Docker & Docker Compose](https://www.docker.com/) (recommended)
-- [Java 21 JDK](https://adoptium.net/) (for local backend development)
-- [Node.js 22 LTS](https://nodejs.org/) (for local frontend development)
+- [Java 21 JDK](https://adoptium.net/) (local backend development)
+- [Node.js 22 LTS](https://nodejs.org/) (local frontend development)
+- [Python 3.10+](https://www.python.org/) (CinemBot RAG service)
 
 ### Step 1: Clone & Configure Environment
 
 ```bash
 git clone <repository-url>
 cd cinem
-cp .env.example .env     # Review and adjust environment variables if needed
+cp .env.example .env     # Fill in your own values; never commit .env
 ```
 
 ### Step 2: Run via Docker Compose (Recommended)
 
 ```bash
-# Start all services (PostgreSQL + Redis + Backend + Frontend)
-make up
+# Start PostgreSQL + Redis + Backend + Frontend
+make up                  # or: docker compose up -d --build
 
-# Or without Make:
-docker compose up -d --build
+# Load demo data (movies, showtimes, accounts)
+make db-seed
 ```
 
 **Access URLs:**
 
-- **Frontend Portal:** [http://localhost:5173](http://localhost:5173)
+- **Frontend:** [http://localhost:5173](http://localhost:5173)
 - **Backend API:** [http://localhost:8080/api](http://localhost:8080/api)
-- **PostgreSQL:** `localhost:5433` (Database: `cinem_db`, User: `cinem_user`)
+- **PostgreSQL:** `localhost:5433` (database `cinem_db`)
 - **Redis:** `localhost:6379`
 
-### Step 3: Run Standalone Services (Local Development)
+### Step 3: Start the CinemBot RAG Service (UC06)
+
+The RAG service runs outside Docker Compose. Without it, the chatbot cannot answer.
 
 ```bash
-# Terminal 1 - Start Database & Redis containers
+python -m venv RAG/.venv
+source RAG/.venv/bin/activate          # Windows: RAG\.venv\Scripts\activate
+python -m pip install -r RAG/requirements.txt
+
+python -m RAG ingest                   # Build the index from movies & reviews in PostgreSQL
+python -m RAG serve                    # HTTP API on 127.0.0.1:8001 (GET /health, POST /ask)
+```
+
+- The backend calls the service at `RAG_BASE_URL` (default `http://localhost:8001`).
+- When the backend runs **inside Docker**, set `RAG_BASE_URL=http://host.docker.internal:8001` in `.env` and start the service with `python -m RAG serve --host 0.0.0.0`.
+- `GEMINI_API_KEY` is read from `RAG/.env` or `.env`. Re-run `ingest` after the movie or review data changes.
+- Full guide: [RAG/README.md](RAG/README.md).
+
+### Step 4 (optional): Run Services Standalone for Development
+
+```bash
+# Terminal 1 - Database & Redis containers
 make dev-db
 
-# Terminal 2 - Run Spring Boot Backend
+# Terminal 2 - Spring Boot backend
 make dev-backend
-# Or: cd cinem-backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+# or: cd cinem-backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
-# Terminal 3 - Run Frontend Dev Server
+# Terminal 3 - Frontend dev server
 make dev-frontend
-# Or: cd ticket-frontend && npm run dev
+# or: cd ticket-frontend && npm run dev
 ```
 
 ---
 
 ## 4. Helpful Commands
 
-| Action                             | Makefile Command | Docker / CLI Alternative                                      |
-| ---------------------------------- | ---------------- | ------------------------------------------------------------- |
-| Show all available commands        | `make help`      | —                                                             |
-| View aggregated logs               | `make logs`      | `docker compose logs -f`                                      |
-| Connect to PostgreSQL CLI          | `make db-shell`  | `docker compose exec postgres psql -U cinem_user -d cinem_db` |
-| Hard reset database volume         | `make db-reset`  | `docker compose down -v && docker compose up -d postgres`     |
-| Stop all containers                | `make down`      | `docker compose down`                                         |
-| Clean containers, images & volumes | `make clean`     | `docker compose down -v --rmi local`                          |
-| Check Frontend lint & build        | —                | `cd ticket-frontend && npm run lint && npm run build`         |
-| Check Backend compilation          | —                | `cd cinem-backend && ./mvnw compile test-compile`             |
+| Action                             | Makefile Command         | Docker / CLI Alternative                                      |
+| ---------------------------------- | ------------------------ | ------------------------------------------------------------- |
+| Show all available commands        | `make help`              | —                                                             |
+| View aggregated logs               | `make logs`              | `docker compose logs -f`                                      |
+| Connect to PostgreSQL CLI          | `make db-shell`          | `docker compose exec postgres psql -U cinem_user -d cinem_db` |
+| Apply new migrations               | `make db-migrate`        | —                                                             |
+| Load demo data                     | `make db-seed`           | —                                                             |
+| Load 56 days of analytics history  | `make db-seed-analytics` | —                                                             |
+| Hard reset database volume         | `make db-reset`          | `docker compose down -v && docker compose up -d postgres`     |
+| Stop all containers                | `make down`              | `docker compose down`                                         |
+| Clean containers, images & volumes | `make clean`             | `docker compose down -v --rmi local`                          |
 
 ---
 
-<<<<<<< Updated upstream
+## 5. Testing & Quality Checks
 
-## 5. Development Team (Group 01)
+| Check                                   | Command                                                    |
+| --------------------------------------- | ---------------------------------------------------------- |
+| Frontend lint & build (run by CI)       | `cd ticket-frontend && npm run lint && npm run build`      |
+| Frontend UI tests (Vitest)              | `cd ticket-frontend && npm test`                           |
+| Backend compile (run by CI)             | `cd cinem-backend && ./mvnw compile test-compile`          |
+| Backend unit & functional tests + JaCoCo | `cd cinem-backend && ./mvnw test` (report: `target/site/jacoco/index.html`) |
+| Black-box API tests (PA4)               | See [tests/blackbox/README.md](tests/blackbox/README.md)   |
 
-| Member Name          | Student ID | Core Role                                                                   |
-| -------------------- | ---------- | --------------------------------------------------------------------------- |
-| **Phan Huu Danh**    | 24120280   | Project Manager + FullStack (Backend Core, Redis Seat-Lock, Auth, CI)       |
-| **Phi Hoang Duc**    | 24120248   | FullStack Developer (Customer Web UI, Seat Map, Booking & Payment)          |
-| **Nguyen Van Cuong** | 24120274   | FullStack Developer (Admin Dashboard, Movie Catalog, F&B POS)               |
-| **Dinh Sy Bao**      | 24120262   | AI Engineer (pgvector, RAG Pipeline, Gemini API, CinemBot)                  |
-| **Do Duc Duy Thang** | 24120442   | AI Engineer (Dynamic Pricing, Recommendation Engine, Showtime Optimization) |
+CI (`.github/workflows/ci-dev.yml`) runs on every push and pull request to `dev`: frontend `npm ci` → `npm run lint` → `npm run build`, and backend `./mvnw compile` → `./mvnw test-compile`. Unit tests are run locally for now.
 
 ---
 
-## 6. License & Academic Attribution
+## 6. Development Team (Group 01)
 
-# Developed for the **Software Architecture & Engineering** curriculum at **FIT - Ho Chi Minh City University of Science (HCMUS)**, 2026.
+| Member Name          | Student ID | Core Role                                                                 |
+| -------------------- | ---------- | ------------------------------------------------------------------------- |
+| **Phan Huu Danh**    | 24120280   | Project Manager + FullStack (Backend Core, Redis Seat-Lock, Auth, CI)     |
+| **Phi Hoang Duc**    | 24120248   | FullStack Developer (Customer Web UI, Seat Map, Booking & Payment)        |
+| **Nguyen Van Cuong** | 24120274   | FullStack Developer (Admin Dashboard, Movie Catalog, F&B POS)             |
+| **Dinh Sy Bao**      | 24120262   | AI Engineer (RAG Pipeline, Gemini API, CinemBot, AI Review Summary)       |
+| **Do Duc Duy Thang** | 24120442   | AI Engineer (Dynamic Pricing, Recommendation, Showtime Optimization)      |
 
-## RAG bằng Python
+---
 
-Xem [hướng dẫn RAG](RAG/README.md) để nạp dữ liệu và hỏi đáp kèm nguồn:
+## 7. License & Academic Attribution
 
-```bash
-source RAG/.venv/bin/activate  # Cài môi trường theo hướng dẫn RAG nếu chưa có
-python -m RAG ingest
-python -m RAG ask "Frontend và backend dùng công nghệ gì?"
-```
-
-Embeddings dùng Sentence Transformers chạy local; Gemini sinh câu trả lời với
-`GEMINI_API_KEY` tự đọc từ `RAG/.env` hoặc `.env`.
-
-## Team
-
-> > > > > > > Stashed changes
+Developed for the **Software Architecture & Engineering** curriculum at **FIT – Ho Chi Minh City University of Science (HCMUS)**, 2026.
