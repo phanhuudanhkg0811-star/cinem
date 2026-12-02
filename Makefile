@@ -1,4 +1,4 @@
-.PHONY: help dev up down restart logs db-shell clean
+.PHONY: help dev up down restart logs db-shell db-check-rag-pgvector clean
 
 help: ## Hiển thị danh sách commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -41,6 +41,9 @@ logs-frontend: ## Xem logs frontend
 
 db-shell: ## Kết nối vào PostgreSQL shell
 	docker compose exec postgres psql -U cinem_user -d cinem_db
+
+db-check-rag-pgvector: ## Xác nhận migration pgvector 384 đã áp dụng vào PostgreSQL
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-rag-pgvector.ps1 -DockerContext desktop-linux
 
 db-migrate: ## Chạy tuần tự tất cả migrations mới vào PostgreSQL
 	docker compose exec -T postgres sh -c 'for f in $$(ls /supabase/migrations/*.sql | sort); do echo "Applying $$f..."; psql -U cinem_user -d cinem_db -f "$$f"; done'
