@@ -2,7 +2,7 @@ services:
 
   # ---- PostgreSQL Database ----
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: cinem-postgres
     restart: unless-stopped
     env_file: .env
