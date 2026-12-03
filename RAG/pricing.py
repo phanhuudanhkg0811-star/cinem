@@ -80,6 +80,14 @@ def _format_date(value: Any) -> str:
     return str(value or "Không xác định")
 
 
+def _date_value(value: Any) -> date | None:
+    if isinstance(value, date):
+        return value
+    if value:
+        return date.fromisoformat(str(value)[:10])
+    return None
+
+
 def _values(value: Any) -> list[str]:
     if value is None:
         return []
@@ -123,12 +131,8 @@ def _rule_condition(row: Any) -> str:
 
 
 def _effective_state(row: Any, as_of: date) -> str:
-    effective_from = _value(row, "effective_from")
-    effective_to = _value(row, "effective_to")
-    if isinstance(effective_from, str) and effective_from:
-        effective_from = date.fromisoformat(effective_from[:10])
-    if isinstance(effective_to, str) and effective_to:
-        effective_to = date.fromisoformat(effective_to[:10])
+    effective_from = _date_value(_value(row, "effective_from"))
+    effective_to = _date_value(_value(row, "effective_to"))
     if effective_from and as_of < effective_from:
         return f"CHƯA CÓ HIỆU LỰC tại ngày {as_of.isoformat()}"
     if effective_to and as_of > effective_to:
@@ -160,9 +164,10 @@ def generate_pricing_base_documents(cursor) -> list[Document]:
 def generate_pricing_rule_documents(cursor, as_of: date | None = None) -> list[Document]:
     """Create one Document for every active pricing rule.
 
-    Backend loads all active rules and evaluates effective dates against the
-    booking/showtime date.  Therefore future and expired active rules are
-    retained with an explicit status; inactive rules are excluded by SQL.
+    Backend loads active rules and evaluates effective dates against the
+    booking/showtime date.  Future rules are retained with an explicit status
+    so a future booking question can still find them; expired rules are
+    excluded because they cannot match a current booking date.
     """
     cursor.execute(RULE_QUERY)
     check_date = as_of or date.today()
@@ -171,6 +176,9 @@ def generate_pricing_rule_documents(cursor, as_of: date | None = None) -> list[D
         # Keep the invariant even when a cursor adapter/mock does not enforce
         # the SQL WHERE clause itself.
         if not _value(row, "is_active", False):
+            continue
+        effective_to = _date_value(_value(row, "effective_to"))
+        if effective_to and effective_to < check_date:
             continue
         rule_type = str(_value(row, "rule_type"))
         adjustment_type = str(_value(row, "adjustment_type"))
@@ -214,5 +222,5 @@ def generate_pricing_rule_documents(cursor, as_of: date | None = None) -> list[D
 
 
 def load_pricing_documents(cursor, as_of: date | None = None) -> list[Document]:
-    """Load base prices and active pricing rules as RAG Documents."""
+    """Load base prices and current active pricing rules as RAG Documents."""
     return generate_pricing_base_documents(cursor) + generate_pricing_rule_documents(cursor, as_of)

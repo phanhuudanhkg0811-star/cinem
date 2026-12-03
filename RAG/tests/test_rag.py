@@ -126,13 +126,29 @@ class RAGTests(unittest.TestCase):
     def test_load_pricing_documents_mirrors_backend_schema_and_effective_states(self):
         cursor = Mock()
         cursor.fetchall.side_effect = [
-            [{
-                "id": 11,
-                "room_type": "ROOM_IMAX",
-                "seat_type": "VIP",
-                "amount": 140000,
-                "updated_at": "2026-12-03T10:00:00+07:00",
-            }],
+            [
+                {
+                    "id": 9,
+                    "room_type": "ROOM_2D",
+                    "seat_type": "STANDARD",
+                    "amount": 90000,
+                    "updated_at": "2026-12-03T10:00:00+07:00",
+                },
+                {
+                    "id": 10,
+                    "room_type": "ROOM_3D",
+                    "seat_type": "VIP",
+                    "amount": 130000,
+                    "updated_at": "2026-12-03T10:00:00+07:00",
+                },
+                {
+                    "id": 11,
+                    "room_type": "ROOM_IMAX",
+                    "seat_type": "VIP",
+                    "amount": 140000,
+                    "updated_at": "2026-12-03T10:00:00+07:00",
+                },
+            ],
             [
                 {
                     "id": 2,
@@ -215,17 +231,29 @@ class RAGTests(unittest.TestCase):
 
         documents = load_pricing_documents(cursor, as_of=date(2026, 12, 3))
 
-        self.assertEqual(len(documents), 4)
-        self.assertEqual(documents[0].source, "database:pricing_base_matrix/11")
-        self.assertIn("Phòng IMAX (ROOM_IMAX)", documents[0].text)
-        self.assertIn("VIP (VIP)", documents[0].text)
-        self.assertIn("140.000 đồng", documents[0].text)
+        self.assertEqual(len(documents), 5)
+        base_documents = documents[:3]
         self.assertEqual(
-            {document.source for document in documents[1:]},
+            [document.source for document in base_documents],
+            [
+                "database:pricing_base_matrix/9",
+                "database:pricing_base_matrix/10",
+                "database:pricing_base_matrix/11",
+            ],
+        )
+        self.assertIn("Phòng 2D (ROOM_2D)", base_documents[0].text)
+        self.assertIn("Standard (STANDARD)", base_documents[0].text)
+        self.assertIn("90.000 đồng", base_documents[0].text)
+        self.assertIn("Phòng 3D (ROOM_3D)", base_documents[1].text)
+        self.assertIn("130.000 đồng", base_documents[1].text)
+        self.assertIn("Phòng IMAX (ROOM_IMAX)", base_documents[2].text)
+        self.assertIn("VIP (VIP)", base_documents[2].text)
+        self.assertIn("140.000 đồng", base_documents[2].text)
+        self.assertEqual(
+            {document.source for document in documents[3:]},
             {
                 "database:pricing_rules/2",
                 "database:pricing_rules/3",
-                "database:pricing_rules/4",
             },
         )
         current = next(document for document in documents if document.source.endswith("/2"))
@@ -237,8 +265,8 @@ class RAGTests(unittest.TestCase):
         self.assertIn("Giảm giá", future.text)
         self.assertIn("Học sinh, sinh viên", future.text)
         self.assertIn("CHƯA CÓ HIỆU LỰC", future.text)
-        expired = next(document for document in documents if document.source.endswith("/4"))
-        self.assertIn("ĐÃ HẾT HIỆU LỰC", expired.text)
+        self.assertNotIn("database:pricing_rules/4", [document.source for document in documents])
+        self.assertNotIn("Ngày lễ cũ", "\n".join(document.text for document in documents))
         self.assertNotIn("Rule bị tắt", "\n".join(document.text for document in documents))
 
         base_query, rule_query = (call.args[0] for call in cursor.execute.call_args_list)
@@ -247,6 +275,81 @@ class RAGTests(unittest.TestCase):
         self.assertIn("WHERE is_active = TRUE", rule_query)
         self.assertIn("effective_from", rule_query)
         self.assertIn("effective_to", rule_query)
+
+    def test_empty_pricing_tables_are_valid_and_return_no_documents(self):
+        cursor = Mock()
+        cursor.fetchall.return_value = []
+
+        documents = load_pricing_documents(cursor, as_of=date(2026, 12, 3))
+
+        self.assertEqual(documents, [])
+        self.assertEqual(cursor.execute.call_count, 2)
+
+    def test_pricing_retrieval_and_reingest_keep_sources_stable(self):
+        base = Document(
+            "Loại dữ liệu: Giá cơ sở\nGiá ghế Standard là 90.000 đồng",
+            "database:pricing_base_matrix/9",
+        )
+        rule = Document(
+            "Loại dữ liệu: Quy tắc giá\nPhụ thu cuối tuần 15.000 đồng",
+            "database:pricing_rules/2",
+        )
+        pricing_info = Document(
+            "Loại thông tin: PRICING_INFO\nVIP được tính theo chênh lệch so với Standard",
+            "database:knowledge_documents/12",
+        )
+        initial_documents = [base, rule, pricing_info]
+
+        def encode(texts, **kwargs):
+            if kwargs.get("prompt") == "query: ":
+                question = texts[0]
+                if "phụ thu" in question:
+                    values = [[0.0, 1.0]]
+                elif "PRICING_INFO" in question or "VIP" in question:
+                    values = [[0.8, 0.6]]
+                else:
+                    values = [[1.0, 0.0]]
+            else:
+                values = []
+                for text in texts:
+                    if "Giá cơ sở" in text:
+                        values.append([1.0, 0.0])
+                    elif "Quy tắc giá" in text:
+                        values.append([0.0, 1.0])
+                    else:
+                        values.append([0.8, 0.6])
+            return SimpleNamespace(tolist=lambda: values)
+
+        self.encoder.encode.side_effect = encode
+        with patch("RAG.pipeline.load_database_documents", return_value=initial_documents), \
+                patch("RAG.gemini.urlopen", side_effect=AssertionError("Ingest must not call Gemini")):
+            self.pipeline.ingest()
+            self.pipeline.ingest()
+
+        chunks = VectorStore.load(self.index).chunks
+        self.assertEqual(len(chunks), 3)
+        self.assertEqual(
+            [chunk.source for chunk in chunks],
+            [base.source, rule.source, pricing_info.source],
+        )
+
+        with patch.object(GeminiClient, "generate", return_value="Có nguồn [1]."):
+            base_result = self.pipeline.ask("Giá cơ sở ghế Standard là bao nhiêu?", top_k=1)
+            rule_result = self.pipeline.ask("Có phụ thu cuối tuần không?", top_k=1)
+            info_result = self.pipeline.ask("VIP khác Standard thế nào?", top_k=1)
+        self.assertEqual(base_result["sources"][0]["source"], base.source)
+        self.assertEqual(rule_result["sources"][0]["source"], rule.source)
+        self.assertEqual(info_result["sources"][0]["source"], pricing_info.source)
+
+        updated_documents = [base, pricing_info]
+        with patch("RAG.pipeline.load_database_documents", return_value=updated_documents):
+            self.pipeline.ingest()
+        updated_chunks = VectorStore.load(self.index).chunks
+        self.assertEqual(len(updated_chunks), 2)
+        self.assertEqual(
+            [chunk.source for chunk in updated_chunks],
+            [base.source, pricing_info.source],
+        )
 
     def test_chunk_offsets_overlap_and_stable_ids(self):
         text = "Đặt vé xem phim tại rạp. " * 20
