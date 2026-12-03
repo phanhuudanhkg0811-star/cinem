@@ -72,15 +72,15 @@ python -m RAG ask "Khán giả nhận xét gì về phim?" --top-k 5
 python -m RAG chat
 ```
 
-Ingest mặc định ghi các chunk và vector vào bảng PostgreSQL
-`knowledge_embeddings`; `RAG/storage/index.json` không còn là vector store của ứng dụng.
+Ingest ghi các chunk và vector vào bảng PostgreSQL `knowledge_embeddings`.
+Ứng dụng không tạo hoặc đọc file vector cục bộ; PostgreSQL/pgvector là vector store duy nhất.
 Mỗi phim, knowledge document, dòng giá cơ sở và rule giá hợp lệ là một tài liệu; mỗi
 đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay ID người dùng.
 Đánh giá rỗng không được embedding. Khi dữ liệu phim/review/knowledge document/pricing
 thay đổi, chạy lại `python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi
 bảng vector. Hash của mỗi chunk phụ thuộc vào model và nội dung, nên chunk không đổi
 được nhận diện ổn định và model khác sẽ được embedding lại.
-`cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng cho một bộ chỉ mục,
+`cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng vào kho vector,
 có thể truyền rõ `--data <đường-dẫn>`; chế độ mặc định vẫn luôn lấy dữ liệu từ database.
 
 Chỉ số trung bình được truy vấn từ database để giữ đúng giá trị. Embedding dùng
@@ -124,7 +124,7 @@ Rule `FIXED` cộng/trừ số tiền cố định, rule `PERCENT` tính trên c
 không thấp hơn 0 đồng.
 Rule active nhưng chưa đến ngày hiệu lực vẫn được giữ và Document ghi rõ trạng thái
 tại ngày ingest để hỗ trợ câu hỏi về lịch áp dụng sắp tới. Rule đã hết hạn hoặc
-inactive không được đưa vào index hiện hành.
+inactive không được đưa vào nguồn RAG hiện hành.
 
 ## Hỏi đáp
 
@@ -139,9 +139,8 @@ curl http://127.0.0.1:8001/health
 ```
 
 Kết quả `ingest` trả về thống kê đồng bộ `new_chunks`, `unchanged_chunks`,
-`updated_chunks` và `deleted_chunks`. Lần đầu chuyển đổi không import
-`index.json`; pipeline đọc lại dữ liệu gốc từ PostgreSQL rồi tạo vector mới.
-Các lần ingest sau tính hash trước, chỉ embed chunk mới hoặc đã thay đổi, rồi
+`updated_chunks` và `deleted_chunks`. Pipeline đọc dữ liệu gốc rồi tạo hoặc đồng bộ
+vector trong PostgreSQL. Các lần ingest tính hash trước, chỉ embed chunk mới hoặc đã thay đổi, rồi
 commit upsert/xóa trong một transaction.
 
 Mặc định dùng [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)
@@ -162,10 +161,9 @@ PostgreSQL dùng `pgvector` với HNSW và toán tử cosine `<=>`. Nếu databa
 trình báo rõ rằng cần chạy ingest. Không so sánh vector của hai model khác nhau.
 Chương trình không tự đổi model khi có lỗi.
 
-`--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. CLI không còn
-nhận `--index`: `ingest`, `ask`, `chat` và `serve` đều dùng PostgreSQL/pgvector.
-JSON `VectorStore` chỉ còn là abstraction nội bộ cho unit test và workflow Python
-cục bộ có truyền rõ `index_path`, không phải kho vector production.
+`--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. Các lệnh
+`ingest`, `ask`, `chat` và `serve` đều dùng PostgreSQL/pgvector.
+Ứng dụng không còn JSON vector store cục bộ.
 
 ## Cấu hình model
 
@@ -194,14 +192,14 @@ Model sinh câu trả lời mặc định là
 
 Lỗi thiếu key, key không hợp lệ, model không tồn tại, phản hồi bị chặn và vượt quota
 được báo trên stderr; CLI trả mã lỗi 1. HTTP 429: kiểm tra quota/rate limit trong
-Google AI Studio rồi thử lại. Ingest lỗi giữ chỉ mục cũ, không tự retry API.
+Google AI Studio rồi thử lại. Ingest lỗi giữ dữ liệu vector hiện tại, không tự retry API.
 
 ## Dùng từ Python
 
 ```python
 from RAG import RAGPipeline
 
-rag = RAGPipeline(store_backend="pgvector")
+rag = RAGPipeline()
 rag.ingest()
 result = rag.ask("Có phim nào?", top_k=3)
 print(result["answer"])
@@ -222,8 +220,8 @@ thực tế và kiểm tra nội dung nguồn.
 
 `PgVectorStore` lưu nội dung chunk, source, source_type, hash, model và vector trong
 `knowledge_embeddings`. Truy vấn dùng cosine `<=>` và lọc theo `embedding_model`.
-`VectorStore` JSON vẫn được giữ cho unit test/file workflow cục bộ; chế độ này duyệt
-toàn bộ vector và không dùng HNSW.
+Unit test dùng fake store cho pipeline và mock connection cho `PgVectorStore`; không
+phụ thuộc vào file vector cục bộ.
 
 ## Các file Python
 
@@ -234,7 +232,7 @@ toàn bộ vector và không dùng HNSW.
 | `database.py` | Đọc phim/thể loại/review/knowledge/pricing từ PostgreSQL, không lấy thông tin tài khoản |
 | `pricing.py` | Chuyển bảng giá Backend thành Document có source ổn định |
 | `embeddings.py` | SentenceTransformer local, cache model, kiểm tra token |
-| `store.py` | `PgVectorStore` với pgvector/HNSW và JSON store tương thích ngược |
+| `store.py` | `PgVectorStore` với pgvector/HNSW |
 | `gemini.py` | HTTP client Gemini chỉ sinh câu trả lời |
 | `pipeline.py` | Điều phối ingest, hỏi đáp và nguồn trích dẫn |
 | `__main__.py` | CLI `ingest`, `ask`, `chat` |

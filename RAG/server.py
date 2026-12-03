@@ -25,7 +25,7 @@ def make_handler(pipeline: RAGPipeline):
                     return
                 self._send_json(200 if chunk_count > 0 else 503, {
                     "status": "ok" if chunk_count > 0 else "not_ready",
-                    "store": pipeline.store_backend,
+                    "store": "pgvector",
                     "has_data": chunk_count > 0,
                     "chunk_count": chunk_count,
                 })
@@ -80,10 +80,6 @@ def make_handler(pipeline: RAGPipeline):
                     return
                 result = pipeline.ask(question, top_k=top_k, min_score=min_score)
                 self._send_json(200, result)
-            except FileNotFoundError:
-                self._send_json(503, {
-                    "error": "Chưa có chỉ mục RAG. Hãy chạy 'python -m RAG ingest' trước."
-                })
             except ValueError as exc:
                 self._send_json(400, {"error": str(exc)})
             except (OSError, RuntimeError) as exc:

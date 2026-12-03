@@ -72,8 +72,9 @@ PostgreSQL source tables
         -> Gemini answer with citations
 ```
 
-`index.json` is not used as the production vector store. `RAG_DATABASE_URL` may
-override the Docker-local `POSTGRES_*` connection settings. `GET /health` checks
+PostgreSQL/pgvector is the only RAG vector store; the application does not create
+or read a local JSON index. `RAG_DATABASE_URL` may override the Docker-local
+`POSTGRES_*` connection settings. `GET /health` checks
 the PostgreSQL-backed store and reports its current `chunk_count`.
 
 ---

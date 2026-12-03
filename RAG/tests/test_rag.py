@@ -20,8 +20,72 @@ from RAG.embeddings import load_sentence_model
 from RAG.gemini import GeminiClient
 from RAG.pipeline import RAGPipeline
 from RAG.pricing import load_pricing_documents
-from RAG.store import (PGVECTOR_DIMENSIONS, PgVectorStore, VectorStore,
+from RAG.store import (PGVECTOR_DIMENSIONS, PgVectorStore, SearchHit,
                        content_hash, source_type_for_source, vector_literal)
+
+
+class FakePgVectorStore:
+    """In-memory test double for the PostgreSQL store contract."""
+
+    def __init__(self):
+        self.rows = {}
+
+    def sync_with_embedder(self, chunks, embedder, embedding):
+        model = embedding["model"]
+        desired = {(chunk.source, chunk.chunk_index): chunk for chunk in chunks}
+        pending = []
+        unchanged = 0
+        for key, chunk in desired.items():
+            old = self.rows.get(key)
+            current_hash = content_hash(model, chunk.text)
+            if old is not None and old[2] == current_hash and old[3] == model:
+                unchanged += 1
+            else:
+                pending.append((key, chunk, current_hash))
+
+        vectors = embedder.encode([chunk.text for _, chunk, _ in pending])
+        if len(vectors) != len(pending):
+            raise ValueError("SentenceTransformer trả về sai số lượng embeddings.")
+        updated = 0
+        new = 0
+        for (key, chunk, current_hash), vector in zip(pending, vectors):
+            if key in self.rows:
+                updated += 1
+            else:
+                new += 1
+            self.rows[key] = (chunk, vector, current_hash, model)
+
+        stale = set(self.rows) - set(desired)
+        for key in stale:
+            del self.rows[key]
+        return {"new_chunks": new, "unchanged_chunks": unchanged,
+                "updated_chunks": updated, "deleted_chunks": len(stale)}
+
+    def search(self, query, top_k=4, min_score=0.1, model=EMBED_MODEL):
+        if top_k < 1 or not 0 <= min_score <= 1:
+            raise ValueError("Cần top_k > 0 và 0 <= min_score <= 1.")
+        if not self.rows:
+            raise ValueError("knowledge_embeddings chưa có dữ liệu ingest.")
+        dimensions = len(next(iter(self.rows.values()))[1])
+        if len(query) != dimensions:
+            raise ValueError("Số chiều embedding đã thay đổi; hãy ingest lại.")
+        hits = []
+        for chunk, vector, _, row_model in self.rows.values():
+            if row_model != model:
+                continue
+            score = sum(weight * vector.get(term, 0) for term, weight in query.items())
+            score = max(-1.0, min(1.0, score))
+            if score > 0 and score >= min_score:
+                hits.append(SearchHit(chunk, score))
+        return sorted(hits, key=lambda hit: (-hit.score, hit.chunk.id))[:top_k]
+
+    def has_data(self):
+        return bool(self.rows)
+
+    def count(self, model=None):
+        if model is None:
+            return len(self.rows)
+        return sum(row[3] == model for row in self.rows.values())
 
 
 class RAGTests(unittest.TestCase):
@@ -31,8 +95,8 @@ class RAGTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.data = self.root / "data"
         self.data.mkdir()
-        self.index = self.root / "storage" / "index.json"
-        self.pipeline = RAGPipeline(self.index)
+        self.store = FakePgVectorStore()
+        self.pipeline = RAGPipeline(store=self.store)
         self.encoder = self.fake_encoder([[1.0, 0.0], [0.0, 1.0]])
         model_patch = patch("RAG.embeddings.load_sentence_model", return_value=self.encoder)
         model_patch.start()
@@ -327,7 +391,7 @@ class RAGTests(unittest.TestCase):
             self.pipeline.ingest()
             self.pipeline.ingest()
 
-        chunks = VectorStore.load(self.index).chunks
+        chunks = [row[0] for row in self.store.rows.values()]
         self.assertEqual(len(chunks), 3)
         self.assertEqual(
             [chunk.source for chunk in chunks],
@@ -345,7 +409,7 @@ class RAGTests(unittest.TestCase):
         updated_documents = [base, pricing_info]
         with patch("RAG.pipeline.load_database_documents", return_value=updated_documents):
             self.pipeline.ingest()
-        updated_chunks = VectorStore.load(self.index).chunks
+        updated_chunks = [row[0] for row in self.store.rows.values()]
         self.assertEqual(len(updated_chunks), 2)
         self.assertEqual(
             [chunk.source for chunk in updated_chunks],
@@ -376,7 +440,7 @@ class RAGTests(unittest.TestCase):
         self.assertEqual(summary["embedding_model"], EMBED_MODEL)
         self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
         with patch.object(GeminiClient, "generate", return_value="Phim Mặt Trời [1]."):
-            result = RAGPipeline(self.index).ask("khoa học viễn tưởng", top_k=1)
+            result = self.pipeline.ask("khoa học viễn tưởng", top_k=1)
         self.assertEqual(result["sources"][0]["source"], "movies.md")
         self.assertIn("Mặt Trời", result["answer"])
         self.assertIn("[1]", result["answer"])
@@ -404,7 +468,7 @@ class RAGTests(unittest.TestCase):
         self.assertEqual(summary["pricing_rule_documents"], 1)
         self.assertNotIn("movies_and_reviews", summary)
         self.assertEqual(
-            [chunk.source for chunk in VectorStore.load(self.index).chunks],
+            [row[0].source for row in self.store.rows.values()],
             [
                 "database:movies/1",
                 "database:movie_reviews/2",
@@ -612,7 +676,7 @@ class RAGTests(unittest.TestCase):
         with patch("RAG.pipeline.load_database_documents", return_value=updated_documents):
             self.pipeline.ingest()
 
-        chunks = VectorStore.load(self.index).chunks
+        chunks = [row[0] for row in self.store.rows.values()]
         self.assertEqual(len(chunks), 1)
         self.assertEqual(chunks[0].source, "database:knowledge_documents/5")
         self.assertIn("FAQ nội dung mới", chunks[0].text)
@@ -641,20 +705,20 @@ class RAGTests(unittest.TestCase):
         result = self.pipeline.ask("phim", min_score=0.9)
         self.assertEqual(result["sources"], [])
 
-    def test_reingest_removes_deleted_data_and_failed_ingest_preserves_index(self):
+    def test_reingest_removes_deleted_data_and_failed_ingest_preserves_store(self):
         self.seed()
         self.pipeline.ingest(self.data)
         (self.data / "movies.md").unlink()
         self.encoder.encode.return_value.tolist.return_value = [[0.0, 1.0]]
         self.pipeline.ingest(self.data)
-        self.assertEqual(len(VectorStore.load(self.index).chunks), 1)
+        self.assertEqual(len(self.store.rows), 1)
         self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
         self.assertEqual(self.pipeline.ask("viễn tưởng")["sources"], [])
-        original = self.index.read_bytes()
+        original = dict(self.store.rows)
         self.write("broken.json", "{invalid json")
         with self.assertRaises(ValueError):
             self.pipeline.ingest(self.data)
-        self.assertEqual(original, self.index.read_bytes())
+        self.assertEqual(original, self.store.rows)
 
     def test_context_budget_and_offsets(self):
         self.seed()
@@ -684,12 +748,12 @@ class RAGTests(unittest.TestCase):
         model = "intfloat/multilingual-e5-small"
         with patch("RAG.embeddings.load_sentence_model", return_value=encoder), \
                 patch("RAG.gemini.urlopen", side_effect=AssertionError("Ingest must not call Gemini")):
-            RAGPipeline(self.index, api_key="").ingest(self.data, embedding_model=model)
+            RAGPipeline(api_key="", store=self.store).ingest(self.data, embedding_model=model)
         self.assertEqual(encoder.encode.call_args.kwargs["prompt"], "passage: ")
         encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
         with patch("RAG.embeddings.load_sentence_model", return_value=encoder) as load_model, \
                 patch.object(GeminiClient, "generate", return_value="Phim khoa học viễn tưởng [1].") as generate:
-            result = RAGPipeline(self.index).ask("phim", chat_model="test-chat")
+            result = self.pipeline.ask("phim", chat_model="test-chat")
         self.assertEqual(result["sources"][0]["source"], "movies.md")
         self.assertEqual(load_model.call_args.args[0], model)
         self.assertEqual(encoder.encode.call_args.kwargs["prompt"], "query: ")
@@ -704,7 +768,7 @@ class RAGTests(unittest.TestCase):
     def test_ingest_needs_no_api_key_but_answers_require_it(self):
         self.seed()
         encoder = self.fake_encoder([[1.0, 0.0], [0.0, 1.0]])
-        pipeline = RAGPipeline(self.index, api_key="")
+        pipeline = RAGPipeline(api_key="", store=self.store)
         with patch("RAG.embeddings.load_sentence_model", return_value=encoder), \
                 patch("RAG.gemini.urlopen", side_effect=AssertionError("Must stay local")):
             with patch.object(GeminiClient, "generate") as generate:
@@ -714,22 +778,25 @@ class RAGTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Thiếu GEMINI_API_KEY"):
                 pipeline.ask("phim")
 
-    def test_overlong_text_and_bad_vectors_preserve_existing_index(self):
+    def test_overlong_text_and_bad_vectors_preserve_store(self):
         self.seed()
-        encoder = self.fake_encoder([[1.0, 0.0], [0.0, 1.0]])
+        encoder = self.encoder
         with patch("RAG.embeddings.load_sentence_model", return_value=encoder):
             self.pipeline.ingest(self.data)
-            original = self.index.read_bytes()
+            original = dict(self.store.rows)
             encoder.max_seq_length = 3
+            (self.data / "movies.md").write_text(
+                "Phim Mặt Trời mới thuộc thể loại khoa học viễn tưởng.", encoding="utf-8"
+            )
             with self.assertRaisesRegex(ValueError, "giới hạn"):
                 self.pipeline.ingest(self.data)
-            self.assertEqual(original, self.index.read_bytes())
+            self.assertEqual(original, self.store.rows)
             encoder.max_seq_length = 512
             for bad in ([], [[0.0, 0.0], [0.0, 0.0]], [[float("nan"), 1.0], [1.0, 0.0]]):
                 encoder.encode.return_value.tolist.return_value = bad
                 with self.assertRaises(ValueError):
                     self.pipeline.ingest(self.data)
-                self.assertEqual(original, self.index.read_bytes())
+                self.assertEqual(original, self.store.rows)
 
     def test_model_reused_between_queries(self):
         factory = Mock(return_value=self.fake_encoder([[1.0, 0.0]]))
@@ -742,15 +809,6 @@ class RAGTests(unittest.TestCase):
         factory.assert_called_once()
         self.assertFalse(factory.call_args.kwargs["trust_remote_code"])
         self.assertTrue(factory.call_args.kwargs["local_files_only"])
-
-    def test_old_index_version_requests_reingest(self):
-        self.seed()
-        self.pipeline.ingest(self.data)
-        data = json.loads(self.index.read_text(encoding="utf-8"))
-        data["version"] = 1
-        self.index.write_text(json.dumps(data), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "ingest"):
-            self.pipeline.ask("phim")
 
     def test_http_payload_and_connection_errors(self):
         client = GeminiClient(api_key="test-key")
@@ -774,9 +832,11 @@ class RAGTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     client.generate("model", "question", "context")
 
-    def test_empty_data_corrupt_index_and_invalid_queries(self):
-        with self.assertRaises(ValueError):
-            self.pipeline.ingest(self.data)
+    def test_empty_data_and_invalid_queries(self):
+        with patch("RAG.pipeline.load_database_documents", return_value=[]):
+            summary = self.pipeline.ingest()
+        self.assertEqual(summary["documents"], 0)
+        self.assertEqual(summary["chunks"], 0)
         with self.assertRaises(ValueError):
             self.pipeline.ask("câu hỏi")
         self.seed()
@@ -788,9 +848,6 @@ class RAGTests(unittest.TestCase):
                 self.pipeline.ask("phim", **options)
         with self.assertRaises(ValueError):
             self.pipeline.ask("  ")
-        self.index.write_text("{}", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "Chỉ mục không hợp lệ"):
-            self.pipeline.ask("phim")
 
     def test_cli_ingest_ask_json_and_error_exit(self):
         self.seed()

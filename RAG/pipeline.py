@@ -7,7 +7,7 @@ from .database import load_database_documents
 from .documents import Document, load_documents, split_documents
 from .embeddings import SentenceTransformerEmbedder
 from .gemini import GeminiClient
-from .store import PgVectorStore, VectorStore
+from .store import PgVectorStore
 
 
 def _document_counts(documents: list[Document]) -> dict[str, int]:
@@ -33,19 +33,10 @@ def _document_counts(documents: list[Document]) -> dict[str, int]:
 
 
 class RAGPipeline:
-    def __init__(self, index_path: Path | None = None,
-                 api_key: str | None = None, store_backend: str | None = None):
-        self.index_path = Path(index_path) if index_path is not None else None
+    def __init__(self, api_key: str | None = None,
+                 store: PgVectorStore | None = None):
         self.client = GeminiClient(api_key)
-        if store_backend is None:
-            # PostgreSQL is the production/default store. A custom path keeps
-            # the JSON backend useful for local file/test workflows.
-            store_backend = "pgvector" if self.index_path is None else "json"
-        if store_backend not in {"json", "pgvector"}:
-            raise ValueError("store_backend must be 'json' or 'pgvector'.")
-        if store_backend == "json" and self.index_path is None:
-            raise ValueError("JSON store requires an explicit index_path.")
-        self.store_backend = store_backend
+        self.store = store or PgVectorStore()
 
     def ingest(self, data_path: Path | None = None,
                embedding_model: str = config.EMBED_MODEL, chunk_size: int = 1000,
@@ -55,20 +46,11 @@ class RAGPipeline:
         chunks = split_documents(documents, chunk_size, overlap)
         embedder = SentenceTransformerEmbedder(embedding_model)
         state = embedder.state()
-        if self.store_backend == "pgvector":
-            # Compare model-aware hashes before embedding unchanged chunks.
-            sync_stats = PgVectorStore().sync_with_embedder(chunks, embedder, state)
-            index = "postgresql:knowledge_embeddings"
-        else:
-            vectors = embedder.encode([chunk.text for chunk in chunks])
-            store = VectorStore(chunks, vectors, state)
-            store.save(self.index_path)
-            sync_stats = {"new_chunks": len(chunks), "unchanged_chunks": 0,
-                          "updated_chunks": 0, "deleted_chunks": 0}
-            index = str(self.index_path.resolve())
+        # Compare model-aware hashes before embedding unchanged chunks.
+        sync_stats = self.store.sync_with_embedder(chunks, embedder, state)
         return {"documents": len(documents), "chunks": len(chunks),
                 **_document_counts(documents), "embedding_model": embedding_model,
-                **sync_stats, "index": index}
+                **sync_stats, "index": "postgresql:knowledge_embeddings"}
 
     def ask(self, question: str, top_k: int = 4, min_score: float = 0.1,
             chat_model: str = config.CHAT_MODEL,
@@ -77,18 +59,9 @@ class RAGPipeline:
             raise ValueError("Câu hỏi không được để trống.")
         if max_context_chars < 1:
             raise ValueError("max_context_chars phải lớn hơn 0.")
-        if self.store_backend == "pgvector":
-            store = PgVectorStore()
-            embedder = SentenceTransformerEmbedder(config.EMBED_MODEL)
-            query = embedder.encode([question], task_type="RETRIEVAL_QUERY")[0]
-            hits = store.search(query, top_k, min_score, model=config.EMBED_MODEL)
-        else:
-            store = VectorStore.load(self.index_path)
-            state = store.embedding
-            embedder = SentenceTransformerEmbedder(state["model"], state["query_prompt"],
-                                                   state["document_prompt"])
-            hits = store.search(embedder.encode([question], task_type="RETRIEVAL_QUERY")[0],
-                                top_k, min_score)
+        embedder = SentenceTransformerEmbedder(config.EMBED_MODEL)
+        query = embedder.encode([question], task_type="RETRIEVAL_QUERY")[0]
+        hits = self.store.search(query, top_k, min_score, model=config.EMBED_MODEL)
         sources = []
         remaining = max_context_chars
         for hit in hits:
@@ -109,11 +82,7 @@ class RAGPipeline:
         return {"question": question, "answer": answer, "sources": sources}
 
     def has_data(self) -> bool:
-        if self.store_backend == "pgvector":
-            return PgVectorStore().has_data()
-        return self.index_path.exists()
+        return self.store.has_data()
 
     def chunk_count(self) -> int:
-        if self.store_backend == "pgvector":
-            return PgVectorStore().count()
-        return len(VectorStore.load(self.index_path).chunks)
+        return self.store.count()
