@@ -18,7 +18,7 @@ Covers **UC06: Chat with CinemBot (RAG Chatbot)**, **UC07: Read AI Review Summar
     * `GET /account`: Current points balance and tier (Silver, Gold, Platinum).
     * `POST /redeem`: Redeems points for concession vouchers.
 * **`service/`** & **`service/impl/`**:
-  * `CinemBotRagService.java`: Converts natural query into embeddings, searches `pgvector` HNSW index for top-$k$ context, and builds grounded prompt for Google Gemini API (`temperature = 0.2`).
+  * `CinemBotRagService.java`: Relays the question to the Python RAG service, which creates the query embedding, searches the PostgreSQL pgvector HNSW store, and returns a grounded Google Gemini answer (`temperature = 0.2`).
   * `GeminiClientService.java`: Google Gemini REST client / SDK integration.
   * `MovieReviewService.java`: Manages reviews, profanity filtering, and triggers nightly 02:00 AM AI review summarization cron job.
   * `LoyaltyPointService.java`: Accrues 5% transaction points and handles atomic redemption ledgers.

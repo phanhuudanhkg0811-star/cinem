@@ -73,7 +73,7 @@ python -m RAG chat
 ```
 
 Ingest mặc định ghi các chunk và vector vào bảng PostgreSQL
-`knowledge_embeddings`; không còn dùng `RAG/storage/index.json` trong chế độ này.
+`knowledge_embeddings`; `RAG/storage/index.json` không còn là vector store của ứng dụng.
 Mỗi phim, knowledge document, dòng giá cơ sở và rule giá hợp lệ là một tài liệu; mỗi
 đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay ID người dùng.
 Đánh giá rỗng không được embedding. Khi dữ liệu phim/review/knowledge document/pricing
@@ -135,7 +135,14 @@ python -m RAG ask "Thứ 3 có luôn được giảm giá không?"
 python -m RAG ask "Ghế VIP có giá cao hơn ghế Standard không?"
 python -m RAG ask "Phim nào được khán giả khen diễn xuất?" --top-k 3
 python -m RAG ask "Điểm trung bình của phim là bao nhiêu?" --json
+curl http://127.0.0.1:8001/health
 ```
+
+Kết quả `ingest` trả về thống kê đồng bộ `new_chunks`, `unchanged_chunks`,
+`updated_chunks` và `deleted_chunks`. Lần đầu chuyển đổi không import
+`index.json`; pipeline đọc lại dữ liệu gốc từ PostgreSQL rồi tạo vector mới.
+Các lần ingest sau tính hash trước, chỉ embed chunk mới hoặc đã thay đổi, rồi
+commit upsert/xóa trong một transaction.
 
 Mặc định dùng [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)
 với Sentence Transformers, vector 384 chiều, chuẩn hóa L2 và cosine similarity.
@@ -155,9 +162,10 @@ PostgreSQL dùng `pgvector` với HNSW và toán tử cosine `<=>`. Nếu databa
 trình báo rõ rằng cần chạy ingest. Không so sánh vector của hai model khác nhau.
 Chương trình không tự đổi model khi có lỗi.
 
-`--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. Có thể chọn
-`--store json --index <đường-dẫn>` cho workflow file/test cục bộ tương thích ngược.
-Khi dùng PostgreSQL, `--index` không được sử dụng để lưu vector.
+`--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. CLI không còn
+nhận `--index`: `ingest`, `ask`, `chat` và `serve` đều dùng PostgreSQL/pgvector.
+JSON `VectorStore` chỉ còn là abstraction nội bộ cho unit test và workflow Python
+cục bộ có truyền rõ `index_path`, không phải kho vector production.
 
 ## Cấu hình model
 
@@ -213,14 +221,15 @@ thực tế và kiểm tra nội dung nguồn.
 `chat` tra cứu từng câu độc lập, chưa lưu lịch sử hội thoại.
 
 `PgVectorStore` lưu nội dung chunk, source, source_type, hash, model và vector trong
-`knowledge_embeddings`. `VectorStore` JSON vẫn được giữ cho file/test cục bộ khi
-chọn `--store json`; chế độ JSON duyệt toàn bộ vector và không dùng HNSW.
+`knowledge_embeddings`. Truy vấn dùng cosine `<=>` và lọc theo `embedding_model`.
+`VectorStore` JSON vẫn được giữ cho unit test/file workflow cục bộ; chế độ này duyệt
+toàn bộ vector và không dùng HNSW.
 
 ## Các file Python
 
 | File | Vai trò |
 | --- | --- |
-| `config.py` | Đường dẫn mặc định, model và tự nạp `.env` |
+| `config.py` | Model, cache model và tự nạp `.env` |
 | `documents.py` | Biểu diễn document, chia đoạn; hỗ trợ file khi truyền rõ `--data` |
 | `database.py` | Đọc phim/thể loại/review/knowledge/pricing từ PostgreSQL, không lấy thông tin tài khoản |
 | `pricing.py` | Chuyển bảng giá Backend thành Document có source ổn định |

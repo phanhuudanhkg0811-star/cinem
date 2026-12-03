@@ -56,7 +56,7 @@ The CINEM system adopts a Domain-Driven Design (DDD) Bounded Context decompositi
 | **UC03** | Book Ticket & Select Seats | Critical | `TicketingReservation` | **R0.1 / R0.5** (Sprint 2-3) | Redis distributed atomic lock (`SET ... NX EX 300`), 5m TTL, DB unique constraint. |
 | **UC04** | Process Payment & F&B | Critical | `TicketingReservation` | **R0.5** (Sprint 3) | Sandbox gateways (VNPAY, MoMo, VietQR) + Mock fallback, atomic `@Transactional`. |
 | **UC05** | View E-ticket & History | Medium | `TicketingReservation` | **R0.5** (Sprint 3) | Dynamic QR code with cryptographic HMAC-SHA256 signature, client-side PDF export. |
-| **UC06** | Chat with CinemBot (RAG) | High | `CustomerEngagement` | **R0.5** (Sprint 3) | Google Gemini 1.5 Flash + pgvector HNSW index (768-dim), zero-hallucination prompt. |
+| **UC06** | Chat with CinemBot (RAG) | High | `CustomerEngagement` | **R0.5** (Sprint 3) | Local multilingual-e5-small embeddings (384-dim) + PostgreSQL pgvector HNSW retrieval, Gemini grounded answer. |
 | **UC07** | Read AI Review Summary | Medium | `CustomerEngagement` | **R0.5** (Sprint 3) | Batch LLM cron job (02:00 AM) synthesizing verified buyer reviews (Pros, Cons, Consensus). |
 | **UC08** | Group Booking (Contiguous) | High | `TicketingReservation` | **R0.9** (Sprint 4) | Center-seeking contiguous seat allocation algorithm (3–6 seats), atomic Redis Lua lock. |
 | **UC09** | Write Verified Review | Medium | `CustomerEngagement` | **R0.9** (Sprint 4) | Gated review submission strictly for checked-in ticket holders, automated profanity filter. |
