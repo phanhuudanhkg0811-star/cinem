@@ -20,7 +20,8 @@ from RAG.embeddings import load_sentence_model
 from RAG.gemini import GeminiClient
 from RAG.pipeline import RAGPipeline
 from RAG.pricing import load_pricing_documents
-from RAG.store import VectorStore
+from RAG.store import (PGVECTOR_DIMENSIONS, PgVectorStore, VectorStore,
+                       content_hash, source_type_for_source, vector_literal)
 
 
 class RAGTests(unittest.TestCase):
@@ -412,6 +413,128 @@ class RAGTests(unittest.TestCase):
                 "database:pricing_rules/2",
             ],
         )
+
+    def test_pgvector_contract_maps_sources_and_hashes_model(self):
+        self.assertEqual(source_type_for_source("database:movies/1"), "MOVIE")
+        self.assertEqual(source_type_for_source("database:movie_reviews/2"), "REVIEW")
+        self.assertEqual(source_type_for_source("database:knowledge_documents/3"), "KNOWLEDGE")
+        self.assertEqual(source_type_for_source("database:pricing_base_matrix/4"), "PRICING")
+        self.assertEqual(source_type_for_source("database:pricing_rules/5"), "PRICING")
+        self.assertEqual(source_type_for_source("notes.md"), "FILE")
+        self.assertNotEqual(content_hash("model-a", "text"), content_hash("model-b", "text"))
+        self.assertNotEqual(content_hash("model-a", "text"), content_hash("model-a", "changed"))
+
+    def test_pgvector_store_sync_upserts_deletes_and_commits(self):
+        model = EMBED_MODEL
+        state = {"model": model, "dimensions": PGVECTOR_DIMENSIONS,
+                 "query_prompt": "query: ", "document_prompt": "passage: "}
+        unit = {str(index): (1.0 if index == 0 else 0.0)
+                for index in range(PGVECTOR_DIMENSIONS)}
+
+        class Cursor:
+            def __init__(self):
+                self.calls = []
+
+            def execute(self, query, params=None):
+                self.calls.append((query, params))
+
+            def fetchall(self):
+                return [
+                    {"source": "database:movies/1", "chunk_index": 0,
+                     "content_hash": content_hash(model, "unchanged")},
+                    {"source": "database:movies/9", "chunk_index": 0,
+                     "content_hash": content_hash(model, "deleted")},
+                ]
+
+            def close(self):
+                return None
+
+        class Connection:
+            def __init__(self):
+                self.cursor_instance = Cursor()
+                self.committed = False
+                self.rolled_back = False
+                self.closed = False
+
+            def cursor(self):
+                return self.cursor_instance
+
+            def commit(self):
+                self.committed = True
+
+            def rollback(self):
+                self.rolled_back = True
+
+            def close(self):
+                self.closed = True
+
+        connection = Connection()
+        store = PgVectorStore(connect_factory=lambda: connection)
+        chunks = [
+            Document("unchanged", "database:movies/1"),
+            Document("new", "database:pricing_rules/2"),
+        ]
+        chunks = split_documents(chunks, size=100, overlap=0)
+        result = store.sync(chunks, [unit, unit], state)
+
+        self.assertEqual(result, {"inserted": 1, "updated": 0,
+                                  "unchanged": 1, "deleted": 1})
+        self.assertTrue(connection.committed)
+        self.assertFalse(connection.rolled_back)
+        self.assertTrue(any("ON CONFLICT (source, chunk_index)" in query
+                            for query, _ in connection.cursor_instance.calls))
+        self.assertTrue(any("::vector" in query for query, _ in connection.cursor_instance.calls))
+
+    def test_pgvector_store_search_uses_cosine_and_model_filter(self):
+        unit = {str(index): (1.0 if index == 0 else 0.0)
+                for index in range(PGVECTOR_DIMENSIONS)}
+
+        class Cursor:
+            def __init__(self):
+                self.calls = []
+
+            def execute(self, query, params=None):
+                self.calls.append((query, params))
+
+            def fetchone(self):
+                return {"count": 1}
+
+            def fetchall(self):
+                return [{
+                    "source": "database:knowledge_documents/5",
+                    "chunk_index": 0,
+                    "chunk_content": "FAQ content",
+                    "chunk_start": 0,
+                    "chunk_end": 11,
+                    "score": 0.95,
+                }]
+
+            def close(self):
+                return None
+
+        class Connection:
+            def __init__(self):
+                self.cursor_instance = Cursor()
+
+            def cursor(self):
+                return self.cursor_instance
+
+            def close(self):
+                return None
+
+        connection = Connection()
+        store = PgVectorStore(connect_factory=lambda: connection)
+        hits = store.search(unit, top_k=2, model=EMBED_MODEL)
+
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].chunk.source, "database:knowledge_documents/5")
+        search_query = connection.cursor_instance.calls[-1][0]
+        self.assertIn("embedding <=>", search_query)
+        self.assertIn("WHERE embedding_model = %s", search_query)
+
+    def test_pgvector_store_rejects_non_384_vectors(self):
+        with self.assertRaisesRegex(ValueError, "384"):
+            vector_literal([1.0, 0.0])
 
     def test_reingest_updates_and_removes_knowledge_documents(self):
         initial_documents = [
