@@ -57,6 +57,12 @@ Docker Compose mở tại `localhost:5433`. Các biến `POSTGRES_*` phải trù
 `cinem/.env` mà Docker Compose sử dụng; có thể đặt riêng `RAG_DATABASE_URL` nếu
 dùng PostgreSQL/Supabase ở nơi khác. Không đưa thông tin đăng nhập vào Git.
 
+Ingest mặc định đọc ba nhóm dữ liệu:
+
+- `movies`
+- `movie_reviews`
+- `knowledge_documents`
+
 ```bash
 docker compose up -d postgres
 python -m RAG ingest
@@ -64,9 +70,9 @@ python -m RAG ask "Khán giả nhận xét gì về phim?" --top-k 5
 python -m RAG chat
 ```
 
-Ingest đọc database và thay toàn bộ `RAG/storage/index.json`. Mỗi phim là một
-tài liệu; mỗi đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay
-ID người dùng. Đánh giá rỗng không được embedding. Khi dữ liệu phim/review thay đổi,
+Ingest đọc database và thay toàn bộ `RAG/storage/index.json`. Mỗi phim và knowledge
+document là một tài liệu; mỗi đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay
+ID người dùng. Đánh giá rỗng không được embedding. Khi dữ liệu phim/review/knowledge document thay đổi,
 chạy lại `python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi chỉ mục.
 Đổi model embedding cần ingest lại.
 `cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng cho một bộ chỉ mục,
@@ -86,6 +92,10 @@ thành một Document gồm tiêu đề, loại thông tin và nội dung. Metad
 ## Hỏi đáp
 
 ```bash
+python -m RAG ingest
+python -m RAG ask "Quên mang vé thì sao?"
+python -m RAG ask "Thứ 3 có luôn được giảm giá không?"
+python -m RAG ask "Ghế VIP có giá cao hơn ghế Standard không?"
 python -m RAG ask "Phim nào được khán giả khen diễn xuất?" --top-k 3
 python -m RAG ask "Điểm trung bình của phim là bao nhiêu?" --json
 ```
