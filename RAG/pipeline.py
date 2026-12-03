@@ -33,17 +33,18 @@ def _document_counts(documents: list[Document]) -> dict[str, int]:
 
 
 class RAGPipeline:
-    def __init__(self, index_path: Path = config.DEFAULT_INDEX,
+    def __init__(self, index_path: Path | None = None,
                  api_key: str | None = None, store_backend: str | None = None):
-        self.index_path = Path(index_path)
+        self.index_path = Path(index_path) if index_path is not None else None
         self.client = GeminiClient(api_key)
         if store_backend is None:
-            # The default index path is the production PostgreSQL mode. A custom
-            # path keeps the JSON backend useful for local file/test workflows.
-            store_backend = ("pgvector" if self.index_path.resolve() ==
-                             config.DEFAULT_INDEX.resolve() else "json")
+            # PostgreSQL is the production/default store. A custom path keeps
+            # the JSON backend useful for local file/test workflows.
+            store_backend = "pgvector" if self.index_path is None else "json"
         if store_backend not in {"json", "pgvector"}:
             raise ValueError("store_backend must be 'json' or 'pgvector'.")
+        if store_backend == "json" and self.index_path is None:
+            raise ValueError("JSON store requires an explicit index_path.")
         self.store_backend = store_backend
 
     def ingest(self, data_path: Path | None = None,
@@ -53,16 +54,17 @@ class RAGPipeline:
         documents = load_documents(Path(data_path)) if data_path is not None else load_database_documents()
         chunks = split_documents(documents, chunk_size, overlap)
         embedder = SentenceTransformerEmbedder(embedding_model)
-        texts = [chunk.text for chunk in chunks]
-        vectors = embedder.encode(texts)
         state = embedder.state()
         if self.store_backend == "pgvector":
-            sync_stats = PgVectorStore().sync(chunks, vectors, state)
+            # Compare model-aware hashes before embedding unchanged chunks.
+            sync_stats = PgVectorStore().sync_with_embedder(chunks, embedder, state)
             index = "postgresql:knowledge_embeddings"
         else:
+            vectors = embedder.encode([chunk.text for chunk in chunks])
             store = VectorStore(chunks, vectors, state)
             store.save(self.index_path)
-            sync_stats = {}
+            sync_stats = {"new_chunks": len(chunks), "unchanged_chunks": 0,
+                          "updated_chunks": 0, "deleted_chunks": 0}
             index = str(self.index_path.resolve())
         return {"documents": len(documents), "chunks": len(chunks),
                 **_document_counts(documents), "embedding_model": embedding_model,
@@ -110,3 +112,8 @@ class RAGPipeline:
         if self.store_backend == "pgvector":
             return PgVectorStore().has_data()
         return self.index_path.exists()
+
+    def chunk_count(self) -> int:
+        if self.store_backend == "pgvector":
+            return PgVectorStore().count()
+        return len(VectorStore.load(self.index_path).chunks)

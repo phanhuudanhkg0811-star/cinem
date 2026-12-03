@@ -2,14 +2,11 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-from pathlib import Path
-import threading
 
-from . import config
 from .pipeline import RAGPipeline
 
 
-def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
+def make_handler(pipeline: RAGPipeline):
     class RAGRequestHandler(BaseHTTPRequestHandler):
         def _send_json(self, status: int, payload: dict) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -22,14 +19,15 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
         def do_GET(self) -> None:
             if self.path.rstrip("/") == "/health":
                 try:
-                    has_data = pipeline.has_data()
+                    chunk_count = pipeline.chunk_count()
                 except (OSError, RuntimeError, ValueError) as exc:
                     self._send_json(503, {"status": "error", "error": str(exc)})
                     return
-                self._send_json(200 if has_data else 503, {
-                    "status": "ok" if has_data else "not_ready",
+                self._send_json(200 if chunk_count > 0 else 503, {
+                    "status": "ok" if chunk_count > 0 else "not_ready",
                     "store": pipeline.store_backend,
-                    "has_data": has_data,
+                    "has_data": chunk_count > 0,
+                    "chunk_count": chunk_count,
                 })
                 return
             self._send_json(404, {"error": "Không tìm thấy endpoint."})
@@ -80,8 +78,7 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
                         "error": "Chưa có dữ liệu RAG. Hãy chạy 'python -m RAG ingest' trước."
                     })
                     return
-                with lock:
-                    result = pipeline.ask(question, top_k=top_k, min_score=min_score)
+                result = pipeline.ask(question, top_k=top_k, min_score=min_score)
                 self._send_json(200, result)
             except FileNotFoundError:
                 self._send_json(503, {
@@ -99,12 +96,10 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
     return RAGRequestHandler
 
 
-def serve(index_path: Path = config.DEFAULT_INDEX, host: str = "127.0.0.1",
-          port: int = 8001, store_backend: str | None = None) -> None:
-    pipeline = RAGPipeline(index_path, store_backend=store_backend)
-    lock = threading.Lock()
-    server = ThreadingHTTPServer((host, port), make_handler(pipeline, lock))
-    print(f"RAG HTTP server đang chạy tại http://{host}:{port} (index={pipeline.index_path})")
+def serve(host: str = "127.0.0.1", port: int = 8001) -> None:
+    pipeline = RAGPipeline()
+    server = ThreadingHTTPServer((host, port), make_handler(pipeline))
+    print(f"RAG HTTP server đang chạy tại http://{host}:{port} (store=postgresql:knowledge_embeddings)")
     try:
         server.serve_forever()
     finally:

@@ -6,7 +6,6 @@ import shlex
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_INDEX = ROOT / "storage" / "index.json"
 
 
 def load_env(paths: tuple[Path, ...], environ=None) -> None:
