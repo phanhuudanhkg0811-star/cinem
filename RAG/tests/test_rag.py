@@ -477,13 +477,67 @@ class RAGTests(unittest.TestCase):
         chunks = split_documents(chunks, size=100, overlap=0)
         result = store.sync(chunks, [unit, unit], state)
 
-        self.assertEqual(result, {"inserted": 1, "updated": 0,
-                                  "unchanged": 1, "deleted": 1})
+        self.assertEqual(result, {"new_chunks": 1, "updated_chunks": 0,
+                                  "unchanged_chunks": 1, "deleted_chunks": 1})
         self.assertTrue(connection.committed)
         self.assertFalse(connection.rolled_back)
         self.assertTrue(any("ON CONFLICT (source, chunk_index)" in query
                             for query, _ in connection.cursor_instance.calls))
         self.assertTrue(any("::vector" in query for query, _ in connection.cursor_instance.calls))
+
+    def test_pgvector_store_embeds_only_new_or_changed_chunks(self):
+        model = EMBED_MODEL
+        state = {"model": model, "dimensions": PGVECTOR_DIMENSIONS,
+                 "query_prompt": "query: ", "document_prompt": "passage: "}
+        unit = {str(index): (1.0 if index == 0 else 0.0)
+                for index in range(PGVECTOR_DIMENSIONS)}
+
+        class Cursor:
+            def __init__(self):
+                self.calls = []
+
+            def execute(self, query, params=None):
+                self.calls.append((query, params))
+
+            def fetchall(self):
+                return [{"source": "database:movies/1", "chunk_index": 0,
+                         "content_hash": content_hash(model, "unchanged")}]
+
+            def close(self):
+                return None
+
+        class Connection:
+            def __init__(self):
+                self.cursor_instance = Cursor()
+                self.committed = False
+
+            def cursor(self):
+                return self.cursor_instance
+
+            def commit(self):
+                self.committed = True
+
+            def rollback(self):
+                return None
+
+            def close(self):
+                return None
+
+        connection = Connection()
+        embedder = Mock()
+        embedder.encode.return_value = [unit]
+        store = PgVectorStore(connect_factory=lambda: connection)
+        chunks = split_documents([
+            Document("unchanged", "database:movies/1"),
+            Document("new", "database:pricing_rules/2"),
+        ], size=100, overlap=0)
+
+        result = store.sync_with_embedder(chunks, embedder, state)
+
+        embedder.encode.assert_called_once_with(["new"])
+        self.assertEqual(result["new_chunks"], 1)
+        self.assertEqual(result["unchanged_chunks"], 1)
+        self.assertTrue(connection.committed)
 
     def test_pgvector_store_search_uses_cosine_and_model_filter(self):
         unit = {str(index): (1.0 if index == 0 else 0.0)
@@ -535,6 +589,12 @@ class RAGTests(unittest.TestCase):
     def test_pgvector_store_rejects_non_384_vectors(self):
         with self.assertRaisesRegex(ValueError, "384"):
             vector_literal([1.0, 0.0])
+
+    def test_pgvector_store_reports_connection_errors(self):
+        store = PgVectorStore(connect_factory=lambda: (_ for _ in ()).throw(
+            OSError("connection refused")))
+        with self.assertRaisesRegex(ValueError, "Không kết nối được PostgreSQL"):
+            store.count()
 
     def test_reingest_updates_and_removes_knowledge_documents(self):
         initial_documents = [
@@ -734,19 +794,22 @@ class RAGTests(unittest.TestCase):
 
     def test_cli_ingest_ask_json_and_error_exit(self):
         self.seed()
-        with redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["ingest", "--data", str(self.data), "--index", str(self.index)]), 0)
+        with redirect_stdout(io.StringIO()), \
+                patch("RAG.__main__.RAGPipeline", return_value=self.pipeline):
+            self.assertEqual(main(["ingest", "--data", str(self.data)]), 0)
         self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
         output = io.StringIO()
         with redirect_stdout(output), \
-                patch.object(GeminiClient, "generate", return_value="Trả lời Gemini [1].") as generate:
-            self.assertEqual(main(["ask", "viễn tưởng", "--index", str(self.index), "--json"]), 0)
+                patch.object(GeminiClient, "generate", return_value="Trả lời Gemini [1].") as generate, \
+                patch("RAG.__main__.RAGPipeline", return_value=self.pipeline):
+            self.assertEqual(main(["ask", "viễn tưởng", "--json"]), 0)
         result = json.loads(output.getvalue())
         self.assertTrue(result["sources"])
         self.assertEqual(result["answer"], "Trả lời Gemini [1].")
         generate.assert_called_once()
-        with redirect_stderr(io.StringIO()):
-            self.assertEqual(main(["ask", "question", "--index", str(self.root / "missing.json")]), 1)
+        with redirect_stderr(io.StringIO()), \
+                patch("RAG.__main__.RAGPipeline", side_effect=ValueError("database unavailable")):
+            self.assertEqual(main(["ask", "question"]), 1)
 
     def test_cli_defaults_to_local_embeddings_and_gemini_answers(self):
         parser = build_parser()
