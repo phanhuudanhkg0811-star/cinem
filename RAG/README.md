@@ -63,7 +63,7 @@ Ingest mặc định đọc năm nhóm dữ liệu:
 - `movie_reviews`
 - `knowledge_documents`
 - `pricing_base_matrix`
-- `pricing_rules` đang `is_active = TRUE`
+- `pricing_rules` đang `is_active = TRUE` và chưa hết `effective_to`
 
 ```bash
 docker compose up -d postgres
@@ -109,9 +109,9 @@ nhỏ hơn được chọn. Rule `CUSTOMER_TYPE` là giảm giá, các nhóm cò
 Rule `FIXED` cộng/trừ số tiền cố định, rule `PERCENT` tính trên cùng subtotal ban
 đầu (không tính phần trăm lũy kế); giá cuối cùng được làm tròn đến 1.000 đồng và
 không thấp hơn 0 đồng.
-Rule active nhưng chưa đến hoặc đã qua khoảng hiệu lực vẫn được giữ để phản ánh
-đúng khả năng áp dụng theo ngày đặt vé; Document ghi rõ trạng thái tại ngày ingest.
-Rule inactive không được đưa vào index.
+Rule active nhưng chưa đến ngày hiệu lực vẫn được giữ và Document ghi rõ trạng thái
+tại ngày ingest để hỗ trợ câu hỏi về lịch áp dụng sắp tới. Rule đã hết hạn hoặc
+inactive không được đưa vào index hiện hành.
 
 ## Hỏi đáp
 
