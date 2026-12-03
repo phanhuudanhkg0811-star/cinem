@@ -21,9 +21,15 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
 
         def do_GET(self) -> None:
             if self.path.rstrip("/") == "/health":
-                self._send_json(200, {
-                    "status": "ok",
-                    "index_exists": pipeline.index_path.exists()
+                try:
+                    has_data = pipeline.has_data()
+                except (OSError, RuntimeError, ValueError) as exc:
+                    self._send_json(503, {"status": "error", "error": str(exc)})
+                    return
+                self._send_json(200 if has_data else 503, {
+                    "status": "ok" if has_data else "not_ready",
+                    "store": pipeline.store_backend,
+                    "has_data": has_data,
                 })
                 return
             self._send_json(404, {"error": "Không tìm thấy endpoint."})
@@ -68,13 +74,12 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
                 self._send_json(400, {"error": "top_k hoặc min_score không hợp lệ."})
                 return
 
-            if not pipeline.index_path.exists():
-                self._send_json(503, {
-                    "error": "Chưa có chỉ mục RAG. Hãy chạy 'python -m RAG ingest' trước."
-                })
-                return
-
             try:
+                if not pipeline.has_data():
+                    self._send_json(503, {
+                        "error": "Chưa có dữ liệu RAG. Hãy chạy 'python -m RAG ingest' trước."
+                    })
+                    return
                 with lock:
                     result = pipeline.ask(question, top_k=top_k, min_score=min_score)
                 self._send_json(200, result)
@@ -95,8 +100,8 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
 
 
 def serve(index_path: Path = config.DEFAULT_INDEX, host: str = "127.0.0.1",
-          port: int = 8001) -> None:
-    pipeline = RAGPipeline(index_path)
+          port: int = 8001, store_backend: str | None = None) -> None:
+    pipeline = RAGPipeline(index_path, store_backend=store_backend)
     lock = threading.Lock()
     server = ThreadingHTTPServer((host, port), make_handler(pipeline, lock))
     print(f"RAG HTTP server đang chạy tại http://{host}:{port} (index={pipeline.index_path})")

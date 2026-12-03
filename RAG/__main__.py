@@ -26,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve_cmd.add_argument("--port", type=int, default=8001)
     for command in (ingest, ask, chat, serve_cmd):
         command.add_argument("--index", type=Path, default=config.DEFAULT_INDEX)
+        command.add_argument("--store", choices=("pgvector", "json"),
+                             help="Kho vector; mặc định pgvector với index mặc định và JSON với đường dẫn tùy chọn")
     for command in (ask, chat):
         command.add_argument("--chat-model", default=config.CHAT_MODEL)
         command.add_argument("--top-k", type=int, default=4)
@@ -48,13 +50,14 @@ def display(result: dict, as_json: bool) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        pipeline = RAGPipeline(args.index)
+        pipeline = RAGPipeline(args.index, store_backend=args.store)
         if args.command == "ingest":
             result = pipeline.ingest(args.data, embedding_model=args.embedding_model,
                                      chunk_size=args.chunk_size, overlap=args.overlap)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "serve":
-            serve(index_path=args.index, host=args.host, port=args.port)
+            serve(index_path=args.index, host=args.host, port=args.port,
+                  store_backend=args.store)
         else:
             options = {"top_k": args.top_k, "min_score": args.min_score,
                        "chat_model": args.chat_model,
