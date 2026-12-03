@@ -72,12 +72,14 @@ python -m RAG ask "Khán giả nhận xét gì về phim?" --top-k 5
 python -m RAG chat
 ```
 
-Ingest đọc database và thay toàn bộ `RAG/storage/index.json`. Mỗi phim, knowledge
-document, dòng giá cơ sở và rule giá hợp lệ là một tài liệu; mỗi đánh giá có nội dung
-là một tài liệu riêng. Không lấy tên, email hay ID người dùng. Đánh giá rỗng không được
-embedding. Khi dữ liệu phim/review/knowledge document/pricing thay đổi, chạy lại
-`python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi chỉ mục.
-Đổi model embedding cần ingest lại.
+Ingest mặc định ghi các chunk và vector vào bảng PostgreSQL
+`knowledge_embeddings`; không còn dùng `RAG/storage/index.json` trong chế độ này.
+Mỗi phim, knowledge document, dòng giá cơ sở và rule giá hợp lệ là một tài liệu; mỗi
+đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay ID người dùng.
+Đánh giá rỗng không được embedding. Khi dữ liệu phim/review/knowledge document/pricing
+thay đổi, chạy lại `python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi
+bảng vector. Hash của mỗi chunk phụ thuộc vào model và nội dung, nên chunk không đổi
+được nhận diện ổn định và model khác sẽ được embedding lại.
 `cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng cho một bộ chỉ mục,
 có thể truyền rõ `--data <đường-dẫn>`; chế độ mặc định vẫn luôn lấy dữ liệu từ database.
 
@@ -91,6 +93,17 @@ Khi ingest từ PostgreSQL, mỗi dòng hợp lệ trong `knowledge_documents` �
 thành một Document gồm tiêu đề, loại thông tin và nội dung. Metadata không được
 đưa trực tiếp vào text embedding; nguồn ổn định có dạng
 `database:knowledge_documents/{id}`.
+
+Trong `knowledge_embeddings`, `source_type` được suy ra từ prefix ổn định:
+
+| Prefix source | source_type |
+| --- | --- |
+| `database:movies/` | `MOVIE` |
+| `database:movie_reviews/` | `REVIEW` |
+| `database:knowledge_documents/` | `KNOWLEDGE` |
+| `database:pricing_base_matrix/` | `PRICING` |
+| `database:pricing_rules/` | `PRICING` |
+| file tùy chọn | `FILE` |
 
 ## Pricing documents
 
@@ -127,8 +140,8 @@ python -m RAG ask "Điểm trung bình của phim là bao nhiêu?" --json
 Mặc định dùng [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)
 với Sentence Transformers, vector 384 chiều, chuẩn hóa L2 và cosine similarity.
 Model hỗ trợ tiếng Việt; tự thêm `passage: ` cho tài liệu và `query: ` cho câu hỏi
-theo hướng dẫn model. ID model, số chiều và hai prompt được lưu trong chỉ mục để
-truy vấn dùng cùng cách mã hóa. Model được giữ trong RAM trong cùng tiến trình,
+theo hướng dẫn model. ID model được lưu cùng từng vector trong PostgreSQL; truy vấn
+chỉ tìm trong các vector cùng model. Model được giữ trong RAM trong cùng tiến trình,
 tránh nạp lại ở mỗi câu trong `chat`.
 
 Giới hạn E5 là 512 token mỗi input, kể cả prefix và token đặc biệt. Nếu vượt giới
@@ -137,13 +150,14 @@ không âm thầm bỏ phần văn bản cuối. `--chunk-size` vẫn tính theo
 Câu trả lời được sinh bằng Gemini với context truy xuất và chỉ dẫn trích nguồn;
 chỉ câu hỏi và các đoạn được chọn mới được gửi đến Gemini.
 
-Chỉ mục dùng định dạng phiên bản 2, chỉ hỗ trợ Sentence Transformers.
-Nếu đã có chỉ mục phiên bản cũ, chạy lại `ingest` để tạo lại.
-Đổi model embedding cũng cần ingest lại. Không so sánh vector của hai model khác nhau.
+PostgreSQL dùng `pgvector` với HNSW và toán tử cosine `<=>`. Nếu database chưa có
+`knowledge_embeddings` hoặc chưa có vector phù hợp với model đang cấu hình, chương
+trình báo rõ rằng cần chạy ingest. Không so sánh vector của hai model khác nhau.
 Chương trình không tự đổi model khi có lỗi.
 
 `--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. Có thể chọn
-đường dẫn chỉ mục bằng `--index` cho cả `ingest` và `ask`.
+`--store json --index <đường-dẫn>` cho workflow file/test cục bộ tương thích ngược.
+Khi dùng PostgreSQL, `--index` không được sử dụng để lưu vector.
 
 ## Cấu hình model
 
@@ -177,10 +191,9 @@ Google AI Studio rồi thử lại. Ingest lỗi giữ chỉ mục cũ, không t
 ## Dùng từ Python
 
 ```python
-from pathlib import Path
 from RAG import RAGPipeline
 
-rag = RAGPipeline(index_path=Path("RAG/storage/index.json"))
+rag = RAGPipeline(store_backend="pgvector")
 rag.ingest()
 result = rag.ask("Có phim nào?", top_k=3)
 print(result["answer"])
@@ -199,8 +212,9 @@ không đủ để xác định câu hỏi có thể trả lời hay không; c�
 thực tế và kiểm tra nội dung nguồn.
 `chat` tra cứu từng câu độc lập, chưa lưu lịch sử hội thoại.
 
-Chỉ mục JSON chứa cả nội dung và vector, phù hợp bộ dữ liệu nhỏ chạy cục bộ;
-truy vấn duyệt toàn bộ vector. Với dữ liệu lớn cần thay kho vector chuyên dụng.
+`PgVectorStore` lưu nội dung chunk, source, source_type, hash, model và vector trong
+`knowledge_embeddings`. `VectorStore` JSON vẫn được giữ cho file/test cục bộ khi
+chọn `--store json`; chế độ JSON duyệt toàn bộ vector và không dùng HNSW.
 
 ## Các file Python
 
@@ -211,7 +225,7 @@ truy vấn duyệt toàn bộ vector. Với dữ liệu lớn cần thay kho vec
 | `database.py` | Đọc phim/thể loại/review/knowledge/pricing từ PostgreSQL, không lấy thông tin tài khoản |
 | `pricing.py` | Chuyển bảng giá Backend thành Document có source ổn định |
 | `embeddings.py` | SentenceTransformer local, cache model, kiểm tra token |
-| `store.py` | Lưu/load chỉ mục và cosine retrieval |
+| `store.py` | `PgVectorStore` với pgvector/HNSW và JSON store tương thích ngược |
 | `gemini.py` | HTTP client Gemini chỉ sinh câu trả lời |
 | `pipeline.py` | Điều phối ingest, hỏi đáp và nguồn trích dẫn |
 | `__main__.py` | CLI `ingest`, `ask`, `chat` |
