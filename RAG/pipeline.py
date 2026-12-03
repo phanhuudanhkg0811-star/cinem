@@ -5,10 +5,26 @@ from pathlib import Path
 
 from . import config
 from .database import load_database_documents
-from .documents import load_documents, split_documents
+from .documents import Document, load_documents, split_documents
 from .embeddings import SentenceTransformerEmbedder
 from .gemini import GeminiClient
 from .store import VectorStore
+
+
+def _document_counts(documents: list[Document]) -> dict[str, int]:
+    counts = {
+        "movie_documents": 0,
+        "review_documents": 0,
+        "knowledge_documents": 0,
+    }
+    for document in documents:
+        if document.source.startswith("database:movies/"):
+            counts["movie_documents"] += 1
+        elif document.source.startswith("database:movie_reviews/"):
+            counts["review_documents"] += 1
+        elif document.source.startswith("database:knowledge_documents/"):
+            counts["knowledge_documents"] += 1
+    return counts
 
 
 class RAGPipeline:
@@ -28,7 +44,7 @@ class RAGPipeline:
         store = VectorStore(chunks, embedder.encode(texts), embedder.state())
         store.save(self.index_path)
         return {"documents": len(documents), "chunks": len(chunks),
-                "movies_and_reviews": len(documents), "embedding_model": embedding_model,
+                **_document_counts(documents), "embedding_model": embedding_model,
                 "index": str(self.index_path.resolve())}
 
     def ask(self, question: str, top_k: int = 4, min_score: float = 0.1,

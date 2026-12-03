@@ -103,6 +103,9 @@ class RAGTests(unittest.TestCase):
         self.seed()
         summary = self.pipeline.ingest(self.data)
         self.assertEqual(summary["documents"], 2)
+        self.assertEqual(summary["movie_documents"], 0)
+        self.assertEqual(summary["review_documents"], 0)
+        self.assertEqual(summary["knowledge_documents"], 0)
         self.assertEqual(summary["embedding_model"], EMBED_MODEL)
         self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
         with patch.object(GeminiClient, "generate", return_value="Phim Mặt Trời [1]."):
@@ -110,6 +113,25 @@ class RAGTests(unittest.TestCase):
         self.assertEqual(result["sources"][0]["source"], "movies.md")
         self.assertIn("Mặt Trời", result["answer"])
         self.assertIn("[1]", result["answer"])
+
+    def test_ingest_reports_database_document_counts(self):
+        documents = [
+            Document("Phim", "database:movies/1"),
+            Document("Review", "database:movie_reviews/2"),
+            Document("FAQ", "database:knowledge_documents/5"),
+        ]
+        self.encoder.encode.return_value.tolist.return_value = [
+            [1.0, 0.0], [0.0, 1.0], [1.0, 1.0],
+        ]
+        with patch("RAG.pipeline.load_database_documents", return_value=documents):
+            summary = self.pipeline.ingest()
+
+        self.assertEqual(summary["documents"], 3)
+        self.assertEqual(summary["chunks"], 3)
+        self.assertEqual(summary["movie_documents"], 1)
+        self.assertEqual(summary["review_documents"], 1)
+        self.assertEqual(summary["knowledge_documents"], 1)
+        self.assertNotIn("movies_and_reviews", summary)
 
     def test_no_match_does_not_call_gemini(self):
         self.seed()
