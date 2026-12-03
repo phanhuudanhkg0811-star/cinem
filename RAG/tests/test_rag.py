@@ -13,6 +13,7 @@ from urllib.error import HTTPError, URLError
 
 from RAG.__main__ import build_parser, main
 from RAG.config import CHAT_MODEL, EMBED_MODEL, NO_EVIDENCE, load_env
+from RAG.database import load_knowledge_documents
 from RAG.documents import Document, load_documents, split_documents
 from RAG.embeddings import load_sentence_model
 from RAG.gemini import GeminiClient
@@ -56,6 +57,33 @@ class RAGTests(unittest.TestCase):
         self.assertIn("rooms.csv#row=2", [d.source for d in documents])
         self.assertIn("policy.jsonl#line=3", [d.source for d in documents])
         self.assertTrue(any("Mặt Trời" in d.text for d in documents))
+
+    def test_load_knowledge_documents_formats_content_and_source(self):
+        rows = [{
+            "id": 5,
+            "title": "Quên mang vé thì sao?",
+            "category": "FAQ",
+            "content": "Nếu quên mang vé, khách hàng có thể mở mã vé điện tử.",
+            "metadata": {"updated": "2026-12-02", "scope": "ticketing"},
+            "updated_at": "2026-12-02T10:00:00+07:00",
+        }]
+        cursor = Mock()
+        cursor.fetchall.return_value = rows
+
+        documents = load_knowledge_documents(cursor)
+
+        self.assertEqual(len(documents), 1)
+        self.assertEqual(documents[0].source, "database:knowledge_documents/5")
+        self.assertEqual(
+            documents[0].text,
+            "Tiêu đề: Quên mang vé thì sao?\n"
+            "Loại thông tin: FAQ\n\n"
+            "Nội dung:\nNếu quên mang vé, khách hàng có thể mở mã vé điện tử.",
+        )
+        self.assertNotIn("backend-verified", documents[0].text)
+        query = cursor.execute.call_args.args[0]
+        self.assertIn("SELECT id, title, category, content, metadata, updated_at", query)
+        self.assertIn("NULLIF(BTRIM(content), '') IS NOT NULL", query)
 
     def test_chunk_offsets_overlap_and_stable_ids(self):
         text = "Đặt vé xem phim tại rạp. " * 20

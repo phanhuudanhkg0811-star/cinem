@@ -28,8 +28,28 @@ def _connection_settings() -> dict:
     }
 
 
+def load_knowledge_documents(cursor) -> list[Document]:
+    """Load FAQ and policy documents from knowledge_documents as RAG Documents."""
+    cursor.execute("""
+        SELECT id, title, category, content, metadata, updated_at
+        FROM knowledge_documents
+        WHERE NULLIF(BTRIM(content), '') IS NOT NULL
+        ORDER BY id
+    """)
+
+    documents = []
+    for row in cursor.fetchall():
+        text = (
+            f"Tiêu đề: {row['title']}\n"
+            f"Loại thông tin: {row['category']}\n\n"
+            f"Nội dung:\n{row['content']}"
+        )
+        documents.append(Document(text, f"database:knowledge_documents/{row['id']}"))
+    return documents
+
+
 def load_database_documents() -> list[Document]:
-    """Lấy phim, thể loại, điểm tổng hợp và review; không lấy thông tin người dùng."""
+    """Load movies, reviews, and knowledge documents without user data."""
     try:
         import psycopg
         from psycopg.rows import dict_row
@@ -97,11 +117,12 @@ def load_database_documents() -> list[Document]:
                     f"Nội dung đánh giá: {row['review_text']}"
                 )
                 documents.append(Document(text, f"database:movie_reviews/{row['id']}"))
+            documents.extend(load_knowledge_documents(cursor))
     except psycopg.Error as exc:
-        raise ValueError(f"Không đọc được dữ liệu phim/review từ PostgreSQL: {exc}") from exc
+        raise ValueError(f"Không đọc được dữ liệu phim/review/knowledge documents từ PostgreSQL: {exc}") from exc
     finally:
         connection.close()
 
     if not documents:
-        raise ValueError("Database chưa có phim hoặc đánh giá để lập chỉ mục.")
+        raise ValueError("Database chưa có phim, đánh giá hoặc knowledge documents để lập chỉ mục.")
     return documents
