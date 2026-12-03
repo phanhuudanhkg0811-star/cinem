@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import date
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +19,7 @@ from RAG.documents import Document, load_documents, split_documents
 from RAG.embeddings import load_sentence_model
 from RAG.gemini import GeminiClient
 from RAG.pipeline import RAGPipeline
+from RAG.pricing import load_pricing_documents
 from RAG.store import VectorStore
 
 
@@ -121,6 +123,131 @@ class RAGTests(unittest.TestCase):
         )
         self.assertNotIn("Empty document", "\n".join(document.text for document in documents))
 
+    def test_load_pricing_documents_mirrors_backend_schema_and_effective_states(self):
+        cursor = Mock()
+        cursor.fetchall.side_effect = [
+            [{
+                "id": 11,
+                "room_type": "ROOM_IMAX",
+                "seat_type": "VIP",
+                "amount": 140000,
+                "updated_at": "2026-12-03T10:00:00+07:00",
+            }],
+            [
+                {
+                    "id": 2,
+                    "rule_name": "Phụ thu cuối tuần",
+                    "rule_type": "DAY_OF_WEEK",
+                    "adjustment_type": "FIXED",
+                    "adjustment_value": 15000,
+                    "start_time": None,
+                    "end_time": None,
+                    "days_of_week": "6,7",
+                    "holiday_dates": None,
+                    "customer_type": None,
+                    "room_types": "",
+                    "seat_types": "",
+                    "effective_from": "2026-01-01",
+                    "effective_to": None,
+                    "priority": 3,
+                    "is_active": True,
+                    "updated_at": "2026-12-03T10:00:00+07:00",
+                },
+                {
+                    "id": 3,
+                    "rule_name": "Ưu đãi tương lai",
+                    "rule_type": "CUSTOMER_TYPE",
+                    "adjustment_type": "PERCENT",
+                    "adjustment_value": 10,
+                    "start_time": None,
+                    "end_time": None,
+                    "days_of_week": None,
+                    "holiday_dates": None,
+                    "customer_type": "STUDENT",
+                    "room_types": "ROOM_2D",
+                    "seat_types": "VIP",
+                    "effective_from": "2027-01-01",
+                    "effective_to": None,
+                    "priority": 2,
+                    "is_active": True,
+                    "updated_at": "2026-12-03T10:00:00+07:00",
+                },
+                {
+                    "id": 4,
+                    "rule_name": "Ngày lễ cũ",
+                    "rule_type": "HOLIDAY",
+                    "adjustment_type": "PERCENT",
+                    "adjustment_value": 20,
+                    "start_time": None,
+                    "end_time": None,
+                    "days_of_week": None,
+                    "holiday_dates": "2025-12-24,2025-12-25",
+                    "customer_type": None,
+                    "room_types": "ROOM_IMAX",
+                    "seat_types": "SWEETBOX",
+                    "effective_from": "2025-01-01",
+                    "effective_to": "2025-12-31",
+                    "priority": 1,
+                    "is_active": True,
+                    "updated_at": "2026-01-01T10:00:00+07:00",
+                },
+                {
+                    "id": 5,
+                    "rule_name": "Rule bị tắt",
+                    "rule_type": "TIME_SLOT",
+                    "adjustment_type": "FIXED",
+                    "adjustment_value": 10000,
+                    "start_time": "18:00:00",
+                    "end_time": "22:00:00",
+                    "days_of_week": None,
+                    "holiday_dates": None,
+                    "customer_type": None,
+                    "room_types": None,
+                    "seat_types": None,
+                    "effective_from": "2026-01-01",
+                    "effective_to": None,
+                    "priority": 10,
+                    "is_active": False,
+                    "updated_at": "2026-01-01T10:00:00+07:00",
+                },
+            ],
+        ]
+
+        documents = load_pricing_documents(cursor, as_of=date(2026, 12, 3))
+
+        self.assertEqual(len(documents), 4)
+        self.assertEqual(documents[0].source, "database:pricing_base_matrix/11")
+        self.assertIn("Phòng IMAX (ROOM_IMAX)", documents[0].text)
+        self.assertIn("VIP (VIP)", documents[0].text)
+        self.assertIn("140.000 đồng", documents[0].text)
+        self.assertEqual(
+            {document.source for document in documents[1:]},
+            {
+                "database:pricing_rules/2",
+                "database:pricing_rules/3",
+                "database:pricing_rules/4",
+            },
+        )
+        current = next(document for document in documents if document.source.endswith("/2"))
+        self.assertIn("Phụ thu cuối tuần", current.text)
+        self.assertIn("Thứ 7, Chủ nhật", current.text)
+        self.assertIn("Độ ưu tiên: 3", current.text)
+        self.assertIn("ĐANG TRONG KHOẢNG HIỆU LỰC", current.text)
+        future = next(document for document in documents if document.source.endswith("/3"))
+        self.assertIn("Giảm giá", future.text)
+        self.assertIn("Học sinh, sinh viên", future.text)
+        self.assertIn("CHƯA CÓ HIỆU LỰC", future.text)
+        expired = next(document for document in documents if document.source.endswith("/4"))
+        self.assertIn("ĐÃ HẾT HIỆU LỰC", expired.text)
+        self.assertNotIn("Rule bị tắt", "\n".join(document.text for document in documents))
+
+        base_query, rule_query = (call.args[0] for call in cursor.execute.call_args_list)
+        self.assertIn("FROM pricing_base_matrix", base_query)
+        self.assertIn("FROM pricing_rules", rule_query)
+        self.assertIn("WHERE is_active = TRUE", rule_query)
+        self.assertIn("effective_from", rule_query)
+        self.assertIn("effective_to", rule_query)
+
     def test_chunk_offsets_overlap_and_stable_ids(self):
         text = "Đặt vé xem phim tại rạp. " * 20
         chunks = split_documents([Document(text, "policy.txt")], 70, 15)
@@ -155,22 +282,32 @@ class RAGTests(unittest.TestCase):
             Document("Phim", "database:movies/1"),
             Document("Review", "database:movie_reviews/2"),
             Document("FAQ", "database:knowledge_documents/5"),
+            Document("Giá cơ sở", "database:pricing_base_matrix/11"),
+            Document("Quy tắc giá", "database:pricing_rules/2"),
         ]
         self.encoder.encode.return_value.tolist.return_value = [
-            [1.0, 0.0], [0.0, 1.0], [1.0, 1.0],
+            [1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [0.5, 0.5], [0.2, 0.8],
         ]
         with patch("RAG.pipeline.load_database_documents", return_value=documents):
             summary = self.pipeline.ingest()
 
-        self.assertEqual(summary["documents"], 3)
-        self.assertEqual(summary["chunks"], 3)
+        self.assertEqual(summary["documents"], 5)
+        self.assertEqual(summary["chunks"], 5)
         self.assertEqual(summary["movie_documents"], 1)
         self.assertEqual(summary["review_documents"], 1)
         self.assertEqual(summary["knowledge_documents"], 1)
+        self.assertEqual(summary["pricing_base_documents"], 1)
+        self.assertEqual(summary["pricing_rule_documents"], 1)
         self.assertNotIn("movies_and_reviews", summary)
         self.assertEqual(
             [chunk.source for chunk in VectorStore.load(self.index).chunks],
-            ["database:movies/1", "database:movie_reviews/2", "database:knowledge_documents/5"],
+            [
+                "database:movies/1",
+                "database:movie_reviews/2",
+                "database:knowledge_documents/5",
+                "database:pricing_base_matrix/11",
+                "database:pricing_rules/2",
+            ],
         )
 
     def test_reingest_updates_and_removes_knowledge_documents(self):
@@ -323,7 +460,7 @@ class RAGTests(unittest.TestCase):
     def test_old_index_version_requests_reingest(self):
         self.seed()
         self.pipeline.ingest(self.data)
-        data = json.loads(self.index.read_text())
+        data = json.loads(self.index.read_text(encoding="utf-8"))
         data["version"] = 1
         self.index.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "ingest"):
@@ -346,7 +483,7 @@ class RAGTests(unittest.TestCase):
             self.assertNotIn("test-key", request.full_url)
             self.assertEqual(request.full_url, client.BASE_URL + "/models/model:generateContent")
         for error in (URLError("offline"), TimeoutError(),
-                      HTTPError(client.BASE_URL, 404, "test-key", {}, None)):
+                      HTTPError(client.BASE_URL, 404, "not found", {}, io.BytesIO(b""))):
             with patch("RAG.gemini.urlopen", side_effect=error):
                 with self.assertRaises(RuntimeError):
                     client.generate("model", "question", "context")
@@ -396,14 +533,14 @@ class RAGTests(unittest.TestCase):
         primary.write_text('export GEMINI_API_KEY="primary-key" # comment\n'
                            "RAG_CHAT_MODEL='primary-model'\nRAG_EMBED_MODEL=$LITERAL\n", encoding="utf-8")
         secondary.write_text("GEMINI_API_KEY=secondary-key\nRAG_CHAT_MODEL=secondary-model\n"
-                             "GOOGLE_API_KEY=fallback-key\nPOSTGRES_PASSWORD=unrelated\n", encoding="utf-8")
+                             "GOOGLE_API_KEY=fallback-key\nUNRELATED_SECRET=unrelated\n", encoding="utf-8")
         environ = {"RAG_CHAT_MODEL": "shell-model"}
         load_env((primary, secondary), environ)
         self.assertEqual(environ["GEMINI_API_KEY"], "primary-key")
         self.assertEqual(environ["RAG_CHAT_MODEL"], "shell-model")
         self.assertEqual(environ["GOOGLE_API_KEY"], "fallback-key")
         self.assertEqual(environ["RAG_EMBED_MODEL"], "$LITERAL")
-        self.assertNotIn("POSTGRES_PASSWORD", environ)
+        self.assertNotIn("UNRELATED_SECRET", environ)
 
     def test_missing_key_quota_and_blocked_output_are_clear_without_key_leaks(self):
         with patch("RAG.gemini.urlopen") as open_url:
