@@ -57,11 +57,13 @@ Docker Compose mở tại `localhost:5433`. Các biến `POSTGRES_*` phải trù
 `cinem/.env` mà Docker Compose sử dụng; có thể đặt riêng `RAG_DATABASE_URL` nếu
 dùng PostgreSQL/Supabase ở nơi khác. Không đưa thông tin đăng nhập vào Git.
 
-Ingest mặc định đọc ba nhóm dữ liệu:
+Ingest mặc định đọc năm nhóm dữ liệu:
 
 - `movies`
 - `movie_reviews`
 - `knowledge_documents`
+- `pricing_base_matrix`
+- `pricing_rules` đang `is_active = TRUE`
 
 ```bash
 docker compose up -d postgres
@@ -70,10 +72,11 @@ python -m RAG ask "Khán giả nhận xét gì về phim?" --top-k 5
 python -m RAG chat
 ```
 
-Ingest đọc database và thay toàn bộ `RAG/storage/index.json`. Mỗi phim và knowledge
-document là một tài liệu; mỗi đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay
-ID người dùng. Đánh giá rỗng không được embedding. Khi dữ liệu phim/review/knowledge document thay đổi,
-chạy lại `python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi chỉ mục.
+Ingest đọc database và thay toàn bộ `RAG/storage/index.json`. Mỗi phim, knowledge
+document, dòng giá cơ sở và rule giá hợp lệ là một tài liệu; mỗi đánh giá có nội dung
+là một tài liệu riêng. Không lấy tên, email hay ID người dùng. Đánh giá rỗng không được
+embedding. Khi dữ liệu phim/review/knowledge document/pricing thay đổi, chạy lại
+`python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi chỉ mục.
 Đổi model embedding cần ingest lại.
 `cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng cho một bộ chỉ mục,
 có thể truyền rõ `--data <đường-dẫn>`; chế độ mặc định vẫn luôn lấy dữ liệu từ database.
@@ -88,6 +91,27 @@ Khi ingest từ PostgreSQL, mỗi dòng hợp lệ trong `knowledge_documents` �
 thành một Document gồm tiêu đề, loại thông tin và nội dung. Metadata không được
 đưa trực tiếp vào text embedding; nguồn ổn định có dạng
 `database:knowledge_documents/{id}`.
+
+## Pricing documents
+
+Pricing được tạo trực tiếp từ các bảng Backend, không sao chép vào
+`knowledge_documents`:
+
+- `pricing_base_matrix`: mỗi dòng tạo một Document có source
+  `database:pricing_base_matrix/{id}`.
+- `pricing_rules`: chỉ các dòng `is_active = TRUE` được nạp, mỗi dòng có source
+  `database:pricing_rules/{id}`.
+
+Document giữ loại phòng, loại ghế, số tiền, nhóm rule, điều kiện, khoảng hiệu lực
+và priority. Backend đánh giá ngày/giờ của suất chiếu khi báo giá: trong cùng một
+nhóm điều kiện, rule khớp có priority cao nhất được chọn; nếu bằng priority thì id
+nhỏ hơn được chọn. Rule `CUSTOMER_TYPE` là giảm giá, các nhóm còn lại là phụ thu.
+Rule `FIXED` cộng/trừ số tiền cố định, rule `PERCENT` tính trên cùng subtotal ban
+đầu (không tính phần trăm lũy kế); giá cuối cùng được làm tròn đến 1.000 đồng và
+không thấp hơn 0 đồng.
+Rule active nhưng chưa đến hoặc đã qua khoảng hiệu lực vẫn được giữ để phản ánh
+đúng khả năng áp dụng theo ngày đặt vé; Document ghi rõ trạng thái tại ngày ingest.
+Rule inactive không được đưa vào index.
 
 ## Hỏi đáp
 
@@ -184,7 +208,8 @@ truy vấn duyệt toàn bộ vector. Với dữ liệu lớn cần thay kho vec
 | --- | --- |
 | `config.py` | Đường dẫn mặc định, model và tự nạp `.env` |
 | `documents.py` | Biểu diễn document, chia đoạn; hỗ trợ file khi truyền rõ `--data` |
-| `database.py` | Đọc phim/thể loại/review từ PostgreSQL, không lấy thông tin tài khoản |
+| `database.py` | Đọc phim/thể loại/review/knowledge/pricing từ PostgreSQL, không lấy thông tin tài khoản |
+| `pricing.py` | Chuyển bảng giá Backend thành Document có source ổn định |
 | `embeddings.py` | SentenceTransformer local, cache model, kiểm tra token |
 | `store.py` | Lưu/load chỉ mục và cosine retrieval |
 | `gemini.py` | HTTP client Gemini chỉ sinh câu trả lời |

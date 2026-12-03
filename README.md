@@ -102,13 +102,13 @@ python -m venv RAG/.venv
 source RAG/.venv/bin/activate          # Windows: RAG\.venv\Scripts\activate
 python -m pip install -r RAG/requirements.txt
 
-python -m RAG ingest                   # Build the index from movies, reviews & knowledge documents
+python -m RAG ingest                   # Build the index from movies, reviews, knowledge & pricing data
 python -m RAG serve                    # HTTP API on 127.0.0.1:8001 (GET /health, POST /ask)
 ```
 
 - The backend calls the service at `RAG_BASE_URL` (default `http://localhost:8001`).
 - When the backend runs **inside Docker**, set `RAG_BASE_URL=http://host.docker.internal:8001` in `.env` and start the service with `python -m RAG serve --host 0.0.0.0`.
-- `GEMINI_API_KEY` is read from `RAG/.env` or `.env`. Re-run `ingest` after movie, review, or knowledge document data changes.
+- `GEMINI_API_KEY` is read from `RAG/.env` or `.env`. Re-run `ingest` after movie, review, knowledge document, or pricing data changes.
 - Full guide: [RAG/README.md](RAG/README.md).
 
 ### Step 4 (optional): Run Services Standalone for Development
