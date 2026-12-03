@@ -105,7 +105,105 @@ class PgVectorStore:
         self._connect_factory = connect_factory or _connect_postgres
 
     def _connect(self):
-        return self._connect_factory()
+        try:
+            return self._connect_factory()
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError(
+                "Không kết nối được PostgreSQL cho RAG. Hãy kiểm tra "
+                "RAG_DATABASE_URL hoặc POSTGRES_* và trạng thái database."
+            ) from exc
+
+    @staticmethod
+    def _existing_rows(cursor) -> dict[tuple[str, int], dict]:
+        cursor.execute(
+            """
+            SELECT source, chunk_index, source_type, chunk_start, chunk_end,
+                   content_hash
+            FROM knowledge_embeddings
+            """
+        )
+        return {
+            (row["source"], row["chunk_index"]): row
+            for row in cursor.fetchall()
+        }
+
+    @staticmethod
+    def _row_from_chunk(chunk: Chunk, model: str, vector: Vector | None = None) -> dict:
+        row = {
+            "source_type": source_type_for_source(chunk.source),
+            "source": chunk.source,
+            "chunk_index": chunk.chunk_index,
+            "chunk_start": chunk.start,
+            "chunk_end": chunk.end,
+            "chunk_content": chunk.text,
+            "content_hash": content_hash(model, chunk.text),
+            "embedding_model": model,
+        }
+        if vector is not None:
+            row["embedding"] = vector_literal(vector)
+        return row
+
+    @staticmethod
+    def _is_unchanged(old_row: dict | None, row: dict) -> bool:
+        return (
+            old_row is not None
+            and old_row["content_hash"] == row["content_hash"]
+            and old_row.get("source_type", row["source_type"]) == row["source_type"]
+            and old_row.get("chunk_start", row["chunk_start"]) == row["chunk_start"]
+            and old_row.get("chunk_end", row["chunk_end"]) == row["chunk_end"]
+        )
+
+    @staticmethod
+    def _apply_rows(connection, cursor, rows: list[dict], existing: dict) -> dict:
+        desired_keys = {(row["source"], row["chunk_index"]) for row in rows}
+        new_chunks = updated_chunks = unchanged_chunks = 0
+
+        for row in rows:
+            key = (row["source"], row["chunk_index"])
+            old_row = existing.get(key)
+            if PgVectorStore._is_unchanged(old_row, row):
+                unchanged_chunks += 1
+                continue
+            cursor.execute(
+                """
+                INSERT INTO knowledge_embeddings
+                    (source_type, source, chunk_index, chunk_start, chunk_end,
+                     chunk_content, content_hash, embedding, embedding_model)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::vector, %s)
+                ON CONFLICT (source, chunk_index) DO UPDATE SET
+                    source_type = EXCLUDED.source_type,
+                    chunk_start = EXCLUDED.chunk_start,
+                    chunk_end = EXCLUDED.chunk_end,
+                    chunk_content = EXCLUDED.chunk_content,
+                    content_hash = EXCLUDED.content_hash,
+                    embedding = EXCLUDED.embedding,
+                    embedding_model = EXCLUDED.embedding_model
+                """,
+                (row["source_type"], row["source"], row["chunk_index"],
+                 row["chunk_start"], row["chunk_end"], row["chunk_content"],
+                 row["content_hash"], row["embedding"], row["embedding_model"]),
+            )
+            if old_row is None:
+                new_chunks += 1
+            else:
+                updated_chunks += 1
+
+        stale = set(existing) - desired_keys
+        for source, chunk_index in stale:
+            cursor.execute(
+                "DELETE FROM knowledge_embeddings "
+                "WHERE source = %s AND chunk_index = %s",
+                (source, chunk_index),
+            )
+        connection.commit()
+        return {
+            "new_chunks": new_chunks,
+            "unchanged_chunks": unchanged_chunks,
+            "updated_chunks": updated_chunks,
+            "deleted_chunks": len(stale),
+        }
 
     @staticmethod
     def _validate_embedding_state(embedding: dict) -> str:
@@ -131,78 +229,15 @@ class PgVectorStore:
         if len(chunks) != len(vectors):
             raise ValueError("Số chunk và số embedding phải bằng nhau.")
 
-        rows = []
-        for chunk, vector in zip(chunks, vectors):
-            rows.append({
-                "source_type": source_type_for_source(chunk.source),
-                "source": chunk.source,
-                "chunk_index": chunk.chunk_index,
-                "chunk_start": chunk.start,
-                "chunk_end": chunk.end,
-                "chunk_content": chunk.text,
-                "content_hash": content_hash(model, chunk.text),
-                "embedding": vector_literal(vector),
-                "embedding_model": model,
-            })
+        rows = [self._row_from_chunk(chunk, model, vector)
+                for chunk, vector in zip(chunks, vectors)]
 
         connection = self._connect()
-        inserted = updated = unchanged = deleted = 0
         try:
             cursor = connection.cursor()
             try:
-                cursor.execute(
-                    "SELECT source, chunk_index, content_hash "
-                    "FROM knowledge_embeddings"
-                )
-                existing = {
-                    (row["source"], row["chunk_index"]): row
-                    for row in cursor.fetchall()
-                }
-                desired_keys = {(row["source"], row["chunk_index"]) for row in rows}
-
-                for row in rows:
-                    key = (row["source"], row["chunk_index"])
-                    old_row = existing.get(key)
-                    if (old_row is not None and
-                            old_row["content_hash"] == row["content_hash"] and
-                            old_row.get("chunk_start", row["chunk_start"]) == row["chunk_start"] and
-                            old_row.get("chunk_end", row["chunk_end"]) == row["chunk_end"] and
-                            old_row.get("source_type", row["source_type"]) == row["source_type"]):
-                        unchanged += 1
-                        continue
-                    cursor.execute(
-                        """
-                        INSERT INTO knowledge_embeddings
-                            (source_type, source, chunk_index, chunk_start, chunk_end,
-                             chunk_content, content_hash, embedding, embedding_model)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s::vector, %s)
-                        ON CONFLICT (source, chunk_index) DO UPDATE SET
-                            source_type = EXCLUDED.source_type,
-                            chunk_start = EXCLUDED.chunk_start,
-                            chunk_end = EXCLUDED.chunk_end,
-                            chunk_content = EXCLUDED.chunk_content,
-                            content_hash = EXCLUDED.content_hash,
-                            embedding = EXCLUDED.embedding,
-                            embedding_model = EXCLUDED.embedding_model
-                        """,
-                        (row["source_type"], row["source"], row["chunk_index"],
-                         row["chunk_start"], row["chunk_end"], row["chunk_content"],
-                         row["content_hash"], row["embedding"], row["embedding_model"]),
-                    )
-                    if key in existing:
-                        updated += 1
-                    else:
-                        inserted += 1
-
-                stale = set(existing) - desired_keys
-                for source, chunk_index in stale:
-                    cursor.execute(
-                        "DELETE FROM knowledge_embeddings "
-                        "WHERE source = %s AND chunk_index = %s",
-                        (source, chunk_index),
-                    )
-                deleted = len(stale)
-                connection.commit()
+                existing = self._existing_rows(cursor)
+                stats = self._apply_rows(connection, cursor, rows, existing)
             except Exception:
                 connection.rollback()
                 raise
@@ -217,8 +252,47 @@ class PgVectorStore:
             ) from exc
         finally:
             connection.close()
-        return {"inserted": inserted, "updated": updated,
-                "unchanged": unchanged, "deleted": deleted}
+        return stats
+
+    def sync_with_embedder(self, chunks: list[Chunk], embedder, embedding: dict) -> dict:
+        """Sync a snapshot while embedding only new or changed chunks."""
+        model = self._validate_embedding_state(embedding)
+        connection = self._connect()
+        try:
+            cursor = connection.cursor()
+            try:
+                existing = self._existing_rows(cursor)
+                pending = []
+                rows = []
+                for chunk in chunks:
+                    row = self._row_from_chunk(chunk, model)
+                    rows.append(row)
+                    key = (row["source"], row["chunk_index"])
+                    if not self._is_unchanged(existing.get(key), row):
+                        pending.append((len(rows) - 1, row))
+
+                vectors = embedder.encode([row["chunk_content"] for _, row in pending])
+                if len(vectors) != len(pending):
+                    raise ValueError("SentenceTransformer trả về sai số lượng embeddings.")
+                for vector, (row_index, row) in zip(vectors, pending):
+                    rows[row_index]["embedding"] = vector_literal(vector)
+
+                stats = self._apply_rows(connection, cursor, rows, existing)
+            except Exception:
+                connection.rollback()
+                raise
+            finally:
+                cursor.close()
+        except Exception as exc:
+            if isinstance(exc, ValueError):
+                raise
+            raise ValueError(
+                "Không ghi được knowledge_embeddings. Hãy kiểm tra migration pgvector "
+                "và cấu hình PostgreSQL."
+            ) from exc
+        finally:
+            connection.close()
+        return stats
 
     # Explicit alias for callers that use the database terminology.
     upsert = sync
@@ -294,11 +368,14 @@ class PgVectorStore:
             connection.close()
 
     def has_data(self) -> bool:
+        return self.count() > 0
+
+    def count(self, model: str | None = None) -> int:
         connection = self._connect()
         try:
             try:
                 cursor = connection.cursor()
-                return self._count(cursor) > 0
+                return self._count(cursor, model)
             except Exception as exc:
                 raise ValueError(
                     "Không kiểm tra được knowledge_embeddings. Hãy kiểm tra migration pgvector."

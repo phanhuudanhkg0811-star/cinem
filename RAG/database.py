@@ -131,8 +131,6 @@ def load_database_documents() -> list[Document]:
     finally:
         connection.close()
 
-    if not documents:
-        raise ValueError(
-            "Database chưa có phim, đánh giá, knowledge documents hoặc pricing để lập chỉ mục."
-        )
+    # An empty database is a valid snapshot for PostgreSQL sync: ingest must
+    # be able to remove stale chunks when all source rows have been deleted.
     return documents
