@@ -85,6 +85,42 @@ class RAGTests(unittest.TestCase):
         self.assertIn("SELECT id, title, category, content, metadata, updated_at", query)
         self.assertIn("NULLIF(BTRIM(content), '') IS NOT NULL", query)
 
+    def test_load_knowledge_documents_supports_all_categories_and_skips_empty(self):
+        categories = ("FAQ", "POLICY", "PRICING_INFO", "THEATER_INFO")
+        rows = [
+            {
+                "id": index,
+                "title": f"Document {category}",
+                "category": category,
+                "content": f"Nội dung {category}",
+                "metadata": {},
+                "updated_at": "2026-12-03T10:00:00+07:00",
+            }
+            for index, category in enumerate(categories, 1)
+        ]
+        rows.append({
+            "id": 99,
+            "title": "Empty document",
+            "category": "FAQ",
+            "content": "   ",
+            "metadata": {},
+            "updated_at": "2026-12-03T10:00:00+07:00",
+        })
+        cursor = Mock()
+        cursor.fetchall.return_value = rows
+
+        documents = load_knowledge_documents(cursor)
+
+        self.assertEqual(len(documents), 4)
+        self.assertEqual({category for category in categories}, {
+            document.text.splitlines()[1].split(": ", 1)[1] for document in documents
+        })
+        self.assertEqual(
+            [document.source for document in documents],
+            [f"database:knowledge_documents/{index}" for index in range(1, 5)],
+        )
+        self.assertNotIn("Empty document", "\n".join(document.text for document in documents))
+
     def test_chunk_offsets_overlap_and_stable_ids(self):
         text = "Đặt vé xem phim tại rạp. " * 20
         chunks = split_documents([Document(text, "policy.txt")], 70, 15)
@@ -132,6 +168,33 @@ class RAGTests(unittest.TestCase):
         self.assertEqual(summary["review_documents"], 1)
         self.assertEqual(summary["knowledge_documents"], 1)
         self.assertNotIn("movies_and_reviews", summary)
+        self.assertEqual(
+            [chunk.source for chunk in VectorStore.load(self.index).chunks],
+            ["database:movies/1", "database:movie_reviews/2", "database:knowledge_documents/5"],
+        )
+
+    def test_reingest_updates_and_removes_knowledge_documents(self):
+        initial_documents = [
+            Document("FAQ nội dung cũ", "database:knowledge_documents/5"),
+            Document("Chính sách còn tồn tại", "database:knowledge_documents/6"),
+        ]
+        updated_documents = [
+            Document("FAQ nội dung mới", "database:knowledge_documents/5"),
+        ]
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0], [0.0, 1.0]]
+        with patch("RAG.pipeline.load_database_documents", return_value=initial_documents):
+            self.pipeline.ingest()
+
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        with patch("RAG.pipeline.load_database_documents", return_value=updated_documents):
+            self.pipeline.ingest()
+
+        chunks = VectorStore.load(self.index).chunks
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(chunks[0].source, "database:knowledge_documents/5")
+        self.assertIn("FAQ nội dung mới", chunks[0].text)
+        self.assertNotIn("FAQ nội dung cũ", chunks[0].text)
+        self.assertNotIn("knowledge_documents/6", [chunk.source for chunk in chunks])
 
     def test_no_match_does_not_call_gemini(self):
         self.seed()
@@ -221,7 +284,9 @@ class RAGTests(unittest.TestCase):
         pipeline = RAGPipeline(self.index, api_key="")
         with patch("RAG.embeddings.load_sentence_model", return_value=encoder), \
                 patch("RAG.gemini.urlopen", side_effect=AssertionError("Must stay local")):
-            pipeline.ingest(self.data)
+            with patch.object(GeminiClient, "generate") as generate:
+                pipeline.ingest(self.data)
+                generate.assert_not_called()
             encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
             with self.assertRaisesRegex(ValueError, "Thiếu GEMINI_API_KEY"):
                 pipeline.ask("phim")

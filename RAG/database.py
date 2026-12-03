@@ -39,10 +39,13 @@ def load_knowledge_documents(cursor) -> list[Document]:
 
     documents = []
     for row in cursor.fetchall():
+        content = row["content"]
+        if not content or not content.strip():
+            continue
         text = (
             f"Tiêu đề: {row['title']}\n"
             f"Loại thông tin: {row['category']}\n\n"
-            f"Nội dung:\n{row['content']}"
+            f"Nội dung:\n{content}"
         )
         documents.append(Document(text, f"database:knowledge_documents/{row['id']}"))
     return documents
