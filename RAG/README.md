@@ -76,6 +76,13 @@ Chỉ số trung bình được truy vấn từ database để giữ đúng giá
 để tìm mô tả và nội dung nhận xét theo ý nghĩa; không thay thế phép tính SQL cho
 các câu hỏi cần số liệu chính xác như đếm đánh giá hoặc tính trung bình.
 
+## Knowledge documents
+
+Khi ingest từ PostgreSQL, mỗi dòng hợp lệ trong `knowledge_documents` được chuyển
+thành một Document gồm tiêu đề, loại thông tin và nội dung. Metadata không được
+đưa trực tiếp vào text embedding; nguồn ổn định có dạng
+`database:knowledge_documents/{id}`.
+
 ## Hỏi đáp
 
 ```bash
