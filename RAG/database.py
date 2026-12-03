@@ -3,6 +3,7 @@
 import os
 
 from .documents import Document
+from .pricing import load_pricing_documents
 
 
 def _connection_settings() -> dict:
@@ -121,11 +122,17 @@ def load_database_documents() -> list[Document]:
                 )
                 documents.append(Document(text, f"database:movie_reviews/{row['id']}"))
             documents.extend(load_knowledge_documents(cursor))
+            documents.extend(load_pricing_documents(cursor))
     except psycopg.Error as exc:
-        raise ValueError(f"Không đọc được dữ liệu phim/review/knowledge documents từ PostgreSQL: {exc}") from exc
+        raise ValueError(
+            "Không đọc được dữ liệu phim/review/knowledge documents/pricing từ PostgreSQL: "
+            + str(exc)
+        ) from exc
     finally:
         connection.close()
 
     if not documents:
-        raise ValueError("Database chưa có phim, đánh giá hoặc knowledge documents để lập chỉ mục.")
+        raise ValueError(
+            "Database chưa có phim, đánh giá, knowledge documents hoặc pricing để lập chỉ mục."
+        )
     return documents

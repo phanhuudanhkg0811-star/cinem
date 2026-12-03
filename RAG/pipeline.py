@@ -16,6 +16,8 @@ def _document_counts(documents: list[Document]) -> dict[str, int]:
         "movie_documents": 0,
         "review_documents": 0,
         "knowledge_documents": 0,
+        "pricing_base_documents": 0,
+        "pricing_rule_documents": 0,
     }
     for document in documents:
         if document.source.startswith("database:movies/"):
@@ -24,6 +26,10 @@ def _document_counts(documents: list[Document]) -> dict[str, int]:
             counts["review_documents"] += 1
         elif document.source.startswith("database:knowledge_documents/"):
             counts["knowledge_documents"] += 1
+        elif document.source.startswith("database:pricing_base_matrix/"):
+            counts["pricing_base_documents"] += 1
+        elif document.source.startswith("database:pricing_rules/"):
+            counts["pricing_rule_documents"] += 1
     return counts
 
 
