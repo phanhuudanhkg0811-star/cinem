@@ -8,6 +8,7 @@ from .citations import normalize_citation_groups, validate_citations
 from .database import load_database_documents
 from .documents import Document, load_documents, split_documents
 from .embeddings import SentenceTransformerEmbedder
+from .errors import RagUnavailableError
 from .gemini import GeminiClient
 from .live import LiveDataOrchestrator
 from .router import IntentRouter, clarification_text
@@ -76,36 +77,17 @@ def _friendly_source_label(hit: SearchHit) -> str:
 
 def _select_retrieval_hits(store: PgVectorStore, query, top_k: int,
                            min_score: float, model: str) -> list[SearchHit]:
-    candidate_k = max(
-        config.RETRIEVAL_MAX_TOP_K,
-        top_k * config.RETRIEVAL_CANDIDATE_MULTIPLIER,
+    # One store call returns at most RETRIEVAL_MAX_CHUNKS_PER_SOURCE hits for
+    # each source type, so a dense source cannot crowd out the others.
+    hits = store.search(
+        query,
+        top_k=config.RETRIEVAL_MAX_CHUNKS_PER_SOURCE,
+        min_score=min_score,
+        source_types=config.RETRIEVAL_SOURCE_TYPES,
+        model=model,
     )
-    selected: list[SearchHit] = []
-    seen_chunks: set[tuple[str, int]] = set()
-
-    # Search each allowed source independently so one dense source cannot
-    # consume the entire candidate pool before source caps are applied.
-    for source_type in config.RETRIEVAL_SOURCE_TYPES:
-        source_hits = store.search(
-            query,
-            top_k=candidate_k,
-            min_score=min_score,
-            source_types=[source_type],
-            model=model,
-        )
-        source_count = 0
-        for hit in sorted(source_hits, key=lambda item: (-item.score, item.chunk_id)):
-            key = (hit.source, hit.chunk_index)
-            if key in seen_chunks:
-                continue
-            seen_chunks.add(key)
-            selected.append(hit)
-            source_count += 1
-            if source_count >= config.RETRIEVAL_MAX_CHUNKS_PER_SOURCE:
-                break
-
-    selected.sort(key=lambda item: (-item.score, item.source, item.chunk_index))
-    return selected[:min(top_k, config.RETRIEVAL_MAX_TOP_K)]
+    hits = sorted(hits, key=lambda item: (-item.score, item.source, item.chunk_index))
+    return hits[:top_k]
 
 
 def _format_retrieval_hits(hits: list[SearchHit], max_context_chars: int,
@@ -206,131 +188,46 @@ class RAGPipeline:
                     static_sources, static_context = _format_retrieval_hits(
                         static_hits, max_context_chars, len(live_sources) + 1
                     )
-                except ValueError:
+                except (ValueError, RagUnavailableError):
+                    # Live facts are still useful without the static part.
                     static_sources, static_context = [], ""
                 live_sources.extend(static_sources)
                 if static_context:
                     context = f"{context}\n\n{static_context}"
             try:
                 answer = normalize_citation_groups(
-                    self.client.generate(chat_model, question, context)
+                    self.client.generate(chat_model, question, context, live=True)
                 )
                 citation_check = validate_citations(answer, len(live_sources))
                 if not citation_check.valid:
                     raise RuntimeError("Gemini trả về citation không hợp lệ.")
             except (ValueError, RuntimeError):
-                # Backend facts remain usable when Gemini is unavailable.
+                # Backend facts remain usable when Gemini is unavailable or
+                # returns citations outside the final context.
                 answer = live_result.fallback_answer
+            if live_result.notes:
+                # Parts of a multi-part question that still need input.
+                answer = " ".join([answer, *live_result.notes])
             return {"question": question, "answer": answer, "sources": live_sources}
-        hits = _select_retrieval_hits(
-            self.store, query, top_k, min_score, config.EMBED_MODEL
-        )
-        context_entries = []
-        remaining = max_context_chars
-        for hit in hits:
-            if remaining <= 0:
-                break
-            text = hit.text[:remaining]
-            if not text:
-                break
-            remaining -= len(text)
-            context_entries.append((hit, text))
-
-        sources = []
-        context_parts = []
-        for citation, (hit, text) in enumerate(context_entries, start=1):
-            source_type = _hit_source_type(hit)
-            label = _friendly_source_label(hit)
-            sources.append({
-                "citation": citation,
-                "source_type": source_type,
-                "source": hit.source,
-                "label": label,
-                "chunk_id": hit.chunk_id,
-                "chunk_index": hit.chunk_index,
-                "chunk_start": hit.chunk_start,
-                "chunk_end": hit.chunk_end,
-                "score": round(hit.score, 6),
-                "text": text,
-                # Keep the old offset names for existing clients.
-                "start": hit.chunk_start,
-                "end": hit.chunk_start + len(text),
-            })
-            context_parts.append(
-                f"[{citation}]\n"
-                f"Loại nguồn: {source_type}\n"
-                f"Nguồn: {hit.source}\n"
-                f"Nhãn: {label}\n"
-                f"Nội dung: {text}"
-            )
-
-        if not context_entries:
-            answer = config.NO_EVIDENCE
-        else:
-            context = "\n\n".join(context_parts)
-            answer = normalize_citation_groups(
-                self.client.generate(chat_model, question, context)
-            )
-            citation_check = validate_citations(answer, len(sources))
-            if not citation_check.valid:
-                # Never expose an answer that cites a source outside the final
-                # context, or presents factual content without a citation.
-                LOGGER.warning(
-                    "Gemini answer rejected by citation guard: %s",
-                    ", ".join(citation_check.errors),
-                )
-                answer = config.NO_EVIDENCE
-                sources = []
-        return {"question": question, "answer": answer, "sources": sources}
+        return self._answer_static(question, query, top_k, min_score, chat_model, max_context_chars)
 
     def _answer_static(self, question: str, query, top_k: int, min_score: float,
                        chat_model: str, max_context_chars: int) -> dict:
         hits = _select_retrieval_hits(self.store, query, top_k, min_score, config.EMBED_MODEL)
-        context_entries = []
-        remaining = max_context_chars
-        for hit in hits:
-            if remaining <= 0:
-                break
-            text = hit.text[:remaining]
-            if not text:
-                break
-            remaining -= len(text)
-            context_entries.append((hit, text))
-        sources = []
-        context_parts = []
-        for citation, (hit, text) in enumerate(context_entries, start=1):
-            source_type = _hit_source_type(hit)
-            label = _friendly_source_label(hit)
-            sources.append({
-                "citation": citation,
-                "source_type": source_type,
-                "source": hit.source,
-                "label": label,
-                "chunk_id": hit.chunk_id,
-                "chunk_index": hit.chunk_index,
-                "chunk_start": hit.chunk_start,
-                "chunk_end": hit.chunk_end,
-                "score": round(hit.score, 6),
-                "text": text,
-                "start": hit.chunk_start,
-                "end": hit.chunk_start + len(text),
-            })
-            context_parts.append(
-                f"[{citation}]\nLoại nguồn: {source_type}\nNguồn: {hit.source}\n"
-                f"Nhãn: {label}\nNội dung: {text}"
-            )
+        sources, context = _format_retrieval_hits(hits, max_context_chars)
         if not sources:
             return {"question": question, "answer": config.NO_EVIDENCE, "sources": []}
-        answer = normalize_citation_groups(
-            self.client.generate(chat_model, question, "\n\n".join(context_parts))
-        )
+        answer = normalize_citation_groups(self.client.generate(chat_model, question, context))
         citation_check = validate_citations(answer, len(sources))
         if not citation_check.valid:
+            # Never expose an answer that cites a source outside the final
+            # context, or presents factual content without a citation.
+            LOGGER.warning(
+                "Gemini answer rejected by citation guard: %s",
+                ", ".join(citation_check.errors),
+            )
             return {"question": question, "answer": config.NO_EVIDENCE, "sources": []}
         return {"question": question, "answer": answer, "sources": sources}
-
-    def has_data(self) -> bool:
-        return self.store.has_data()
 
     def chunk_count(self) -> int:
         return self.store.count()

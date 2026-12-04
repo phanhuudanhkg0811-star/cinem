@@ -6,6 +6,8 @@ import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .errors import RagUnavailableError
+
 
 SYSTEM_PROMPT = (
     "Bạn là trợ lý tra cứu dữ liệu Cinem. Trả lời bằng tiếng Việt, ngắn gọn 1–3 câu "
@@ -53,7 +55,7 @@ class GeminiClient:
             os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", "")
         )
         if not key.strip():
-            raise ValueError("Thiếu GEMINI_API_KEY trong RAG/.env, cinem/.env hoặc môi trường shell.")
+            raise RagUnavailableError("Thiếu GEMINI_API_KEY trong RAG/.env, cinem/.env hoặc môi trường shell.")
         request = Request(
             f"{self.BASE_URL}/{endpoint}",
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -92,8 +94,10 @@ class GeminiClient:
             raise RuntimeError("Phản hồi Gemini không hợp lệ.")
         return result
 
-    def generate(self, model: str, question: str, context: str) -> str:
-        system_prompt = LIVE_SYSTEM_PROMPT if "LIVE_API_CONTEXT" in context else SYSTEM_PROMPT
+    def generate(self, model: str, question: str, context: str, live: bool = False) -> str:
+        # The caller states the mode: sniffing the context would let retrieved
+        # text (a review, a document) switch the system prompt.
+        system_prompt = LIVE_SYSTEM_PROMPT if live else SYSTEM_PROMPT
         result = self.post(f"{self.model_name(model)}:generateContent", {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{

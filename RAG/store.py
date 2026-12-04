@@ -9,6 +9,7 @@ from . import config
 from .database import _connection_settings
 from .documents import Chunk
 from .embeddings import Vector
+from .errors import RagUnavailableError
 
 PGVECTOR_DIMENSIONS = 384
 
@@ -104,7 +105,7 @@ def _connect_postgres():
         import psycopg
         from psycopg.rows import dict_row
     except ImportError as exc:
-        raise ValueError(
+        raise RagUnavailableError(
             "Kết nối PostgreSQL cần cài: python -m pip install -r RAG/requirements.txt"
         ) from exc
 
@@ -115,24 +116,33 @@ def _connect_postgres():
                                    application_name="cinem-rag", row_factory=dict_row)
         return psycopg.connect(**settings, row_factory=dict_row)
     except psycopg.Error as exc:
-        raise ValueError(f"Không kết nối được PostgreSQL cho RAG: {exc}") from exc
+        raise RagUnavailableError(f"Không kết nối được PostgreSQL cho RAG: {exc}") from exc
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    parts = []
+    for part in str(version).split("."):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        if not digits:
+            break
+        parts.append(int(digits))
+    return tuple(parts)
 
 
 class PgVectorStore:
     """Store chunks and normalized embeddings in PostgreSQL with pgvector."""
 
-    dimensions = PGVECTOR_DIMENSIONS
-
     def __init__(self, connect_factory: Callable | None = None):
         self._connect_factory = connect_factory or _connect_postgres
+        self._iterative_scan: bool | None = None
 
     def _connect(self):
         try:
             return self._connect_factory()
-        except ValueError:
+        except RagUnavailableError:
             raise
         except Exception as exc:
-            raise ValueError(
+            raise RagUnavailableError(
                 "Không kết nối được PostgreSQL cho RAG. Hãy kiểm tra "
                 "RAG_DATABASE_URL hoặc POSTGRES_* và trạng thái database."
             ) from exc
@@ -245,37 +255,6 @@ class PgVectorStore:
             raise ValueError("Embedding E5 phải dùng prompt 'query: ' và 'passage: '.")
         return model
 
-    def sync(self, chunks: list[Chunk], vectors: list[Vector], embedding: dict) -> dict:
-        """Upsert a complete snapshot and remove chunks absent from that snapshot."""
-        model = self._validate_embedding_state(embedding)
-        if len(chunks) != len(vectors):
-            raise ValueError("Số chunk và số embedding phải bằng nhau.")
-
-        rows = [self._row_from_chunk(chunk, model, vector)
-                for chunk, vector in zip(chunks, vectors)]
-
-        connection = self._connect()
-        try:
-            cursor = connection.cursor()
-            try:
-                existing = self._existing_rows(cursor)
-                stats = self._apply_rows(connection, cursor, rows, existing)
-            except Exception:
-                connection.rollback()
-                raise
-            finally:
-                cursor.close()
-        except Exception as exc:
-            if isinstance(exc, ValueError):
-                raise
-            raise ValueError(
-                "Không ghi được knowledge_embeddings. Hãy kiểm tra migration pgvector "
-                "và cấu hình PostgreSQL."
-            ) from exc
-        finally:
-            connection.close()
-        return stats
-
     def sync_with_embedder(self, chunks: list[Chunk], embedder, embedding: dict) -> dict:
         """Sync a snapshot while embedding only new or changed chunks."""
         model = self._validate_embedding_state(embedding)
@@ -306,18 +285,15 @@ class PgVectorStore:
             finally:
                 cursor.close()
         except Exception as exc:
-            if isinstance(exc, ValueError):
+            if isinstance(exc, (ValueError, RagUnavailableError)):
                 raise
-            raise ValueError(
+            raise RagUnavailableError(
                 "Không ghi được knowledge_embeddings. Hãy kiểm tra migration pgvector "
                 "và cấu hình PostgreSQL."
             ) from exc
         finally:
             connection.close()
         return stats
-
-    # Explicit alias for callers that use the database terminology.
-    upsert = sync
 
     @staticmethod
     def _count(cursor, model: str | None = None) -> int:
@@ -331,10 +307,37 @@ class PgVectorStore:
         row = cursor.fetchone()
         return int(row["count"] if isinstance(row, dict) else row[0])
 
+    def _supports_iterative_scan(self, cursor) -> bool:
+        """pgvector >= 0.8 can keep scanning HNSW until filtered rows are found."""
+        if self._iterative_scan is None:
+            cursor.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+            row = cursor.fetchone()
+            self._iterative_scan = _version_tuple(row["extversion"] if row else "") >= (0, 8)
+        return self._iterative_scan
+
+    def _raise_if_not_ingested(self, cursor, model: str) -> None:
+        # Only checked when a search finds nothing, to keep COUNT(*) off the
+        # hot path of every question.
+        if self._count(cursor) == 0:
+            raise RagUnavailableError(
+                "knowledge_embeddings chưa có dữ liệu ingest. "
+                "Hãy chạy 'python -m RAG ingest' trước."
+            )
+        if self._count(cursor, model) == 0:
+            raise RagUnavailableError(
+                f"Chưa có embedding cho model '{model}'. Hãy ingest lại."
+            )
+
     def search(self, query: Vector | list[float], top_k: int = config.RETRIEVAL_DEFAULT_TOP_K,
                min_score: float = config.RETRIEVAL_DEFAULT_MIN_SCORE,
                source_types: list[str] | tuple[str, ...] | None = None,
                model: str = config.EMBED_MODEL) -> list[SearchHit]:
+        """Return chunks with cosine similarity >= min_score, best first.
+
+        Without source_types, top_k applies to the whole index. With
+        source_types, top_k applies to each source type, so one dense type
+        cannot crowd out the others; all types are read in one round trip.
+        """
         if top_k < 1 or not math.isfinite(min_score) or not 0 <= min_score <= 1:
             raise ValueError("Cần top_k > 0 và 0 <= min_score <= 1.")
         if source_types is not None:
@@ -348,80 +351,70 @@ class PgVectorStore:
                 )
         else:
             normalized_source_types = None
-        query_literal = vector_literal(query)
+
+        # Named parameters are sent once even though the vector is reused by
+        # every branch.
+        params: dict[str, object] = {
+            "query": vector_literal(query), "model": model,
+            "min_score": min_score, "limit": top_k,
+        }
+        branch = (
+            "(SELECT source_type, source, chunk_index, chunk_content, chunk_start, chunk_end, "
+            "1 - (embedding <=> %(query)s::vector) AS score "
+            "FROM knowledge_embeddings "
+            "WHERE embedding_model = %(model)s "
+            "AND 1 - (embedding <=> %(query)s::vector) >= %(min_score)s{type_filter} "
+            "ORDER BY embedding <=> %(query)s::vector LIMIT %(limit)s)"
+        )
+        if normalized_source_types is None:
+            sql = branch.format(type_filter="")
+        else:
+            branches = []
+            for index, source_type in enumerate(normalized_source_types):
+                params[f"type_{index}"] = source_type
+                branches.append(branch.format(type_filter=f" AND source_type = %(type_{index})s"))
+            sql = " UNION ALL ".join(branches)
+
         connection = self._connect()
         try:
             cursor = connection.cursor()
             try:
-                total = self._count(cursor)
-                if total == 0:
-                    raise ValueError(
-                        "knowledge_embeddings chưa có dữ liệu ingest. "
-                        "Hãy chạy 'python -m RAG ingest' trước."
-                    )
-                matching = self._count(cursor, model)
-                if matching == 0:
-                    raise ValueError(
-                        f"Chưa có embedding cho model '{model}'. Hãy ingest lại."
-                    )
-                score_expression = "1 - (embedding <=> %s::vector)"
-                where_parts = [
-                    "embedding_model = %s",
-                    f"{score_expression} >= %s",
-                ]
-                params: list[object] = [query_literal, model, query_literal, min_score]
-                if normalized_source_types is not None:
-                    placeholders = ", ".join("%s" for _ in normalized_source_types)
-                    where_parts.append(f"source_type IN ({placeholders})")
-                    params.extend(normalized_source_types)
-                params.extend([query_literal, top_k])
-                cursor.execute(
-                    f"""
-                    SELECT source_type, source, chunk_index, chunk_content,
-                           chunk_start, chunk_end, {score_expression} AS score
-                    FROM knowledge_embeddings
-                    WHERE {' AND '.join(where_parts)}
-                    ORDER BY embedding <=> %s::vector
-                    LIMIT %s
-                    """,
-                    tuple(params),
-                )
+                if self._supports_iterative_scan(cursor):
+                    # Without this, HNSW filters after reading ef_search rows
+                    # and a small source type can come back empty.
+                    cursor.execute("SET LOCAL hnsw.iterative_scan = strict_order")
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
+                if not rows:
+                    self._raise_if_not_ingested(cursor, model)
                 hits = []
-                seen_chunks = set()
-                for row in cursor.fetchall():
+                for row in rows:
                     score = float(row["score"])
                     if score < min_score:
                         continue
                     text = row["chunk_content"]
                     source = row["source"]
                     start = int(row["chunk_start"])
-                    end = int(row["chunk_end"])
                     chunk_index = int(row["chunk_index"])
-                    chunk_key = (source, chunk_index)
-                    if chunk_key in seen_chunks:
-                        continue
-                    seen_chunks.add(chunk_key)
                     chunk_hash_key = f"{source}\0{start}\0{text}"
                     chunk = Chunk(
                         hashlib.sha256(chunk_hash_key.encode("utf-8")).hexdigest()[:20],
-                        text, source, start, end, chunk_index,
+                        text, source, start, int(row["chunk_end"]), chunk_index,
                     )
                     source_type = row.get("source_type") or source_type_for_source(source)
                     hits.append(SearchHit(chunk, score, source_type))
+                hits.sort(key=lambda hit: (-hit.score, hit.source, hit.chunk_index))
                 return hits
             finally:
                 cursor.close()
-        except ValueError:
+        except (ValueError, RagUnavailableError):
             raise
         except Exception as exc:
-            raise ValueError(
+            raise RagUnavailableError(
                 "Không tìm kiếm được knowledge_embeddings. Hãy kiểm tra migration pgvector."
             ) from exc
         finally:
             connection.close()
-
-    def has_data(self) -> bool:
-        return self.count() > 0
 
     def count(self, model: str | None = None) -> int:
         connection = self._connect()
@@ -430,7 +423,7 @@ class PgVectorStore:
                 cursor = connection.cursor()
                 return self._count(cursor, model)
             except Exception as exc:
-                raise ValueError(
+                raise RagUnavailableError(
                     "Không kiểm tra được knowledge_embeddings. Hãy kiểm tra migration pgvector."
                 ) from exc
             finally:
