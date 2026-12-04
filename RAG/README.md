@@ -209,11 +209,11 @@ for source in result["sources"]:
 
 Kết quả có `question`, `answer`, `sources`. Mỗi nguồn có số trích dẫn,
 ID đoạn, đường dẫn, văn bản, khoảng ký tự `[start:end]` và điểm cosine.
-`--min-score` mặc định `0.1`; điểm là độ tương đồng, không phải xác suất đúng.
+`--min-score` mặc định `0.45`; điểm là độ tương đồng, không phải xác suất đúng.
 Không có đoạn đạt ngưỡng thì trả thông báo thiếu dữ liệu và không gọi LLM.
 `--max-context-chars` mặc định `6000`, giới hạn tổng văn bản nguồn đưa vào câu trả lời.
 Ngưỡng tương đồng cần điều chỉnh theo dữ liệu; LLM vẫn cần được kiểm tra với nguồn.
-Điểm cosine E5 thường khá cao ngay cả giữa đoạn ít liên quan, nên ngưỡng `0.1`
+Điểm cosine E5 thường khá cao ngay cả giữa đoạn ít liên quan, nên ngưỡng `0.45`
 không đủ để xác định câu hỏi có thể trả lời hay không; cần hiệu chỉnh trên bộ câu hỏi
 thực tế và kiểm tra nội dung nguồn.
 `chat` tra cứu từng câu độc lập, chưa lưu lịch sử hội thoại.
@@ -222,6 +222,31 @@ thực tế và kiểm tra nội dung nguồn.
 `knowledge_embeddings`. Truy vấn dùng cosine `<=>` và lọc theo `embedding_model`.
 Unit test dùng fake store cho pipeline và mock connection cho `PgVectorStore`; không
 phụ thuộc vào file vector cục bộ.
+
+### Kiểm tra citation
+
+Sau khi Gemini trả lời, pipeline kiểm tra mọi citation dạng `[n]` với danh sách
+nguồn cuối cùng đã gửi trong context. Citation sai định dạng, nằm ngoài khoảng
+`[1]` đến `[N]`, hoặc câu trả lời có nguồn nhưng không có citation đều bị loại.
+Một citation được phép xuất hiện lại nếu cùng nguồn hỗ trợ nhiều câu; các chunk
+trùng nhau vẫn bị loại trước khi đánh số citation. Khi citation không hợp lệ, API
+trả thông báo thiếu dữ liệu và `sources: []`, vì vậy Gemini không thể làm xuất
+hiện nguồn giả như `[99]` trong kết quả cuối.
+
+Các kịch bản tối thiểu cần kiểm tra:
+
+- `Con 10 tuổi xem Exhuma được không?` → `MOVIE` và `KNOWLEDGE`.
+- `Ghế VIP phòng IMAX bao nhiêu tiền và vì sao?` → `PRICING` và `KNOWLEDGE`.
+- `Khán giả khen chê phim Mai thế nào?` → ưu tiên `REVIEW`.
+- `Mã QR không quét được thì sao?` → `KNOWLEDGE` và citation đúng FAQ.
+- Câu hỏi không có dữ liệu → `sources: []`, không gọi Gemini.
+- Gemini giả lập trả `[5]` khi chỉ có 2 nguồn → kết quả an toàn, `sources: []`.
+
+Chạy toàn bộ test bằng:
+
+```bash
+python -m unittest discover -s RAG/tests -v
+```
 
 ## Các file Python
 
@@ -233,6 +258,7 @@ phụ thuộc vào file vector cục bộ.
 | `pricing.py` | Chuyển bảng giá Backend thành Document có source ổn định |
 | `embeddings.py` | SentenceTransformer local, cache model, kiểm tra token |
 | `store.py` | `PgVectorStore` với pgvector/HNSW |
+| `citations.py` | Kiểm tra citation của câu trả lời với nguồn cuối cùng |
 | `gemini.py` | HTTP client Gemini chỉ sinh câu trả lời |
 | `pipeline.py` | Điều phối ingest, hỏi đáp và nguồn trích dẫn |
 | `__main__.py` | CLI `ingest`, `ask`, `chat` |
@@ -247,3 +273,15 @@ python -m unittest discover -s RAG/tests -v
 Unit tests không tải model, không gọi mạng; SentenceTransformer và Gemini được
 mock. Có kiểm tra ingest chạy local không gọi Gemini, hỏi đáp cần API key,
 và Gemini nhận đúng các đoạn nguồn được truy xuất.
+
+## Retrieval contract
+
+Retrieval chỉ dùng các nhóm `MOVIE`, `REVIEW`, `KNOWLEDGE`, `PRICING` và `FILE`.
+`top_k` là số chunk cuối cùng đưa vào Gemini; tối đa 6 chunk và tối đa 2 chunk
+cho mỗi nhóm nguồn. Chunk dưới `min_score` mặc định `0.45` bị loại, chunk trùng
+`(source, chunk_index)` chỉ giữ một lần. Suất chiếu và ghế trống không phải nguồn RAG.
+
+Pipeline lấy candidate riêng theo từng nhóm nguồn, áp dụng giới hạn đa dạng, gộp,
+xếp hạng lại theo score, cắt theo `max_context_chars`, rồi mới đánh số citation.
+API response giữ metadata kỹ thuật (`source_type`, `source`, `chunk_index`,
+`chunk_start`, `chunk_end`, `score`, `text`) và thêm `label` thân thiện cho frontend.
