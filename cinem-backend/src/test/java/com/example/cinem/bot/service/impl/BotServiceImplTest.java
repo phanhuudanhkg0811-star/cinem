@@ -78,10 +78,46 @@ class BotServiceImplTest {
             assertThatThrownBy(() -> service.ask(new BotChatRequest("Phim nao hay?", 4)))
                     .isInstanceOf(ResponseStatusException.class)
                     .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
-                            .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+                            .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE))
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getReason())
+                            .doesNotContain("Chua co chi muc RAG"));
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    @DisplayName("UC06: ask() returns only the RAG validation message on 400")
+    void ask_ragServer400_returnsValidationMessageOnly() throws Exception {
+        HttpServer server = startRagServer(400, "{\"error\":\"top_k không hợp lệ.\"}");
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            BotServiceImpl service = new BotServiceImpl(new ObjectMapper(), baseUrl, 5000);
+
+            assertThatThrownBy(() -> service.ask(new BotChatRequest("Phim nao hay?", 4)))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException error = (ResponseStatusException) ex;
+                        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(error.getReason()).isEqualTo("top_k không hợp lệ.");
+                    });
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static HttpServer startRagServer(int status, String body) throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/ask", exchange -> {
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
+            exchange.sendResponseHeaders(status, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+        server.start();
+        return server;
     }
 
     @Test
