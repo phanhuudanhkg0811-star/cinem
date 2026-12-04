@@ -205,13 +205,6 @@ INSERT INTO movie_genres (movie_id, genre_id) VALUES
 -- --------------------------------------------------------------------
 -- 6. MOVIE REVIEWS & AI SUMMARIES (TheaterCatalog & CustomerEngagement)
 -- --------------------------------------------------------------------
-INSERT INTO movie_reviews (movie_id, user_id, rating_stars, review_text, is_verified_buyer, sentiment_score) VALUES
-    (1, 4, 5, 'Hình ảnh IMAX sắc nét choáng ngợp, âm thanh Hans Zimmer rung chuyển cả rạp. Một kiệt tác điện ảnh sci-fi xuất sắc nhất năm!', TRUE, 0.95),
-    (1, 5, 5, 'Denis Villeneuve đã làm quá tốt. Diễn xuất của Timothée Chalamet và Zendaya cực kỳ thuyết phục.', TRUE, 0.92),
-    (2, 4, 4, 'Cốt truyện Hakodate phá án kịch tính, màn đấu kiếm giữa Heiji và Kaito Kid rất mãn nhãn.', TRUE, 0.82),
-    (3, 5, 5, 'Phim xúc động, khắc họa chân thực thân phận phụ nữ và những áp lực gia đình. Diễn xuất Phương Anh Đào chạm đến trái tim.', TRUE, 0.88),
-    (4, 4, 5, 'Yếu tố phong thủy và tâm linh Hàn Quốc được làm rất tỉ mỉ, không khí rùng rợn đến nghẹt thở.', TRUE, 0.89);
-
 INSERT INTO review_ai_summaries (movie_id, summary_text, pros_cons_json, total_analyzed_reviews) VALUES
     (
         1,
