@@ -97,6 +97,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/v1/public/pricing/quote", "/api/v1/public/pricing/quote")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/movies/**", "/v1/showtimes/**", "/v1/rooms/**").permitAll()
                         .anyRequest().authenticated()
                 )
