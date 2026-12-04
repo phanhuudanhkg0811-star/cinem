@@ -2,9 +2,16 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import logging
 
 from . import config
+from .errors import RagUnavailableError
 from .pipeline import RAGPipeline
+
+
+LOGGER = logging.getLogger(__name__)
+UNAVAILABLE_MESSAGE = "CinemBot tạm thời chưa sẵn sàng. Bạn vui lòng thử lại sau."
+FAILURE_MESSAGE = "CinemBot gặp lỗi khi tạo câu trả lời. Bạn vui lòng thử lại sau."
 
 
 def make_handler(pipeline: RAGPipeline):
@@ -21,8 +28,9 @@ def make_handler(pipeline: RAGPipeline):
             if self.path.rstrip("/") == "/health":
                 try:
                     chunk_count = pipeline.chunk_count()
-                except (OSError, RuntimeError, ValueError) as exc:
-                    self._send_json(503, {"status": "error", "error": str(exc)})
+                except (OSError, RuntimeError, ValueError):
+                    LOGGER.exception("RAG health check failed")
+                    self._send_json(503, {"status": "error", "error": UNAVAILABLE_MESSAGE})
                     return
                 self._send_json(200 if chunk_count > 0 else 503, {
                     "status": "ok" if chunk_count > 0 else "not_ready",
@@ -82,10 +90,15 @@ def make_handler(pipeline: RAGPipeline):
                     return
                 result = pipeline.ask(question, top_k=top_k, min_score=min_score)
                 self._send_json(200, result)
+            except RagUnavailableError:
+                # Details (hosts, users, configuration) stay in the server log.
+                LOGGER.exception("RAG dependency unavailable")
+                self._send_json(503, {"error": UNAVAILABLE_MESSAGE})
             except ValueError as exc:
                 self._send_json(400, {"error": str(exc)})
-            except (OSError, RuntimeError) as exc:
-                self._send_json(502, {"error": str(exc)})
+            except (OSError, RuntimeError):
+                LOGGER.exception("RAG answer generation failed")
+                self._send_json(502, {"error": FAILURE_MESSAGE})
 
         def log_message(self, format: str, *args) -> None:
             # Keep server output concise; errors still surface via HTTP status.

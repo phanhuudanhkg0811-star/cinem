@@ -3,6 +3,7 @@
 import os
 
 from .documents import Document
+from .errors import RagUnavailableError
 from .pricing import load_pricing_documents
 
 
@@ -14,7 +15,7 @@ def _connection_settings() -> dict:
     required = ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD")
     missing = [name for name in required if not os.getenv(name)]
     if missing:
-        raise ValueError(
+        raise RagUnavailableError(
             "Thiếu cấu hình PostgreSQL trong .env: " + ", ".join(missing)
             + ". Hoặc đặt RAG_DATABASE_URL."
         )
@@ -58,7 +59,7 @@ def load_database_documents() -> list[Document]:
         import psycopg
         from psycopg.rows import dict_row
     except ImportError as exc:
-        raise ValueError("Kết nối PostgreSQL cần cài: python -m pip install -r RAG/requirements.txt") from exc
+        raise RagUnavailableError("Kết nối PostgreSQL cần cài: python -m pip install -r RAG/requirements.txt") from exc
 
     settings = _connection_settings()
     try:
@@ -68,7 +69,7 @@ def load_database_documents() -> list[Document]:
         else:
             connection = psycopg.connect(**settings, row_factory=dict_row)
     except psycopg.Error as exc:
-        raise ValueError(f"Không kết nối được PostgreSQL: {exc}") from exc
+        raise RagUnavailableError(f"Không kết nối được PostgreSQL: {exc}") from exc
 
     documents = []
     try:
@@ -124,7 +125,7 @@ def load_database_documents() -> list[Document]:
             documents.extend(load_knowledge_documents(cursor))
             documents.extend(load_pricing_documents(cursor))
     except psycopg.Error as exc:
-        raise ValueError(
+        raise RagUnavailableError(
             "Không đọc được dữ liệu phim/review/knowledge documents/pricing từ PostgreSQL: "
             + str(exc)
         ) from exc
