@@ -17,6 +17,33 @@ PGVECTOR_DIMENSIONS = 384
 class SearchHit:
     chunk: Chunk
     score: float
+    source_type: str = ""
+
+    # Keep the existing nested Chunk API available while exposing the flat
+    # retrieval contract to callers.
+    @property
+    def source(self) -> str:
+        return self.chunk.source
+
+    @property
+    def chunk_index(self) -> int:
+        return self.chunk.chunk_index
+
+    @property
+    def chunk_start(self) -> int:
+        return self.chunk.start
+
+    @property
+    def chunk_end(self) -> int:
+        return self.chunk.end
+
+    @property
+    def text(self) -> str:
+        return self.chunk.text
+
+    @property
+    def chunk_id(self) -> str:
+        return self.chunk.id
 
 
 SOURCE_TYPE_PREFIXES = (
@@ -304,10 +331,23 @@ class PgVectorStore:
         row = cursor.fetchone()
         return int(row["count"] if isinstance(row, dict) else row[0])
 
-    def search(self, query: Vector | list[float], top_k: int = 4,
-               min_score: float = 0.1, model: str = config.EMBED_MODEL) -> list[SearchHit]:
+    def search(self, query: Vector | list[float], top_k: int = config.RETRIEVAL_DEFAULT_TOP_K,
+               min_score: float = config.RETRIEVAL_DEFAULT_MIN_SCORE,
+               source_types: list[str] | tuple[str, ...] | None = None,
+               model: str = config.EMBED_MODEL) -> list[SearchHit]:
         if top_k < 1 or not math.isfinite(min_score) or not 0 <= min_score <= 1:
             raise ValueError("Cần top_k > 0 và 0 <= min_score <= 1.")
+        if source_types is not None:
+            if isinstance(source_types, str):
+                source_types = [source_types]
+            normalized_source_types = tuple(dict.fromkeys(source_types))
+            invalid_source_types = set(normalized_source_types) - set(config.RETRIEVAL_SOURCE_TYPES)
+            if not normalized_source_types or invalid_source_types:
+                raise ValueError(
+                    "source_types must be one of: " + ", ".join(config.RETRIEVAL_SOURCE_TYPES)
+                )
+        else:
+            normalized_source_types = None
         query_literal = vector_literal(query)
         connection = self._connect()
         try:
@@ -324,18 +364,30 @@ class PgVectorStore:
                     raise ValueError(
                         f"Chưa có embedding cho model '{model}'. Hãy ingest lại."
                     )
+                score_expression = "1 - (embedding <=> %s::vector)"
+                where_parts = [
+                    "embedding_model = %s",
+                    f"{score_expression} >= %s",
+                ]
+                params: list[object] = [query_literal, model, query_literal, min_score]
+                if normalized_source_types is not None:
+                    placeholders = ", ".join("%s" for _ in normalized_source_types)
+                    where_parts.append(f"source_type IN ({placeholders})")
+                    params.extend(normalized_source_types)
+                params.extend([query_literal, top_k])
                 cursor.execute(
-                    """
-                    SELECT source, chunk_index, chunk_content, chunk_start, chunk_end,
-                           1 - (embedding <=> %s::vector) AS score
+                    f"""
+                    SELECT source_type, source, chunk_index, chunk_content,
+                           chunk_start, chunk_end, {score_expression} AS score
                     FROM knowledge_embeddings
-                    WHERE embedding_model = %s
+                    WHERE {' AND '.join(where_parts)}
                     ORDER BY embedding <=> %s::vector
                     LIMIT %s
                     """,
-                    (query_literal, model, query_literal, top_k),
+                    tuple(params),
                 )
                 hits = []
+                seen_chunks = set()
                 for row in cursor.fetchall():
                     score = float(row["score"])
                     if score < min_score:
@@ -344,12 +396,18 @@ class PgVectorStore:
                     source = row["source"]
                     start = int(row["chunk_start"])
                     end = int(row["chunk_end"])
-                    chunk_key = f"{source}\0{start}\0{text}"
+                    chunk_index = int(row["chunk_index"])
+                    chunk_key = (source, chunk_index)
+                    if chunk_key in seen_chunks:
+                        continue
+                    seen_chunks.add(chunk_key)
+                    chunk_hash_key = f"{source}\0{start}\0{text}"
                     chunk = Chunk(
-                        hashlib.sha256(chunk_key.encode("utf-8")).hexdigest()[:20],
-                        text, source, start, end, int(row["chunk_index"]),
+                        hashlib.sha256(chunk_hash_key.encode("utf-8")).hexdigest()[:20],
+                        text, source, start, end, chunk_index,
                     )
-                    hits.append(SearchHit(chunk, score))
+                    source_type = row.get("source_type") or source_type_for_source(source)
+                    hits.append(SearchHit(chunk, score, source_type))
                 return hits
             finally:
                 cursor.close()

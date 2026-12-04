@@ -13,9 +13,10 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
 from RAG.__main__ import build_parser, main
+from RAG.citations import normalize_citation_groups, validate_citations
 from RAG.config import CHAT_MODEL, EMBED_MODEL, NO_EVIDENCE, load_env
 from RAG.database import load_knowledge_documents
-from RAG.documents import Document, load_documents, split_documents
+from RAG.documents import Chunk, Document, load_documents, split_documents
 from RAG.embeddings import load_sentence_model
 from RAG.gemini import GeminiClient
 from RAG.pipeline import RAGPipeline
@@ -61,7 +62,7 @@ class FakePgVectorStore:
         return {"new_chunks": new, "unchanged_chunks": unchanged,
                 "updated_chunks": updated, "deleted_chunks": len(stale)}
 
-    def search(self, query, top_k=4, min_score=0.1, model=EMBED_MODEL):
+    def search(self, query, top_k=4, min_score=0.1, source_types=None, model=EMBED_MODEL):
         if top_k < 1 or not 0 <= min_score <= 1:
             raise ValueError("Cần top_k > 0 và 0 <= min_score <= 1.")
         if not self.rows:
@@ -73,10 +74,13 @@ class FakePgVectorStore:
         for chunk, vector, _, row_model in self.rows.values():
             if row_model != model:
                 continue
+            source_type = source_type_for_source(chunk.source)
+            if source_types is not None and source_type not in source_types:
+                continue
             score = sum(weight * vector.get(term, 0) for term, weight in query.items())
             score = max(-1.0, min(1.0, score))
             if score > 0 and score >= min_score:
-                hits.append(SearchHit(chunk, score))
+                hits.append(SearchHit(chunk, score, source_type))
         return sorted(hits, key=lambda hit: (-hit.score, hit.chunk.id))[:top_k]
 
     def has_data(self):
@@ -619,6 +623,7 @@ class RAGTests(unittest.TestCase):
 
             def fetchall(self):
                 return [{
+                    "source_type": "KNOWLEDGE",
                     "source": "database:knowledge_documents/5",
                     "chunk_index": 0,
                     "chunk_content": "FAQ content",
@@ -642,13 +647,19 @@ class RAGTests(unittest.TestCase):
 
         connection = Connection()
         store = PgVectorStore(connect_factory=lambda: connection)
-        hits = store.search(unit, top_k=2, model=EMBED_MODEL)
+        hits = store.search(unit, top_k=2, min_score=0.9,
+                            source_types=["KNOWLEDGE"], model=EMBED_MODEL)
 
         self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].source_type, "KNOWLEDGE")
         self.assertEqual(hits[0].chunk.source, "database:knowledge_documents/5")
+        self.assertEqual(hits[0].source, "database:knowledge_documents/5")
+        self.assertEqual(hits[0].text, "FAQ content")
         search_query = connection.cursor_instance.calls[-1][0]
         self.assertIn("embedding <=>", search_query)
         self.assertIn("WHERE embedding_model = %s", search_query)
+        self.assertIn("source_type IN", search_query)
+        self.assertIn("KNOWLEDGE", connection.cursor_instance.calls[-1][1])
 
     def test_pgvector_store_rejects_non_384_vectors(self):
         with self.assertRaisesRegex(ValueError, "384"):
@@ -693,6 +704,86 @@ class RAGTests(unittest.TestCase):
         self.assertEqual(result["sources"], [])
         generate.assert_not_called()
 
+    def test_citation_validator_rejects_invalid_references(self):
+        self.assertTrue(validate_citations("Thông tin [1] và [2].", 2).valid)
+        self.assertFalse(validate_citations("Thông tin [5].", 2).valid)
+        self.assertFalse(validate_citations("Thông tin [0].", 2).valid)
+        self.assertTrue(validate_citations("Thông tin [1]. Chi tiết thêm [1].", 2).valid)
+        self.assertTrue(validate_citations("Thông tin [1, 2].", 2).valid)
+        self.assertEqual(normalize_citation_groups("Thông tin [1, 2]."), "Thông tin [1] [2].")
+        self.assertFalse(validate_citations("Thông tin [abc].", 2).valid)
+        self.assertFalse(validate_citations("Thông tin chưa có citation.", 2).valid)
+        self.assertFalse(validate_citations("Thông tin [1].", 0).valid)
+
+    def test_pipeline_drops_answer_when_gemini_citation_is_invalid(self):
+        self.seed()
+        self.pipeline.ingest(self.data)
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        with patch.object(GeminiClient, "generate", return_value="Thông tin sai [99]."):
+            result = self.pipeline.ask("phim")
+        self.assertEqual(result["answer"], NO_EVIDENCE)
+        self.assertEqual(result["sources"], [])
+
+    def test_required_retrieval_scenarios_return_expected_source_types(self):
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        scenarios = {
+            "Con 10 tuổi xem Exhuma được không?": {
+                "types": {"MOVIE", "KNOWLEDGE"},
+                "order": ["MOVIE", "KNOWLEDGE"],
+                "answer": "Exhuma được phân loại T18 [1]. Quy định độ tuổi được áp dụng theo phân loại phim [2].",
+            },
+            "Ghế VIP phòng IMAX bao nhiêu tiền và vì sao?": {
+                "types": {"PRICING", "KNOWLEDGE"},
+                "order": ["PRICING", "KNOWLEDGE"],
+                "answer": "Ghế VIP phòng IMAX có giá theo bảng giá hiện hành [1]. Mức giá này tuân theo quy tắc áp dụng của rạp [2].",
+            },
+            "Khán giả khen chê phim Mai thế nào?": {
+                "types": {"REVIEW"},
+                "order": ["REVIEW"],
+                "answer": "Khán giả khen diễn xuất và nhịp phim, đồng thời có một số ý kiến trái chiều [1].",
+            },
+            "Mã QR không quét được thì sao?": {
+                "types": {"KNOWLEDGE"},
+                "order": ["KNOWLEDGE"],
+                "answer": "Bạn có thể mở lại mã vé điện tử hoặc liên hệ quầy hỗ trợ [1].",
+            },
+        }
+
+        def make_hit(source_type, index):
+            source = f"database:{source_type.lower()}/{index}"
+            prefix = {
+                "MOVIE": "Phim: Quật Mộ Trùng Ma (Exhuma)",
+                "REVIEW": "Đánh giá phim: Mai",
+                "KNOWLEDGE": "Tiêu đề: Mã QR không quét được thì sao?",
+                "PRICING": "Loại dữ liệu: Giá ghế IMAX VIP",
+            }[source_type]
+            text = f"{prefix}\nNội dung kiểm thử"
+            chunk = Chunk(source, text, source, 0, len(text), 0)
+            return SearchHit(chunk, 0.92 - index / 100, source_type)
+
+        for question, expected in scenarios.items():
+            hits = [make_hit(source_type, index)
+                    for index, source_type in enumerate(expected["order"], 1)]
+            with patch("RAG.pipeline._select_retrieval_hits", return_value=hits), \
+                    patch.object(GeminiClient, "generate", return_value=expected["answer"]):
+                result = self.pipeline.ask(question)
+            self.assertEqual({source["source_type"] for source in result["sources"]}, expected["types"])
+            self.assertTrue(result["sources"])
+            self.assertEqual(
+                [source["citation"] for source in result["sources"]],
+                list(range(1, len(result["sources"]) + 1)),
+            )
+
+    def test_required_no_data_scenario_returns_empty_sources(self):
+        self.seed()
+        self.pipeline.ingest(self.data)
+        self.encoder.encode.return_value.tolist.return_value = [[-1.0, -1.0]]
+        with patch.object(GeminiClient, "generate") as generate:
+            result = self.pipeline.ask("Câu hỏi không có dữ liệu")
+        self.assertEqual(result["answer"], NO_EVIDENCE)
+        self.assertEqual(result["sources"], [])
+        generate.assert_not_called()
+
     def test_search_ranks_dense_vectors_and_applies_threshold(self):
         self.seed()
         self.pipeline.ingest(self.data)
@@ -704,6 +795,57 @@ class RAGTests(unittest.TestCase):
         self.assertAlmostEqual(result["sources"][0]["score"], 0.8)
         result = self.pipeline.ask("phim", min_score=0.9)
         self.assertEqual(result["sources"], [])
+
+    def test_pipeline_applies_source_caps_and_assigns_final_citations(self):
+        class CandidateStore:
+            def __init__(self):
+                self.hits = []
+                definitions = [
+                    ("MOVIE", "movie-1", "Phim: Alpha\nMo ta Alpha", 0.90),
+                    ("MOVIE", "movie-2", "Phim: Beta\nMo ta Beta", 0.89),
+                    ("MOVIE", "movie-3", "Phim: Gamma\nMo ta Gamma", 0.88),
+                    ("REVIEW", "review-1", "Danh gia phim: Alpha\nRat hay", 0.87),
+                    ("KNOWLEDGE", "knowledge-1", "Tieu de: Quy dinh\nNoi dung", 0.86),
+                    ("KNOWLEDGE", "knowledge-2", "Tieu de: FAQ\nNoi dung", 0.85),
+                    ("PRICING", "pricing-1", "Loai du lieu: Gia co so\n90.000", 0.84),
+                ]
+                for source_type, source, text, score in definitions:
+                    chunk = Chunk(source, text, source, 0, len(text), 0)
+                    self.hits.append(SearchHit(chunk, score, source_type))
+
+            def search(self, query, top_k=4, min_score=0.1,
+                       source_types=None, model=EMBED_MODEL):
+                allowed = set(source_types) if source_types is not None else None
+                return [
+                    hit for hit in self.hits
+                    if (allowed is None or hit.source_type in allowed)
+                    and hit.score >= min_score
+                ][:top_k]
+
+        pipeline = RAGPipeline(store=CandidateStore())
+        self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
+        with patch.object(GeminiClient, "generate", return_value="Tra loi [1].") as generate:
+            result = pipeline.ask("phim va gia", top_k=6, min_score=0.45)
+
+        self.assertEqual(len(result["sources"]), 6)
+        self.assertEqual([source["citation"] for source in result["sources"]], list(range(1, 7)))
+        counts = {}
+        for source in result["sources"]:
+            counts[source["source_type"]] = counts.get(source["source_type"], 0) + 1
+            self.assertIn("chunk_index", source)
+            self.assertIn("chunk_start", source)
+            self.assertIn("chunk_end", source)
+            self.assertIn("label", source)
+        self.assertLessEqual(max(counts.values()), 2)
+        scores = [source["score"] for source in result["sources"]]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+        context = generate.call_args.args[2]
+        self.assertIn("[1]", context)
+        self.assertIn("MOVIE", context)
+
+    def test_pipeline_rejects_top_k_above_contract_limit(self):
+        with self.assertRaises(ValueError):
+            self.pipeline.ask("phim", top_k=7)
 
     def test_reingest_removes_deleted_data_and_failed_ingest_preserves_store(self):
         self.seed()
