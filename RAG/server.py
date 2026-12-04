@@ -3,6 +3,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 
+from . import config
 from .pipeline import RAGPipeline
 
 
@@ -11,7 +12,7 @@ def make_handler(pipeline: RAGPipeline):
         def _send_json(self, status: int, payload: dict) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -63,16 +64,22 @@ def make_handler(pipeline: RAGPipeline):
                 self._send_json(400, {"error": "Câu hỏi không được để trống."})
                 return
 
-            top_k = data.get("top_k", 4)
-            min_score = data.get("min_score", 0.1)
+            top_k = data.get("top_k", config.RETRIEVAL_DEFAULT_TOP_K)
+            min_score = data.get("min_score", config.RETRIEVAL_DEFAULT_MIN_SCORE)
             try:
-                top_k = max(1, min(10, int(top_k)))
+                top_k = int(top_k)
                 min_score = float(min_score)
             except (TypeError, ValueError):
                 self._send_json(400, {"error": "top_k hoặc min_score không hợp lệ."})
                 return
 
             try:
+                if not 1 <= top_k <= config.RETRIEVAL_MAX_TOP_K or not 0 <= min_score <= 1:
+                    self._send_json(400, {
+                        "error": f"top_k phải nằm trong khoảng 1-{config.RETRIEVAL_MAX_TOP_K} "
+                                 "và min_score trong khoảng 0-1."
+                    })
+                    return
                 if not pipeline.has_data():
                     self._send_json(503, {
                         "error": "Chưa có dữ liệu RAG. Hãy chạy 'python -m RAG ingest' trước."

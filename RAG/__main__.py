@@ -26,8 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve_cmd.add_argument("--port", type=int, default=8001)
     for command in (ask, chat):
         command.add_argument("--chat-model", default=config.CHAT_MODEL)
-        command.add_argument("--top-k", type=int, default=4)
-        command.add_argument("--min-score", type=float, default=0.1)
+        command.add_argument("--top-k", type=int, default=config.RETRIEVAL_DEFAULT_TOP_K)
+        command.add_argument("--min-score", type=float, default=config.RETRIEVAL_DEFAULT_MIN_SCORE)
         command.add_argument("--max-context-chars", type=int, default=6000)
         command.add_argument("--json", action="store_true", help="Xuất kết quả dạng JSON")
     return parser
@@ -39,7 +39,7 @@ def display(result: dict, as_json: bool) -> None:
         return
     print(result["answer"])
     for source in result["sources"]:
-        print(f"  [{source['citation']}] {source['source']} "
+        print(f"  [{source['citation']}] {source.get('label', source['source'])} "
               f"(ký tự {source['start']}:{source['end']}, score={source['score']:.3f})")
 
 
