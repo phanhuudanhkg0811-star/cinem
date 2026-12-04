@@ -287,11 +287,21 @@ Table knowledge_documents {
 
 Table knowledge_embeddings {
   id bigint [pk, increment]
-  document_id bigint [not null]
+  source_type varchar(20) [not null, note: 'MOVIE, REVIEW, KNOWLEDGE, PRICING, FILE']
+  source varchar(255) [not null]
+  chunk_index int [not null]
+  chunk_start int [not null]
+  chunk_end int [not null]
   chunk_content text [not null]
-  embedding text [note: 'vector(768) Google Gemini embedding']
-  metadata jsonb
+  content_hash char(64) [not null, note: 'SHA-256(model + chunk content)']
+  embedding vector(384) [not null, note: 'Normalized multilingual-e5-small vector']
+  embedding_model varchar(100) [not null]
   created_at timestamptz [default: `now()`]
+
+  indexes {
+    (source, chunk_index) [unique]
+    embedding [type: hnsw, note: 'vector_cosine_ops']
+  }
 }
 
 // --------------------------------------------------------------------
@@ -384,8 +394,6 @@ Ref: review_ai_summaries.movie_id - movies.id [delete: cascade]
 Ref: loyalty_accounts.user_id - users.id [delete: cascade]
 Ref: loyalty_transactions.user_id > loyalty_accounts.user_id [delete: cascade]
 Ref: loyalty_transactions.booking_order_id > booking_orders.id
-
-Ref: knowledge_embeddings.document_id > knowledge_documents.id [delete: cascade]
 
 // --------------------------------------------------------------------
 // 6 BOUNDED CONTEXT TABLE GROUPS (SAD v2.0)

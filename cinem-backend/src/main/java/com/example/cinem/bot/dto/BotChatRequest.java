@@ -11,7 +11,7 @@ public record BotChatRequest(
     String question,
 
     @Min(value = 1, message = "topK tối thiểu là 1")
-    @Max(value = 10, message = "topK tối đa là 10")
+    @Max(value = 6, message = "topK tối đa là 6")
     Integer topK
 ) {
 }

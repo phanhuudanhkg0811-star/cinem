@@ -205,13 +205,6 @@ INSERT INTO movie_genres (movie_id, genre_id) VALUES
 -- --------------------------------------------------------------------
 -- 6. MOVIE REVIEWS & AI SUMMARIES (TheaterCatalog & CustomerEngagement)
 -- --------------------------------------------------------------------
-INSERT INTO movie_reviews (movie_id, user_id, rating_stars, review_text, is_verified_buyer, sentiment_score) VALUES
-    (1, 4, 5, 'Hình ảnh IMAX sắc nét choáng ngợp, âm thanh Hans Zimmer rung chuyển cả rạp. Một kiệt tác điện ảnh sci-fi xuất sắc nhất năm!', TRUE, 0.95),
-    (1, 5, 5, 'Denis Villeneuve đã làm quá tốt. Diễn xuất của Timothée Chalamet và Zendaya cực kỳ thuyết phục.', TRUE, 0.92),
-    (2, 4, 4, 'Cốt truyện Hakodate phá án kịch tính, màn đấu kiếm giữa Heiji và Kaito Kid rất mãn nhãn.', TRUE, 0.82),
-    (3, 5, 5, 'Phim xúc động, khắc họa chân thực thân phận phụ nữ và những áp lực gia đình. Diễn xuất Phương Anh Đào chạm đến trái tim.', TRUE, 0.88),
-    (4, 4, 5, 'Yếu tố phong thủy và tâm linh Hàn Quốc được làm rất tỉ mỉ, không khí rùng rợn đến nghẹt thở.', TRUE, 0.89);
-
 INSERT INTO review_ai_summaries (movie_id, summary_text, pros_cons_json, total_analyzed_reviews) VALUES
     (
         1,
@@ -438,6 +431,76 @@ Nhân viên soát vé có quyền kiểm tra giấy tờ tùy thân (CCCD, thẻ
         'THEATER_INFO',
         'Phòng chiếu IMAX Laser tại Cinem Cineplex (72 Lê Thánh Tôn, Quận 1) được trang bị hệ thống máy chiếu Laser 4K thế hệ mới nhất, mang lại độ tương phản sắc nét gấp đôi chuẩn thường và âm thanh đa kênh 12-channel sống động chân thực từng chi tiết.',
         '{"updated": "2026-11-05"}'::jsonb
+    ),
+    (
+        5,
+        'Sau khi thanh toán thành công, nhận vé ở đâu?',
+        'FAQ',
+        'Sau khi thanh toán thành công, hệ thống tạo vé điện tử kèm mã vé và mã QR. Nếu đơn hàng có địa chỉ email, vé sẽ được gửi tới địa chỉ đó. Thành viên đã đăng nhập có thể xem lại đơn hàng trong mục Vé của tôi; khi cần tra cứu, hãy chuẩn bị mã đơn hàng bắt đầu bằng CNM-.',
+        '{"updated": "2026-12-02", "source": "backend-verified", "scope": "ticketing"}'::jsonb
+    ),
+    (
+        6,
+        'Mã QR không quét được thì sao?',
+        'FAQ',
+        'Nếu mã QR không quét được, hãy đưa mã vé cho nhân viên tại cửa phòng chiếu. Backend có luồng check-in thủ công bằng mã vé để nhân viên hỗ trợ thay cho việc quét QR. Mã QR hợp lệ phải khớp với vé, suất chiếu và ghế tương ứng.',
+        '{"updated": "2026-12-02", "source": "backend-verified", "scope": "ticketing"}'::jsonb
+    ),
+    (
+        7,
+        'Đặt vé nhóm như thế nào?',
+        'FAQ',
+        'Khi đặt vé nhóm, hệ thống có thể tự tìm từ 2 đến 8 ghế liền nhau trong cùng một hàng. Bạn có thể chọn loại ghế ưu tiên và yêu cầu hệ thống giữ ghế trong lúc tiếp tục thanh toán. Nếu không tìm được cụm ghế phù hợp, hãy giảm số lượng ghế hoặc chọn suất chiếu khác.',
+        '{"updated": "2026-12-02", "source": "backend-verified", "scope": "group-booking"}'::jsonb
+    ),
+    (
+        8,
+        'Ghế đã chọn được giữ trong bao lâu?',
+        'FAQ',
+        'Ghế được giữ tạm thời trên hệ thống trong 5 phút. Nếu không hoàn tất quy trình đặt vé trong thời gian này, khóa ghế sẽ hết hạn và ghế có thể được khách hàng khác chọn. Ghế đã bán sẽ được kiểm tra riêng trong cơ sở dữ liệu và không thể đặt trùng.',
+        '{"updated": "2026-12-02", "source": "backend-verified", "scope": "seat-lock"}'::jsonb
+    ),
+    (
+        9,
+        'Thanh toán thất bại thì sao?',
+        'FAQ',
+        'Khi giao dịch thanh toán thất bại hoặc bị hủy, đơn hàng được đánh dấu PAYMENT_FAILED. Các vé tạm thời của đơn bị xóa, khóa ghế được giải phóng và đơn bắp nước liên quan bị hủy. Bạn cần thực hiện lại quy trình đặt vé và thanh toán nếu vẫn muốn mua vé.',
+        '{"updated": "2026-12-02", "source": "backend-verified", "scope": "payment"}'::jsonb
+    ),
+    (
+        10,
+        'Khi nào có thể soát vé?',
+        'FAQ',
+        'Nhân viên có thể soát vé từ 30 phút trước giờ bắt đầu suất chiếu đến 20 phút sau giờ bắt đầu. Vé phải là vé đã phát hành, đơn hàng đã thanh toán và chưa được sử dụng. Hệ thống từ chối mã QR không hợp lệ, vé đã soát, vé chưa thanh toán hoặc suất chiếu đã bị hủy.',
+        '{"updated": "2026-12-02", "source": "backend-verified", "scope": "check-in"}'::jsonb
+    ),
+    (
+        11,
+        'Giá vé được tính như thế nào?',
+        'PRICING_INFO',
+        'Giá vé bắt đầu từ giá cơ sở của suất chiếu. Hệ thống điều chỉnh giá theo loại ghế dựa trên bảng giá cơ sở của từng loại phòng, sau đó áp dụng các quy tắc giá đang có hiệu lực theo khung giờ, ngày trong tuần, ngày lễ hoặc loại khách hàng. Quy tắc có thể là một khoản tiền cố định hoặc một tỷ lệ phần trăm. Giá cuối cùng được làm tròn đến đơn vị 1.000 đồng và không thấp hơn 0 đồng.',
+        '{"updated": "2026-12-03", "source": "backend-verified", "scope": "pricing"}'::jsonb
+    ),
+    (
+        12,
+        'Giá Standard, VIP và Sweetbox khác nhau thế nào?',
+        'PRICING_INFO',
+        'Hệ thống lưu bảng giá cơ sở theo loại phòng 2D, 3D và IMAX, đồng thời phân biệt ghế Standard, VIP và Sweetbox. Ghế Standard là mốc tham chiếu; VIP và Sweetbox được tính theo phần chênh lệch của loại ghế trong bảng giá hiện hành. Vì quản trị viên có thể cập nhật bảng giá, không nên coi một mức tiền cố định trong tài liệu này là giá bán cuối cùng.',
+        '{"updated": "2026-12-03", "source": "backend-verified", "scope": "pricing"}'::jsonb
+    ),
+    (
+        13,
+        'Phụ thu và ưu đãi được áp dụng ra sao?',
+        'PRICING_INFO',
+        'Các quy tắc giá đang hoạt động được kiểm tra theo điều kiện của chúng, gồm loại phòng, loại ghế, khung giờ, ngày trong tuần, ngày lễ, khoảng thời gian hiệu lực và loại khách hàng. Hệ thống chọn quy tắc phù hợp có độ ưu tiên cao nhất trong từng nhóm quy tắc. Quy tắc theo khách hàng được tính là giảm giá; các nhóm quy tắc khác được tính là phụ thu. Mức tiền thực tế cần lấy từ bảng giá và quy tắc đang hoạt động tại thời điểm đặt vé.',
+        '{"updated": "2026-12-03", "source": "backend-verified", "scope": "pricing"}'::jsonb
+    ),
+    (
+        14,
+        'Thứ 3 có luôn được giảm giá không?',
+        'PRICING_INFO',
+        'Hệ thống không mặc định giảm giá vào thứ 3. Ưu đãi theo ngày trong tuần chỉ được áp dụng khi quản trị viên tạo và kích hoạt một quy tắc giá phù hợp. Vì vậy, hãy kiểm tra quy tắc giá hiện hành thay vì mặc định rằng mọi thứ 3 đều được giảm.',
+        '{"updated": "2026-12-03", "source": "backend-verified", "scope": "pricing"}'::jsonb
     );
 
 SELECT setval('knowledge_documents_id_seq', (SELECT MAX(id) FROM knowledge_documents));

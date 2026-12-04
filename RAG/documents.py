@@ -24,6 +24,7 @@ class Chunk:
     source: str
     start: int
     end: int
+    chunk_index: int = 0
 
 
 def _record_text(value: object) -> str:
@@ -93,6 +94,7 @@ def split_documents(documents: list[Document], size: int = 1000, overlap: int = 
     chunks = []
     for document in documents:
         start = 0
+        document_chunk_index = 0
         while start < len(document.text):
             end = min(start + size, len(document.text))
             if end < len(document.text):
@@ -105,7 +107,9 @@ def split_documents(documents: list[Document], size: int = 1000, overlap: int = 
             if text.strip():
                 key = f"{document.source}\0{start}\0{text}"
                 chunk_id = hashlib.sha256(key.encode()).hexdigest()[:20]
-                chunks.append(Chunk(chunk_id, text, document.source, start, end))
+                chunks.append(Chunk(chunk_id, text, document.source, start, end,
+                                    document_chunk_index))
+                document_chunk_index += 1
             if end == len(document.text):
                 break
             start = max(start + 1, end - overlap)

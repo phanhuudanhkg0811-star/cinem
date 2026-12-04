@@ -2,28 +2,41 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-from pathlib import Path
-import threading
+import logging
 
 from . import config
+from .errors import RagUnavailableError
 from .pipeline import RAGPipeline
 
 
-def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
+LOGGER = logging.getLogger(__name__)
+UNAVAILABLE_MESSAGE = "CinemBot tạm thời chưa sẵn sàng. Bạn vui lòng thử lại sau."
+FAILURE_MESSAGE = "CinemBot gặp lỗi khi tạo câu trả lời. Bạn vui lòng thử lại sau."
+
+
+def make_handler(pipeline: RAGPipeline):
     class RAGRequestHandler(BaseHTTPRequestHandler):
         def _send_json(self, status: int, payload: dict) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
         def do_GET(self) -> None:
             if self.path.rstrip("/") == "/health":
-                self._send_json(200, {
-                    "status": "ok",
-                    "index_exists": pipeline.index_path.exists()
+                try:
+                    chunk_count = pipeline.chunk_count()
+                except (OSError, RuntimeError, ValueError):
+                    LOGGER.exception("RAG health check failed")
+                    self._send_json(503, {"status": "error", "error": UNAVAILABLE_MESSAGE})
+                    return
+                self._send_json(200 if chunk_count > 0 else 503, {
+                    "status": "ok" if chunk_count > 0 else "not_ready",
+                    "store": "pgvector",
+                    "has_data": chunk_count > 0,
+                    "chunk_count": chunk_count,
                 })
                 return
             self._send_json(404, {"error": "Không tìm thấy endpoint."})
@@ -59,33 +72,33 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
                 self._send_json(400, {"error": "Câu hỏi không được để trống."})
                 return
 
-            top_k = data.get("top_k", 4)
-            min_score = data.get("min_score", 0.1)
+            top_k = data.get("top_k", config.RETRIEVAL_DEFAULT_TOP_K)
+            min_score = data.get("min_score", config.RETRIEVAL_DEFAULT_MIN_SCORE)
             try:
-                top_k = max(1, min(10, int(top_k)))
+                top_k = int(top_k)
                 min_score = float(min_score)
             except (TypeError, ValueError):
                 self._send_json(400, {"error": "top_k hoặc min_score không hợp lệ."})
                 return
 
-            if not pipeline.index_path.exists():
-                self._send_json(503, {
-                    "error": "Chưa có chỉ mục RAG. Hãy chạy 'python -m RAG ingest' trước."
-                })
-                return
-
             try:
-                with lock:
-                    result = pipeline.ask(question, top_k=top_k, min_score=min_score)
+                if not 1 <= top_k <= config.RETRIEVAL_MAX_TOP_K or not 0 <= min_score <= 1:
+                    self._send_json(400, {
+                        "error": f"top_k phải nằm trong khoảng 1-{config.RETRIEVAL_MAX_TOP_K} "
+                                 "và min_score trong khoảng 0-1."
+                    })
+                    return
+                result = pipeline.ask(question, top_k=top_k, min_score=min_score)
                 self._send_json(200, result)
-            except FileNotFoundError:
-                self._send_json(503, {
-                    "error": "Chưa có chỉ mục RAG. Hãy chạy 'python -m RAG ingest' trước."
-                })
+            except RagUnavailableError:
+                # Details (hosts, users, configuration) stay in the server log.
+                LOGGER.exception("RAG dependency unavailable")
+                self._send_json(503, {"error": UNAVAILABLE_MESSAGE})
             except ValueError as exc:
                 self._send_json(400, {"error": str(exc)})
-            except (OSError, RuntimeError) as exc:
-                self._send_json(502, {"error": str(exc)})
+            except (OSError, RuntimeError):
+                LOGGER.exception("RAG answer generation failed")
+                self._send_json(502, {"error": FAILURE_MESSAGE})
 
         def log_message(self, format: str, *args) -> None:
             # Keep server output concise; errors still surface via HTTP status.
@@ -94,12 +107,10 @@ def make_handler(pipeline: RAGPipeline, lock: threading.Lock):
     return RAGRequestHandler
 
 
-def serve(index_path: Path = config.DEFAULT_INDEX, host: str = "127.0.0.1",
-          port: int = 8001) -> None:
-    pipeline = RAGPipeline(index_path)
-    lock = threading.Lock()
-    server = ThreadingHTTPServer((host, port), make_handler(pipeline, lock))
-    print(f"RAG HTTP server đang chạy tại http://{host}:{port} (index={pipeline.index_path})")
+def serve(host: str = "127.0.0.1", port: int = 8001) -> None:
+    pipeline = RAGPipeline()
+    server = ThreadingHTTPServer((host, port), make_handler(pipeline))
+    print(f"RAG HTTP server đang chạy tại http://{host}:{port} (store=postgresql:knowledge_embeddings)")
     try:
         server.serve_forever()
     finally:

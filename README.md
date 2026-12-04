@@ -14,7 +14,7 @@ Current release: **R0.5 – Beta (`v0.5-beta`)**.
 | **Backend**         | Spring Boot (Java 21, Maven Wrapper)         | 4.1.1            | REST API on port `8080`, context path `/api`, endpoints under `/v1/…` |
 | **Database**        | PostgreSQL                                   | 16 (alpine)      | Port `5433` on the host, database `cinem_db`                          |
 | **Cache & Locks**   | Redis                                        | 7.x              | Seat holds with a 300-second (5-minute) TTL, port `6379`              |
-| **CinemBot (RAG)**  | Python service (`RAG/`)                      | Python 3.10+     | `multilingual-e5-small` embeddings, in-memory vector index, port `8001` |
+| **CinemBot (RAG)**  | Python service (`RAG/`)                      | Python 3.10+     | `multilingual-e5-small` embeddings, PostgreSQL/pgvector HNSW store, port `8001` |
 | **AI Engine**       | Google Gemini API                            | 2.5 Flash / 3.5 Flash-Lite | `gemini-2.5-flash`: review summaries (UC07); `gemini-3.5-flash-lite`: CinemBot answers (UC06) |
 | **Payment**         | VNPAY sandbox + internal mock payment page   | –                | MoMo and VietQR are simulated by the mock page in R0.5                |
 | **Orchestration**   | Docker & Docker Compose                      | Latest           | PostgreSQL, Redis, backend and frontend containers                    |
@@ -102,13 +102,15 @@ python -m venv RAG/.venv
 source RAG/.venv/bin/activate          # Windows: RAG\.venv\Scripts\activate
 python -m pip install -r RAG/requirements.txt
 
-python -m RAG ingest                   # Build the index from movies & reviews in PostgreSQL
+python -m RAG ingest                   # Sync movies, reviews, knowledge & pricing into PostgreSQL/pgvector
 python -m RAG serve                    # HTTP API on 127.0.0.1:8001 (GET /health, POST /ask)
 ```
 
 - The backend calls the service at `RAG_BASE_URL` (default `http://localhost:8001`).
 - When the backend runs **inside Docker**, set `RAG_BASE_URL=http://host.docker.internal:8001` in `.env` and start the service with `python -m RAG serve --host 0.0.0.0`.
-- `GEMINI_API_KEY` is read from `RAG/.env` or `.env`. Re-run `ingest` after the movie or review data changes.
+- `GEMINI_API_KEY` is read from `RAG/.env` or `.env`. `RAG_DATABASE_URL` may override the local `POSTGRES_*` settings; otherwise RAG uses the same PostgreSQL credentials as Docker Compose.
+- Re-run `ingest` after movie, review, knowledge document, or pricing data changes. It upserts only new/changed chunks and removes deleted chunks from `knowledge_embeddings`.
+- Check readiness with `curl http://127.0.0.1:8001/health` (PowerShell: `Invoke-RestMethod http://127.0.0.1:8001/health`). The response includes `chunk_count`.
 - Full guide: [RAG/README.md](RAG/README.md).
 
 ### Step 4 (optional): Run Services Standalone for Development

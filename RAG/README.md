@@ -57,6 +57,14 @@ Docker Compose mở tại `localhost:5433`. Các biến `POSTGRES_*` phải trù
 `cinem/.env` mà Docker Compose sử dụng; có thể đặt riêng `RAG_DATABASE_URL` nếu
 dùng PostgreSQL/Supabase ở nơi khác. Không đưa thông tin đăng nhập vào Git.
 
+Ingest mặc định đọc năm nhóm dữ liệu:
+
+- `movies`
+- `movie_reviews`
+- `knowledge_documents`
+- `pricing_base_matrix`
+- `pricing_rules` đang `is_active = TRUE` và chưa hết `effective_to`
+
 ```bash
 docker compose up -d postgres
 python -m RAG ingest
@@ -64,30 +72,82 @@ python -m RAG ask "Khán giả nhận xét gì về phim?" --top-k 5
 python -m RAG chat
 ```
 
-Ingest đọc database và thay toàn bộ `RAG/storage/index.json`. Mỗi phim là một
-tài liệu; mỗi đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay
-ID người dùng. Đánh giá rỗng không được embedding. Khi dữ liệu phim/review thay đổi,
-chạy lại `python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi chỉ mục.
-Đổi model embedding cần ingest lại.
-`cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng cho một bộ chỉ mục,
+Ingest ghi các chunk và vector vào bảng PostgreSQL `knowledge_embeddings`.
+Ứng dụng không tạo hoặc đọc file vector cục bộ; PostgreSQL/pgvector là vector store duy nhất.
+Mỗi phim, knowledge document, dòng giá cơ sở và rule giá hợp lệ là một tài liệu; mỗi
+đánh giá có nội dung là một tài liệu riêng. Không lấy tên, email hay ID người dùng.
+Đánh giá rỗng không được embedding. Khi dữ liệu phim/review/knowledge document/pricing
+thay đổi, chạy lại `python -m RAG ingest` để đồng bộ; dữ liệu đã xóa cũng bị loại khỏi
+bảng vector. Hash của mỗi chunk phụ thuộc vào model và nội dung, nên chunk không đổi
+được nhận diện ổn định và model khác sẽ được embedding lại.
+`cinem/docs/` không còn là nguồn mặc định. Nếu cần nạp file riêng vào kho vector,
 có thể truyền rõ `--data <đường-dẫn>`; chế độ mặc định vẫn luôn lấy dữ liệu từ database.
 
 Chỉ số trung bình được truy vấn từ database để giữ đúng giá trị. Embedding dùng
 để tìm mô tả và nội dung nhận xét theo ý nghĩa; không thay thế phép tính SQL cho
 các câu hỏi cần số liệu chính xác như đếm đánh giá hoặc tính trung bình.
 
+## Knowledge documents
+
+Khi ingest từ PostgreSQL, mỗi dòng hợp lệ trong `knowledge_documents` được chuyển
+thành một Document gồm tiêu đề, loại thông tin và nội dung. Metadata không được
+đưa trực tiếp vào text embedding; nguồn ổn định có dạng
+`database:knowledge_documents/{id}`.
+
+Trong `knowledge_embeddings`, `source_type` được suy ra từ prefix ổn định:
+
+| Prefix source | source_type |
+| --- | --- |
+| `database:movies/` | `MOVIE` |
+| `database:movie_reviews/` | `REVIEW` |
+| `database:knowledge_documents/` | `KNOWLEDGE` |
+| `database:pricing_base_matrix/` | `PRICING` |
+| `database:pricing_rules/` | `PRICING` |
+| file tùy chọn | `FILE` |
+
+## Pricing documents
+
+Pricing được tạo trực tiếp từ các bảng Backend, không sao chép vào
+`knowledge_documents`:
+
+- `pricing_base_matrix`: mỗi dòng tạo một Document có source
+  `database:pricing_base_matrix/{id}`.
+- `pricing_rules`: chỉ các dòng `is_active = TRUE` được nạp, mỗi dòng có source
+  `database:pricing_rules/{id}`.
+
+Document giữ loại phòng, loại ghế, số tiền, nhóm rule, điều kiện, khoảng hiệu lực
+và priority. Backend đánh giá ngày/giờ của suất chiếu khi báo giá: trong cùng một
+nhóm điều kiện, rule khớp có priority cao nhất được chọn; nếu bằng priority thì id
+nhỏ hơn được chọn. Rule `CUSTOMER_TYPE` là giảm giá, các nhóm còn lại là phụ thu.
+Rule `FIXED` cộng/trừ số tiền cố định, rule `PERCENT` tính trên cùng subtotal ban
+đầu (không tính phần trăm lũy kế); giá cuối cùng được làm tròn đến 1.000 đồng và
+không thấp hơn 0 đồng.
+Rule active nhưng chưa đến ngày hiệu lực vẫn được giữ và Document ghi rõ trạng thái
+tại ngày ingest để hỗ trợ câu hỏi về lịch áp dụng sắp tới. Rule đã hết hạn hoặc
+inactive không được đưa vào nguồn RAG hiện hành.
+
 ## Hỏi đáp
 
 ```bash
+python -m RAG ingest
+python -m RAG ask "Quên mang vé thì sao?"
+python -m RAG ask "Thứ 3 có luôn được giảm giá không?"
+python -m RAG ask "Ghế VIP có giá cao hơn ghế Standard không?"
 python -m RAG ask "Phim nào được khán giả khen diễn xuất?" --top-k 3
 python -m RAG ask "Điểm trung bình của phim là bao nhiêu?" --json
+curl http://127.0.0.1:8001/health
 ```
+
+Kết quả `ingest` trả về thống kê đồng bộ `new_chunks`, `unchanged_chunks`,
+`updated_chunks` và `deleted_chunks`. Pipeline đọc dữ liệu gốc rồi tạo hoặc đồng bộ
+vector trong PostgreSQL. Các lần ingest tính hash trước, chỉ embed chunk mới hoặc đã thay đổi, rồi
+commit upsert/xóa trong một transaction.
 
 Mặc định dùng [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)
 với Sentence Transformers, vector 384 chiều, chuẩn hóa L2 và cosine similarity.
 Model hỗ trợ tiếng Việt; tự thêm `passage: ` cho tài liệu và `query: ` cho câu hỏi
-theo hướng dẫn model. ID model, số chiều và hai prompt được lưu trong chỉ mục để
-truy vấn dùng cùng cách mã hóa. Model được giữ trong RAM trong cùng tiến trình,
+theo hướng dẫn model. ID model được lưu cùng từng vector trong PostgreSQL; truy vấn
+chỉ tìm trong các vector cùng model. Model được giữ trong RAM trong cùng tiến trình,
 tránh nạp lại ở mỗi câu trong `chat`.
 
 Giới hạn E5 là 512 token mỗi input, kể cả prefix và token đặc biệt. Nếu vượt giới
@@ -96,13 +156,14 @@ không âm thầm bỏ phần văn bản cuối. `--chunk-size` vẫn tính theo
 Câu trả lời được sinh bằng Gemini với context truy xuất và chỉ dẫn trích nguồn;
 chỉ câu hỏi và các đoạn được chọn mới được gửi đến Gemini.
 
-Chỉ mục dùng định dạng phiên bản 2, chỉ hỗ trợ Sentence Transformers.
-Nếu đã có chỉ mục phiên bản cũ, chạy lại `ingest` để tạo lại.
-Đổi model embedding cũng cần ingest lại. Không so sánh vector của hai model khác nhau.
+PostgreSQL dùng `pgvector` với HNSW và toán tử cosine `<=>`. Nếu database chưa có
+`knowledge_embeddings` hoặc chưa có vector phù hợp với model đang cấu hình, chương
+trình báo rõ rằng cần chạy ingest. Không so sánh vector của hai model khác nhau.
 Chương trình không tự đổi model khi có lỗi.
 
-`--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. Có thể chọn
-đường dẫn chỉ mục bằng `--index` cho cả `ingest` và `ask`.
+`--chunk-size` và `--overlap` điều khiển việc chia các văn bản dài. Các lệnh
+`ingest`, `ask`, `chat` và `serve` đều dùng PostgreSQL/pgvector.
+Ứng dụng không còn JSON vector store cục bộ.
 
 ## Cấu hình model
 
@@ -131,15 +192,14 @@ Model sinh câu trả lời mặc định là
 
 Lỗi thiếu key, key không hợp lệ, model không tồn tại, phản hồi bị chặn và vượt quota
 được báo trên stderr; CLI trả mã lỗi 1. HTTP 429: kiểm tra quota/rate limit trong
-Google AI Studio rồi thử lại. Ingest lỗi giữ chỉ mục cũ, không tự retry API.
+Google AI Studio rồi thử lại. Ingest lỗi giữ dữ liệu vector hiện tại, không tự retry API.
 
 ## Dùng từ Python
 
 ```python
-from pathlib import Path
 from RAG import RAGPipeline
 
-rag = RAGPipeline(index_path=Path("RAG/storage/index.json"))
+rag = RAGPipeline()
 rag.ingest()
 result = rag.ask("Có phim nào?", top_k=3)
 print(result["answer"])
@@ -149,27 +209,56 @@ for source in result["sources"]:
 
 Kết quả có `question`, `answer`, `sources`. Mỗi nguồn có số trích dẫn,
 ID đoạn, đường dẫn, văn bản, khoảng ký tự `[start:end]` và điểm cosine.
-`--min-score` mặc định `0.1`; điểm là độ tương đồng, không phải xác suất đúng.
+`--min-score` mặc định `0.45`; điểm là độ tương đồng, không phải xác suất đúng.
 Không có đoạn đạt ngưỡng thì trả thông báo thiếu dữ liệu và không gọi LLM.
 `--max-context-chars` mặc định `6000`, giới hạn tổng văn bản nguồn đưa vào câu trả lời.
 Ngưỡng tương đồng cần điều chỉnh theo dữ liệu; LLM vẫn cần được kiểm tra với nguồn.
-Điểm cosine E5 thường khá cao ngay cả giữa đoạn ít liên quan, nên ngưỡng `0.1`
+Điểm cosine E5 thường khá cao ngay cả giữa đoạn ít liên quan, nên ngưỡng `0.45`
 không đủ để xác định câu hỏi có thể trả lời hay không; cần hiệu chỉnh trên bộ câu hỏi
 thực tế và kiểm tra nội dung nguồn.
 `chat` tra cứu từng câu độc lập, chưa lưu lịch sử hội thoại.
 
-Chỉ mục JSON chứa cả nội dung và vector, phù hợp bộ dữ liệu nhỏ chạy cục bộ;
-truy vấn duyệt toàn bộ vector. Với dữ liệu lớn cần thay kho vector chuyên dụng.
+`PgVectorStore` lưu nội dung chunk, source, source_type, hash, model và vector trong
+`knowledge_embeddings`. Truy vấn dùng cosine `<=>` và lọc theo `embedding_model`.
+Unit test dùng fake store cho pipeline và mock connection cho `PgVectorStore`; không
+phụ thuộc vào file vector cục bộ.
+
+### Kiểm tra citation
+
+Sau khi Gemini trả lời, pipeline kiểm tra mọi citation dạng `[n]` với danh sách
+nguồn cuối cùng đã gửi trong context. Citation sai định dạng, nằm ngoài khoảng
+`[1]` đến `[N]`, hoặc câu trả lời có nguồn nhưng không có citation đều bị loại.
+Một citation được phép xuất hiện lại nếu cùng nguồn hỗ trợ nhiều câu; các chunk
+trùng nhau vẫn bị loại trước khi đánh số citation. Khi citation không hợp lệ, API
+trả thông báo thiếu dữ liệu và `sources: []`, vì vậy Gemini không thể làm xuất
+hiện nguồn giả như `[99]` trong kết quả cuối.
+
+Các kịch bản tối thiểu cần kiểm tra:
+
+- `Con 10 tuổi xem Exhuma được không?` → `MOVIE` và `KNOWLEDGE`.
+- `Ghế VIP phòng IMAX bao nhiêu tiền và vì sao?` → `PRICING` và `KNOWLEDGE`.
+- `Khán giả khen chê phim Mai thế nào?` → ưu tiên `REVIEW`.
+- `Mã QR không quét được thì sao?` → `KNOWLEDGE` và citation đúng FAQ.
+- Câu hỏi không có dữ liệu → `sources: []`, không gọi Gemini.
+- Gemini giả lập trả `[5]` khi chỉ có 2 nguồn → kết quả an toàn, `sources: []`.
+
+Chạy toàn bộ test bằng:
+
+```bash
+python -m unittest discover -s RAG/tests -v
+```
 
 ## Các file Python
 
 | File | Vai trò |
 | --- | --- |
-| `config.py` | Đường dẫn mặc định, model và tự nạp `.env` |
+| `config.py` | Model, cache model và tự nạp `.env` |
 | `documents.py` | Biểu diễn document, chia đoạn; hỗ trợ file khi truyền rõ `--data` |
-| `database.py` | Đọc phim/thể loại/review từ PostgreSQL, không lấy thông tin tài khoản |
+| `database.py` | Đọc phim/thể loại/review/knowledge/pricing từ PostgreSQL, không lấy thông tin tài khoản |
+| `pricing.py` | Chuyển bảng giá Backend thành Document có source ổn định |
 | `embeddings.py` | SentenceTransformer local, cache model, kiểm tra token |
-| `store.py` | Lưu/load chỉ mục và cosine retrieval |
+| `store.py` | `PgVectorStore` với pgvector/HNSW |
+| `citations.py` | Kiểm tra citation của câu trả lời với nguồn cuối cùng |
 | `gemini.py` | HTTP client Gemini chỉ sinh câu trả lời |
 | `pipeline.py` | Điều phối ingest, hỏi đáp và nguồn trích dẫn |
 | `__main__.py` | CLI `ingest`, `ask`, `chat` |
@@ -184,3 +273,15 @@ python -m unittest discover -s RAG/tests -v
 Unit tests không tải model, không gọi mạng; SentenceTransformer và Gemini được
 mock. Có kiểm tra ingest chạy local không gọi Gemini, hỏi đáp cần API key,
 và Gemini nhận đúng các đoạn nguồn được truy xuất.
+
+## Retrieval contract
+
+Retrieval chỉ dùng các nhóm `MOVIE`, `REVIEW`, `KNOWLEDGE`, `PRICING` và `FILE`.
+`top_k` là số chunk cuối cùng đưa vào Gemini; tối đa 6 chunk và tối đa 2 chunk
+cho mỗi nhóm nguồn. Chunk dưới `min_score` mặc định `0.45` bị loại, chunk trùng
+`(source, chunk_index)` chỉ giữ một lần. Suất chiếu và ghế trống không phải nguồn RAG.
+
+Pipeline lấy candidate riêng theo từng nhóm nguồn, áp dụng giới hạn đa dạng, gộp,
+xếp hạng lại theo score, cắt theo `max_context_chars`, rồi mới đánh số citation.
+API response giữ metadata kỹ thuật (`source_type`, `source`, `chunk_index`,
+`chunk_start`, `chunk_end`, `score`, `text`) và thêm `label` thân thiện cho frontend.

@@ -56,6 +56,27 @@ graph TB
 | **AI Engine** | Google Gemini API | 1.5 / 2.0 | Natural language queries, review summary, optimization |
 | **Containerization** | Docker & Docker Compose | Latest | Standardized multi-container runtime |
 
+### 1.3 CinemBot RAG data flow
+
+The RAG service uses PostgreSQL as both the source database and the vector store.
+The ingest command reads `movies`, `movie_reviews`, `knowledge_documents`,
+`pricing_base_matrix`, and active `pricing_rules`, then chunks the generated
+documents and stores normalized `multilingual-e5-small` vectors (384 dimensions)
+in `knowledge_embeddings`. The table has an HNSW cosine index.
+
+```text
+PostgreSQL source tables
+        -> RAG ingest (hash, embed changed chunks, upsert/delete)
+        -> knowledge_embeddings (pgvector 384 + HNSW)
+        -> RAG ask (query embedding + cosine top-k)
+        -> Gemini answer with citations
+```
+
+PostgreSQL/pgvector is the only RAG vector store; the application does not create
+or read a local JSON index. `RAG_DATABASE_URL` may override the Docker-local
+`POSTGRES_*` connection settings. `GET /health` checks
+the PostgreSQL-backed store and reports its current `chunk_count`.
+
 ---
 
 ## 2. Entity Relationship Diagram (ERD)

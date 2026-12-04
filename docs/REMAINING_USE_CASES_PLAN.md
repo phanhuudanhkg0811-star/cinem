@@ -168,8 +168,8 @@ flowchart TD
 * **Nhiệm vụ cần làm:**
   1. **Backend (`com.example.cinem.engagement`):**
      - Bật extension `vector` trên PostgreSQL (`CREATE EXTENSION IF NOT EXISTS vector`).
-     - Job chuyển đổi văn bản sang vector: Đọc `knowledge_documents`, chunking, gọi Google Gemini Embedding API (`text-embedding-004`) để lưu vector 768 chiều vào `knowledge_embeddings`.
-     - RAG Search Service: Truy vấn vector cosine similarity gần nhất (`ORDER BY embedding <=> query_vector LIMIT 3`), ghép thành context kèm System Prompt gửi tới Gemini 1.5 Flash.
+     - RAG ingest hiện chạy ở service Python: đọc các nguồn phim, review, knowledge và pricing từ PostgreSQL, chunking, dùng `intfloat/multilingual-e5-small` local (384 chiều), rồi upsert vào `knowledge_embeddings`.
+     - RAG Search Service truy vấn cosine similarity (`ORDER BY embedding <=> query_vector LIMIT k`) từ pgvector, ghép context có citation và gửi tới Gemini để sinh câu trả lời.
      - Endpoint Server-Sent Events (SSE): `POST /api/v1/chat/message` streaming phản hồi theo thời gian thực.
   2. **Frontend:**
      - Widget nổi **`CinemBotWidget.jsx`** ở góc dưới cùng bên phải: Bong bóng chat, hiệu ứng gõ chữ streaming, gợi ý câu hỏi nhanh (Prompt chips).
