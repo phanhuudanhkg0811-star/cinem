@@ -23,7 +23,8 @@ Static questions continue to use the existing pgvector retrieval path.
 |---|---|
 | `SHOWTIMES` | `GET /api/v1/showtimes?movieId=...&date=...` |
 | `SEAT_AVAILABILITY` | `GET /api/v1/showtimes/{showtimeId}/seats` |
-| `DYNAMIC_PRICE` | `POST /api/v1/public/pricing/quote` |
+| `DYNAMIC_PRICE` (movie or showtime given) | `GET /api/v1/showtimes/{showtimeId}/seats` (seat `price`, same as checkout) |
+| `DYNAMIC_PRICE` (room, date and time only) | `POST /api/v1/public/pricing/quote` |
 
 The seat API is authoritative for available seats because it combines booked
 tickets in PostgreSQL with active Redis locks. The public pricing endpoint is a
@@ -49,6 +50,14 @@ Gemini may rewrite live API data into natural Vietnamese, but it must not
 recalculate prices, invent showtimes, or treat RAG pricing documents as the
 current price. API sources use `source_type` values beginning with `API_`, have
 `score: null`, and are shown in the frontend as direct Backend sources.
+
+A price for a specific showtime is read from that showtime's seat map, because
+checkout prices seats from the showtime base price while the generic quote
+starts from the room's STANDARD matrix price.
+
+Each part of a multi-part question runs independently: when one part needs
+more input (for example the seat type for a price), the answered parts are
+still returned and a follow-up question is appended.
 
 If Gemini is unavailable, the orchestrator returns a deterministic answer from
 the API result. If Backend is unavailable, it does not fall back to stale RAG
