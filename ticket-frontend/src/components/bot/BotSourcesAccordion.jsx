@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, FileText } from 'lucide-react'
 
 function formatSimilarity(score) {
   if (typeof score !== 'number' || Number.isNaN(score)) return null
-  return `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`
+  return `Độ tương đồng: ${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`
 }
 
 export function BotSourcesAccordion({ sources }) {
@@ -37,7 +37,9 @@ export function BotSourcesAccordion({ sources }) {
               <li key={key} className="bot-sources__item">
                 <div className="bot-sources__item-head">
                   <span className="bot-sources__citation">[{src.citation ?? index + 1}]</span>
-                  <span className="bot-sources__origin">{src.source || 'Dữ liệu phim Cinem'}</span>
+                  <span className="bot-sources__origin">
+                    {src.label || src.source || 'Dữ liệu phim Cinem'}
+                  </span>
                   {matchPct && <span className="bot-sources__score">{matchPct}</span>}
                 </div>
                 {src.text && <p className="bot-sources__excerpt">{src.text}</p>}
