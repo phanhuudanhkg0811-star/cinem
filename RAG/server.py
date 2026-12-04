@@ -80,11 +80,6 @@ def make_handler(pipeline: RAGPipeline):
                                  "và min_score trong khoảng 0-1."
                     })
                     return
-                if not pipeline.has_data():
-                    self._send_json(503, {
-                        "error": "Chưa có dữ liệu RAG. Hãy chạy 'python -m RAG ingest' trước."
-                    })
-                    return
                 result = pipeline.ask(question, top_k=top_k, min_score=min_score)
                 self._send_json(200, result)
             except ValueError as exc:

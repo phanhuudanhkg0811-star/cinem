@@ -14,7 +14,7 @@ def load_env(paths: tuple[Path, ...], environ=None) -> None:
     allowed = {"GEMINI_API_KEY", "GOOGLE_API_KEY", "RAG_EMBED_MODEL", "RAG_CHAT_MODEL",
                "RAG_EMBED_DEVICE", "RAG_EMBED_LOCAL_ONLY", "RAG_DATABASE_URL",
                "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER",
-               "POSTGRES_PASSWORD"}
+               "POSTGRES_PASSWORD", "CINEM_BACKEND_BASE_URL", "CINEM_BACKEND_TIMEOUT_MS"}
     for path in paths:
         if not path.is_file():
             continue
@@ -45,4 +45,8 @@ RETRIEVAL_MAX_TOP_K = 6
 RETRIEVAL_MAX_CHUNKS_PER_SOURCE = 2
 RETRIEVAL_DEFAULT_MIN_SCORE = 0.45
 RETRIEVAL_CANDIDATE_MULTIPLIER = 3
+BACKEND_BASE_URL = os.getenv("CINEM_BACKEND_BASE_URL", "http://localhost:8080/api")
+BACKEND_TIMEOUT_SECONDS = max(0.5, float(os.getenv("CINEM_BACKEND_TIMEOUT_MS", "3000")) / 1000)
+ROUTER_MIN_CONFIDENCE = 0.62
+ROUTER_MIN_MARGIN = 0.06
 NO_EVIDENCE = "Không tìm thấy thông tin phù hợp trong dữ liệu đã lập chỉ mục."

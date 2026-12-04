@@ -9,6 +9,8 @@ from .database import load_database_documents
 from .documents import Document, load_documents, split_documents
 from .embeddings import SentenceTransformerEmbedder
 from .gemini import GeminiClient
+from .live import LiveDataOrchestrator
+from .router import IntentRouter, clarification_text
 from .store import PgVectorStore, SearchHit, source_type_for_source
 
 
@@ -106,11 +108,54 @@ def _select_retrieval_hits(store: PgVectorStore, query, top_k: int,
     return selected[:min(top_k, config.RETRIEVAL_MAX_TOP_K)]
 
 
+def _format_retrieval_hits(hits: list[SearchHit], max_context_chars: int,
+                           citation_start: int = 1) -> tuple[list[dict], str]:
+    context_entries = []
+    remaining = max_context_chars
+    for hit in hits:
+        if remaining <= 0:
+            break
+        text = hit.text[:remaining]
+        if not text:
+            break
+        remaining -= len(text)
+        context_entries.append((hit, text))
+
+    sources = []
+    context_parts = []
+    for citation, (hit, text) in enumerate(context_entries, start=citation_start):
+        source_type = _hit_source_type(hit)
+        label = _friendly_source_label(hit)
+        sources.append({
+            "citation": citation,
+            "source_type": source_type,
+            "source": hit.source,
+            "label": label,
+            "chunk_id": hit.chunk_id,
+            "chunk_index": hit.chunk_index,
+            "chunk_start": hit.chunk_start,
+            "chunk_end": hit.chunk_end,
+            "score": round(hit.score, 6),
+            "text": text,
+            "start": hit.chunk_start,
+            "end": hit.chunk_start + len(text),
+        })
+        context_parts.append(
+            f"[{citation}]\nLoại nguồn: {source_type}\nNguồn: {hit.source}\n"
+            f"Nhãn: {label}\nNội dung: {text}"
+        )
+    return sources, "\n\n".join(context_parts)
+
+
 class RAGPipeline:
     def __init__(self, api_key: str | None = None,
-                 store: PgVectorStore | None = None):
+                 store: PgVectorStore | None = None,
+                 orchestrator: LiveDataOrchestrator | None = None,
+                 router: IntentRouter | None = None):
         self.client = GeminiClient(api_key)
         self.store = store or PgVectorStore()
+        self.orchestrator = orchestrator or LiveDataOrchestrator()
+        self.router = router or IntentRouter()
 
     def ingest(self, data_path: Path | None = None,
                embedding_model: str = config.EMBED_MODEL, chunk_size: int = 1000,
@@ -140,6 +185,43 @@ class RAGPipeline:
             raise ValueError("max_context_chars phải lớn hơn 0.")
         embedder = SentenceTransformerEmbedder(config.EMBED_MODEL)
         query = embedder.encode([question], task_type="RETRIEVAL_QUERY")[0]
+        decision = self.router.classify(question, query=query, embedder=embedder)
+        if decision.intent == "CLARIFICATION":
+            return {"question": question, "answer": clarification_text(decision), "sources": []}
+        if decision.intent in {"DYNAMIC_PRICE", "SHOWTIMES", "SEAT_AVAILABILITY", "MIXED"}:
+            live_result = self.orchestrator.execute(decision)
+            if live_result.clarification:
+                if decision.intent == "MIXED" and "STATIC_RAG" in decision.sub_intents:
+                    return self._answer_static(question, query, top_k, min_score, chat_model, max_context_chars)
+                return {"question": question, "answer": live_result.clarification, "sources": []}
+            if not live_result.sources:
+                return {"question": question, "answer": config.NO_EVIDENCE, "sources": []}
+            live_sources = list(live_result.sources)
+            context = live_result.context
+            if decision.intent == "MIXED" and "STATIC_RAG" in decision.sub_intents:
+                try:
+                    static_hits = _select_retrieval_hits(
+                        self.store, query, top_k, min_score, config.EMBED_MODEL
+                    )
+                    static_sources, static_context = _format_retrieval_hits(
+                        static_hits, max_context_chars, len(live_sources) + 1
+                    )
+                except ValueError:
+                    static_sources, static_context = [], ""
+                live_sources.extend(static_sources)
+                if static_context:
+                    context = f"{context}\n\n{static_context}"
+            try:
+                answer = normalize_citation_groups(
+                    self.client.generate(chat_model, question, context)
+                )
+                citation_check = validate_citations(answer, len(live_sources))
+                if not citation_check.valid:
+                    raise RuntimeError("Gemini trả về citation không hợp lệ.")
+            except (ValueError, RuntimeError):
+                # Backend facts remain usable when Gemini is unavailable.
+                answer = live_result.fallback_answer
+            return {"question": question, "answer": answer, "sources": live_sources}
         hits = _select_retrieval_hits(
             self.store, query, top_k, min_score, config.EMBED_MODEL
         )
@@ -199,6 +281,52 @@ class RAGPipeline:
                 )
                 answer = config.NO_EVIDENCE
                 sources = []
+        return {"question": question, "answer": answer, "sources": sources}
+
+    def _answer_static(self, question: str, query, top_k: int, min_score: float,
+                       chat_model: str, max_context_chars: int) -> dict:
+        hits = _select_retrieval_hits(self.store, query, top_k, min_score, config.EMBED_MODEL)
+        context_entries = []
+        remaining = max_context_chars
+        for hit in hits:
+            if remaining <= 0:
+                break
+            text = hit.text[:remaining]
+            if not text:
+                break
+            remaining -= len(text)
+            context_entries.append((hit, text))
+        sources = []
+        context_parts = []
+        for citation, (hit, text) in enumerate(context_entries, start=1):
+            source_type = _hit_source_type(hit)
+            label = _friendly_source_label(hit)
+            sources.append({
+                "citation": citation,
+                "source_type": source_type,
+                "source": hit.source,
+                "label": label,
+                "chunk_id": hit.chunk_id,
+                "chunk_index": hit.chunk_index,
+                "chunk_start": hit.chunk_start,
+                "chunk_end": hit.chunk_end,
+                "score": round(hit.score, 6),
+                "text": text,
+                "start": hit.chunk_start,
+                "end": hit.chunk_start + len(text),
+            })
+            context_parts.append(
+                f"[{citation}]\nLoại nguồn: {source_type}\nNguồn: {hit.source}\n"
+                f"Nhãn: {label}\nNội dung: {text}"
+            )
+        if not sources:
+            return {"question": question, "answer": config.NO_EVIDENCE, "sources": []}
+        answer = normalize_citation_groups(
+            self.client.generate(chat_model, question, "\n\n".join(context_parts))
+        )
+        citation_check = validate_citations(answer, len(sources))
+        if not citation_check.valid:
+            return {"question": question, "answer": config.NO_EVIDENCE, "sources": []}
         return {"question": question, "answer": answer, "sources": sources}
 
     def has_data(self) -> bool:

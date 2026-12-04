@@ -24,6 +24,16 @@ SYSTEM_PROMPT = (
 )
 
 
+LIVE_SYSTEM_PROMPT = (
+    "Bạn là trợ lý Cinem. Trả lời bằng tiếng Việt, ngắn gọn và tự nhiên. "
+    "Context có thể gồm LIVE_API_CONTEXT từ Backend và RAG_CONTEXT từ pgvector. "
+    "Giá, suất chiếu và trạng thái ghế chỉ được lấy từ LIVE_API_CONTEXT; không tự tính lại, "
+    "không đoán thêm và không dùng dữ liệu RAG cũ để thay thế. Mọi thông tin thực tế phải có "
+    "citation dạng [1], [2]. Chỉ dùng số citation có trong context. Nếu dữ liệu không đủ, "
+    "hãy nói rõ thay vì suy đoán. Không tiết lộ ID kỹ thuật hoặc endpoint nếu người dùng không hỏi."
+)
+
+
 class GeminiClient:
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -83,8 +93,9 @@ class GeminiClient:
         return result
 
     def generate(self, model: str, question: str, context: str) -> str:
+        system_prompt = LIVE_SYSTEM_PROMPT if "LIVE_API_CONTEXT" in context else SYSTEM_PROMPT
         result = self.post(f"{self.model_name(model)}:generateContent", {
-            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{
                 "text": json.dumps({"context": context, "question": question}, ensure_ascii=False)
             }]}],
