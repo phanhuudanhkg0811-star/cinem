@@ -43,7 +43,8 @@ class BotControllerTest {
         BotChatResponse mockReply = new BotChatResponse(
                 "Phim nào hay?",
                 "Khán giả khen ngợi diễn xuất phim Dune 2 [1].",
-                List.of(new BotSourceDTO(1, 0.89, "rev-1", "Dune 2 Review", "Diễn xuất ấn tượng", 0, 19))
+                List.of(new BotSourceDTO(1, 0.89, "rev-1", "REVIEW", "Dune 2 Review", "Đánh giá phim: Dune 2",
+                        0, 0, 19, "Diễn xuất ấn tượng", 0, 19))
         );
         when(botService.ask(any(BotChatRequest.class))).thenReturn(mockReply);
 
