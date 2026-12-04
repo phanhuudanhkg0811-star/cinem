@@ -48,7 +48,7 @@ db-migrate: ## Chạy tuần tự tất cả migrations mới vào PostgreSQL
 db-seed: ## Nạp toàn bộ dữ liệu mẫu (demo seed data)
 	docker compose exec -T postgres psql -U cinem_user -d cinem_db -f /supabase/seeds/demo-data.sql
 
-db-seed-analytics: ## Nạp dữ liệu lịch sử 56 ngày cho dashboard analytics (idempotent)
+db-seed-analytics: ## Nạp dữ liệu lịch sử 120 ngày cho dashboard analytics (UC18) và model dự báo UC17 (idempotent)
 	docker compose exec -T postgres psql -U cinem_user -d cinem_db -f /supabase/seeds/analytics-history.sql
 
 seed: ## Nạp toàn bộ dữ liệu mẫu (demo seed data)
