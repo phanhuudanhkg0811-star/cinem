@@ -156,6 +156,30 @@ graph LR
   - *Duplicate Scan / Replay Fraud:* Immediate crimson alert buzzer: "TICKET ALREADY USED".
   - *Unreadable QR / Cracked Screen:* Fallback alphanumeric 8-character manual code entry.
 
+### UC17: AI Showtime Optimization
+* **Primary Actor:** Cinema Manager (implemented as `ROLE_ADMIN`, same as UC11–UC14 and UC18).
+* **Secondary Actor:** Google Gemini API (optional plain-language explanation).
+* **Preconditions:** Manager is signed in; at least one `ACTIVE` room and one non-archived movie released on or before the target week; the demand model file has been loaded at startup.
+* **Basic Flow:**
+  1. Manager opens the "AI suggestions" tab of the showtime page and picks a target week (Monday, current week or later).
+  2. System predicts the occupancy of every candidate (movie, room, day, time slot) with the demand model trained on past showtimes; features use only data before that Monday.
+  3. System builds the schedule with the highest expected revenue under UC14 rules: 15-minute cleanup buffer, opening 08:00, closing 01:00, room format, at least one showtime per movie per day, at most 50% of a day's showtimes for one movie; existing showtimes are kept as locked blocks.
+  4. System shows the proposal grid (movie, time, predicted occupancy, top 3 factors) with total expected revenue and uplift versus a round-robin schedule.
+  5. Manager unticks unwanted showtimes and clicks "Apply".
+  6. System creates all ticked showtimes in one transaction through the UC14 scheduling service; they appear in the regular schedule tab.
+* **Key Alternative Flows:**
+  - *Movie Without History:* Prediction falls back to genre and freshness factors; the proposal carries a warning for that movie.
+  - *Room Under Maintenance:* Room is excluded from the proposal.
+  - *Existing Showtimes:* Shown as locked and never re-sent on apply.
+  - *Current Week:* Time slots that have already started are skipped.
+  - *Conflict or Rule Violation on Apply:* If any showtime fails (another manager booked the slot, room switched to maintenance, movie archived), the whole batch is rolled back; the error names the failing showtime (409 for a room conflict, 404 if the movie or room no longer exists, 400 for other UC14 rules).
+  - *Model Not Loaded:* Proposal returns 503 with a clear message; the regular schedule tab keeps working.
+  - *Gemini Unavailable or No API Key:* Proposal is returned without the explanation text.
+* **Postconditions:** New showtimes are `SCHEDULED`, exactly as if each had been created through UC14. Proposals are not stored.
+* **Business Rules:**
+  - Occupancy for UC17 = tickets sold / active seats of the room (`physical_seats.is_active`). The UC18 dashboard divides by `total_seats`, so the two figures are not directly comparable.
+  - Expected revenue of a showtime = predicted occupancy × active seats × base price (standard seat price of the room type).
+
 ---
 
 ## 4. Revision History
@@ -164,3 +188,4 @@ graph LR
 |---|---|---|---|
 | 1.0 | 23/10/2026 | Group 01 | Initial baseline submission for PA2. |
 | 2.0 | 30/10/2026 | Group 01 | English translation and synthesis of all 18 core use cases. |
+| 2.1 | 05/12/2026 | Group 01 | Add detailed UC17 (AI Showtime Optimization) specification. |
