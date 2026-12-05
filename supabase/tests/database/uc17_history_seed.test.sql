@@ -36,12 +36,12 @@ SELECT is(
 SELECT is(
     (SELECT count(*) FROM (
         SELECT h.id FROM t_hist h
-        JOIN screening_rooms r ON r.id = h.room_id
         JOIN tickets t ON t.showtime_id = h.id
-        GROUP BY h.id, r.total_seats
-        HAVING count(*) > r.total_seats) x),
+        GROUP BY h.id, h.room_id
+        HAVING count(*) > (SELECT count(*) FROM physical_seats ps
+                            WHERE ps.room_id = h.room_id AND ps.is_active)) x),
     0::bigint,
-    'No history showtime sells more tickets than the room has seats');
+    'No history showtime sells more tickets than the room has active seats');
 
 SELECT is(
     (SELECT count(*) FROM t_hist h WHERE h.local_start::date >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),
