@@ -1,7 +1,7 @@
 # UC17 – AI Showtime Optimization · Plan đầu việc chi tiết
 
 **Base branch:** `dev` · **PR target:** `dev` · **Deadline dự án:** 12/12/2026
-**Bounded context:** `RevenueOptimization` (`com.example.cinem.revenue`), chỗ đã dành cho UC17 (`revenue/README.md:51-53`).
+**Bounded context:** `RevenueOptimization` (`com.example.cinem.revenue`), contract UC17 ở mục "AI Showtime Optimization contract (UC17)" của `revenue/README.md`.
 **Actor:** Cinema Manager, hiện thực bằng `ROLE_ADMIN` (`@PreAuthAdmin`), đồng nhất với UC11–UC14 và UC18. **Đã chốt.**
 **Dữ liệu:** seed lịch sử `supabase/seeds/analytics-history.sql`: 120 ngày, 10 phim `ARCHIVED` (id 9001–9010), đặc tả ở mục 4b.
 
@@ -67,24 +67,29 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 
 ---
 
-## 4. Contract API (chốt ở T0.4, FE mock theo đây)
+## 4. Contract API (đã chốt ở T0.4, FE mock theo đây)
 
-Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`.
+Nguồn chính: mục "AI Showtime Optimization contract (UC17)" trong `revenue/README.md`. Mục này tóm tắt và ghi lý do.
 
-| Method | Path | Input | Output |
+Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`. Mọi response bọc trong `ApiResponse { success, message, data, timestamp }`.
+
+| Method | Path | Input | `data` |
 |---|---|---|---|
-| `POST` | `/propose` | `{ "weekStart": "2026-12-14" }` (thứ Hai, ≥ tuần hiện tại) | `ScheduleProposalDTO` |
-| `POST` | `/apply` | `{ "items": [{ "movieId": 1, "roomId": 2, "startTime": "2026-12-14T18:30:00+07:00" }] }` (1–200 item) | `ScheduleItemDTO[]` (DTO sẵn có của UC14) |
-| `GET` | `/heatmap?days=28` | `days` 7–120 | `{ "cells": [{ "dayOfWeek": 6, "slot": "18:30", "avgOccupancy": 0.82, "samples": 24 }] }` |
-| `GET` | `/model` | — | `{ "ready": true, "version": "…", "trainedAt": "…", "maeTest": 0.05, "maeBaseline": 0.12 }` |
+| `POST` | `/propose` | `{ "weekStart": "2026-12-14" }` (thứ Hai, không trước tuần hiện tại) | `ScheduleProposalDTO` |
+| `POST` | `/apply` | `{ "items": [{ "movieId": 1, "roomId": 2, "date": "2026-12-19", "startTime": "18:30", "basePrice": 100000 }] }` (1–200 item) | `ScheduleItemDTO[]` (DTO sẵn có của UC14) |
+| `GET` | `/heatmap?days=28` | `days` 7–120, mặc định 28 | `{ "cells": [{ "dayOfWeek": 6, "slot": "18:30", "avgOccupancy": 0.82, "samples": 24 }] }` (ISO: 1 = thứ Hai) |
+| `GET` | `/model` | — | `{ "ready": true, "version": "…", "trainedAt": "…", "maeTest": 0.05, "maeBaseline": 0.12 }` (`ready:false` thì các trường còn lại null) |
 
 ```json
 {
   "weekStart": "2026-12-14",
-  "modelVersion": "2026-12-xx",
+  "modelVersion": "2026-12-08",
   "items": [{
-    "movieId": 1, "movieTitle": "…", "roomId": 1, "roomName": "…",
-    "startTime": "2026-12-19T18:30:00+07:00", "endTime": "2026-12-19T21:16:00+07:00",
+    "showtimeId": null,
+    "movieId": 1, "movieTitle": "…", "roomId": 2, "roomName": "…", "format": "2D",
+    "date": "2026-12-19", "startTime": "18:30",
+    "startAt": "2026-12-19T11:30:00Z", "endAt": "2026-12-19T14:16:00Z",
+    "basePrice": 100000,
     "predictedOccupancy": 0.91, "expectedRevenue": 4368000,
     "topFactors": [{ "label": "Cuối tuần × 18:30", "contribution": 0.12 }],
     "locked": false
@@ -94,8 +99,27 @@ Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`.
   "explanation": null
 }
 ```
-`locked = true`: suất đã có sẵn trong DB, chỉ hiển thị, không gửi lại khi apply.
-Lỗi: `400` validate · `403` quyền · `409` xung đột khi apply (rollback toàn bộ) · `503` model chưa sẵn sàng.
+
+- **Item apply dùng đúng `CreateShowtimeRequest` của UC14** (`date` + `startTime` giờ Việt Nam + `basePrice`), nên
+  backend chuyển thẳng vào `ShowtimeSchedulingService.create()`, không tự đổi múi giờ. FE lấy 5 trường này từ item đề xuất.
+- `basePrice` = giá ghế STANDARD theo loại phòng trong ma trận giá, giống form UC14 đang làm.
+- `locked = true`: suất đã có (`showtimeId` khác null), chỉ hiển thị, không gửi lại khi apply. Tổng và uplift chỉ tính
+  suất mới; baseline xếp xoay vòng vào cùng các ô trống.
+- Tuần hiện tại: bỏ qua các khung đã bắt đầu (`create()` từ chối suất quá khứ).
+- **Occupancy UC17** = vé / ghế `is_active`; UC18 chia cho `total_seats`, hai số không so trực tiếp.
+
+| Mã | Khi nào |
+|---|---|
+| `400` | Validate sai; ở `/apply`: một item vi phạm luật UC14 (quá khứ, trước 08:00, sau 01:00, phòng bảo trì, phim ARCHIVED/chưa khởi chiếu, sai định dạng) |
+| `403` | Không phải ADMIN |
+| `404` | `/apply`: phim hoặc phòng của item không còn tồn tại |
+| `409` | `/apply`: trùng phòng (tính buffer 15') |
+| `503` | `/propose` khi model chưa nạp (`/model` vẫn trả `ready:false`) |
+
+`/apply` là all-or-nothing: 400, 404 hay 409 đều rollback toàn bộ, `message` ghi rõ suất lỗi
+(`Suất 3/42 (Phòng 2, 19/12 18:30): …`). 503 dùng exception riêng của UC17 và `@ExceptionHandler` đặt trong
+controller UC17, vì handler `Exception` chung trong `GlobalExceptionHandler` biến `ResponseStatusException` thành 500
+(không sửa `common/`).
 
 ---
 

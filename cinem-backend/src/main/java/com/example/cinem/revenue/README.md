@@ -1,6 +1,6 @@
 # 📈 Revenue Optimization & Analytics Bounded Context (`com.example.cinem.revenue`)
 
-Covers **UC13: Manage Flexible Pricing** and **UC18 (Dashboard): Executive Analytics Dashboard**. UC17 (AI Showtime Optimization) is planned, not built.
+Covers **UC13: Manage Flexible Pricing** and **UC18 (Dashboard): Executive Analytics Dashboard**. UC17 (AI Showtime Optimization): contract fixed below, implementation in progress.
 
 ---
 
@@ -48,6 +48,71 @@ Covers **UC13: Manage Flexible Pricing** and **UC18 (Dashboard): Executive Analy
 
 Database: index migration `supabase/migrations/20261108000000_analytics_indexes.sql`; demo history seed `supabase/seeds/analytics-history.sql` via `make db-seed-analytics` (idempotent, 120 days of `HIST-` data). Frontend: `/admin/dashboard` (`AdminDashboardPage`), the default landing page for admins.
 
-## Planned (UC17, not built)
+## 🤖 AI Showtime Optimization contract (UC17)
 
-`ShowtimeOptimizationController` (`/api/v1/admin/ai/schedule-optimization`: `POST /propose`, `POST /apply`) and `AIShowtimeOptimizerService`.
+Base path `/api/v1/admin/ai/schedule-optimization`, ADMIN only (`@PreAuthAdmin`). Every response uses the common
+`ApiResponse { success, message, data, timestamp }` envelope; the shapes below are the `data` field.
+
+| Method | Path | Body / query | `data` |
+|---|---|---|---|
+| `POST` | `/propose` | `{ "weekStart": "2026-12-14" }` | `ScheduleProposalDTO` |
+| `POST` | `/apply` | `{ "items": [ApplyItem, ...] }` | `ScheduleItemDTO[]` (the UC14 DTO) |
+| `GET` | `/heatmap?days=28` | `days` optional, default 28 | `{ "cells": [HeatmapCell, ...] }` |
+| `GET` | `/model` | — | `ModelInfoDTO` |
+
+```json
+// ScheduleProposalDTO
+{
+  "weekStart": "2026-12-14",
+  "modelVersion": "2026-12-08",
+  "items": [{
+    "showtimeId": null,
+    "movieId": 1, "movieTitle": "…", "roomId": 2, "roomName": "…", "format": "2D",
+    "date": "2026-12-19", "startTime": "18:30",
+    "startAt": "2026-12-19T11:30:00Z", "endAt": "2026-12-19T14:16:00Z",
+    "basePrice": 100000,
+    "predictedOccupancy": 0.91, "expectedRevenue": 4368000,
+    "topFactors": [{ "label": "Cuối tuần × 18:30", "contribution": 0.12 }],
+    "locked": false
+  }],
+  "totalExpectedRevenue": 125400000, "baselineExpectedRevenue": 110200000, "upliftPercent": 13.8,
+  "warnings": ["Phim 'X' chưa có lịch sử chiếu, dự báo theo thể loại."],
+  "explanation": null
+}
+
+// ApplyItem: same fields and rules as the UC14 CreateShowtimeRequest
+{ "movieId": 1, "roomId": 2, "date": "2026-12-19", "startTime": "18:30", "basePrice": 100000 }
+
+// HeatmapCell: dayOfWeek is ISO (1 = Monday … 7 = Sunday)
+{ "dayOfWeek": 6, "slot": "18:30", "avgOccupancy": 0.82, "samples": 24 }
+
+// ModelInfoDTO: when ready = false every other field is null
+{ "ready": true, "version": "2026-12-08", "trainedAt": "2026-12-08T10:00:00Z", "maeTest": 0.05, "maeBaseline": 0.12 }
+```
+
+* **Items:** `date` + `startTime` are Vietnam local time and are what `/apply` sends back; `startAt`/`endAt` are
+  instants for display. `basePrice` = standard seat price of the room type (base price matrix), as the UC14 form does.
+  `locked = true` marks a showtime that already exists (`showtimeId` set): shown only, never sent to `/apply`.
+  Totals and uplift cover the new (unlocked) items only; the baseline fills the same free slots round-robin.
+* **Candidates:** rooms `ACTIVE`; movies not `ARCHIVED`, released on or before the day, with the room's format.
+  For the current week, slots that have already started are skipped.
+* **Validation:** `weekStart` must be a Monday and not before the current week (Asia/Ho_Chi_Minh); `items` 1–200;
+  `days` 7–120.
+
+| Status | When |
+|---|---|
+| `400` | Invalid body or query; on `/apply`, any UC14 rule broken by one item (past time, before 08:00, after 01:00, room under maintenance, movie archived or not yet released, wrong format) |
+| `403` | Not ADMIN |
+| `404` | `/apply`: movie or room of an item no longer exists |
+| `409` | `/apply`: room conflict with an existing showtime (15-minute buffer) |
+| `503` | `/propose` while the model is not loaded (`/model` still answers with `ready: false`) |
+
+`/apply` is all-or-nothing: on 400, 404 or 409 nothing is created and `message` names the failing item, e.g.
+`Suất 3/42 (Phòng 2, 19/12 18:30): Phòng 'Phòng 2' đã có suất chiếu …`. The 503 is raised by a UC17 exception
+handled inside the UC17 controller, because the global handler turns `ResponseStatusException` into 500.
+
+| Metric | Definition |
+|---|---|
+| Occupancy (UC17) | tickets sold / active seats of the room (`physical_seats.is_active`). UC18 divides by `total_seats`, so the two are not directly comparable |
+| Expected revenue | predicted occupancy × active seats × `basePrice` (VIP/couple surcharges ignored) |
+| Heatmap | non-cancelled showtimes started in the last `days` days, averaged per weekday × slot |

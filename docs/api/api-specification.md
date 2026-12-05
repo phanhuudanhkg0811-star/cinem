@@ -124,7 +124,10 @@ Accept: application/json
 |---|---|---|---|
 | `POST` | `/ai/chat` | Natural language queries to CinemBot (RAG) | Public |
 | `GET` | `/ai/reviews/{movieId}/summary` | Retrieve pre-calculated AI review summary | Public |
-| `POST` | `/ai/showtimes/optimize` | Generate optimized schedule recommendations | `CINEMA_MANAGER` |
+| `POST` | `/admin/ai/schedule-optimization/propose` | Propose an optimized showtime schedule for a week (`weekStart` = Monday) | `ADMIN` |
+| `POST` | `/admin/ai/schedule-optimization/apply` | Create the approved showtimes in one transaction (all or nothing) | `ADMIN` |
+| `GET` | `/admin/ai/schedule-optimization/heatmap` | Historical average occupancy by weekday × time slot (`days` 7–120) | `ADMIN` |
+| `GET` | `/admin/ai/schedule-optimization/model` | Demand model status, version and test MAE | `ADMIN` |
 
 ### 2.9 📊 Executive Dashboard & RBAC (`/admin`)
 
@@ -188,3 +191,4 @@ Accept: application/json
 |---|---|---|---|
 | 1.0 | 24/10/2026 | Group 01 | Initial API skeleton. |
 | 2.0 | 30/10/2026 | Group 01 | Translated to English and expanded with complete 18-feature endpoints. |
+| 2.1 | 05/12/2026 | Group 01 | Replace the UC17 placeholder with the schedule-optimization endpoints. |
