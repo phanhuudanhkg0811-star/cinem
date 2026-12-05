@@ -66,16 +66,17 @@ PR 2 thêm quản lý user trong `identity/`:
 - Modify: `Makefile` (thêm target `db-seed-analytics`)
 
 **Interfaces:**
-- Produces: dữ liệu quá khứ 56 ngày (8 tuần) để Task 2–5 và UC17 kiểm tra.
+- Produces: dữ liệu quá khứ 120 ngày để Task 2–5 và UC17 (model dự báo lấp đầy) dùng.
 
 - [ ] **Step 1: Viết migration idempotent**, bọc trong `BEGIN; ... COMMIT;`, mỗi lệnh dùng `CREATE INDEX IF NOT EXISTS`:
   `idx_booking_orders_created_at (created_at)`, `idx_showtimes_start_time (start_time)`, `idx_tickets_showtime_status (showtime_id, status)`, `idx_fnb_orders_created_at (created_at)`.
 - [ ] **Step 2: Viết seed** `analytics-history.sql` theo các bất biến sau (phần thân để implementer tự viết):
   - Chặn chạy lại: nếu đã có `booking_orders.order_code LIKE 'HIST-%'` thì thoát bằng `DO $$ ... RETURN ... $$`.
   - Ngẫu nhiên nhưng tái lập được: gọi `setseed(0.42)` ở đầu.
-  - Ngày: từ `CURRENT_DATE - 56` đến `CURRENT_DATE - 1`, tính theo giờ VN.
-  - Suất chiếu: mỗi phòng trong `screening_rooms`, mỗi ngày tạo 4 suất lúc 10:00, 14:00, 18:30, 21:30 giờ VN. `status = 'COMPLETED'`, `end_time = start + duration_minutes`. Phim chọn trong các phim `NOW_SHOWING` có định dạng khớp phòng (`movie_formats`, `ROOM_IMAX` → `IMAX`, `ROOM_3D` → `3D`, còn lại `2D`), xoay vòng.
-  - Tỷ lệ lấp đầy mục tiêu: 0.20 (10:00), 0.40 (14:00), 0.75 (18:30), 0.55 (21:30). Cộng 0.15 cho thứ 6, thứ 7, chủ nhật. Cộng 0.10 cho `ROOM_IMAX`. Cộng nhiễu ±0.08. Kẹp trong [0.05, 0.97].
+  - Ngày: từ `CURRENT_DATE - 120` đến `CURRENT_DATE - 1`, tính theo giờ VN.
+  - Phim: thêm 10 phim hư cấu `ARCHIVED` (id 9001–9010, ngày chiếu tương đối theo ngày chạy seed) để phủ quá khứ; phim `NOW_SHOWING` chỉ được xếp từ `release_date` thật. Đặc tả phim, hype và lịch ngày đặc biệt: `docs/superpowers/plans/2026-12-04-uc17-ai-showtime-optimization.md` mục 4b.
+  - Suất chiếu: mỗi phòng trong `screening_rooms`, mỗi ngày tối đa 4 suất theo khung 10:00, 14:00, 18:30, 21:30 giờ VN. `status = 'COMPLETED'`, `end_time = start + duration_minutes`. Giờ bắt đầu = `max(khung, hết suất trước + 15')` làm tròn lên 5 phút; bỏ suất nếu `end + 15'` quá 01:00 (quy tắc UC14). Phim bốc ngẫu nhiên trong các phim đang chiếu ngày đó, có định dạng khớp phòng (`movie_formats`, `ROOM_IMAX` → `IMAX`, `ROOM_3D` → `3D`, còn lại `2D`); trọng số `0.5 + exp(-tuần/3) + hype`, ×0.1 nếu phim đã có suất trong ngày.
+  - Tỷ lệ lấp đầy: công thức theo khung giờ, cuối tuần (thứ 6, 7, chủ nhật), thể loại, độ tuổi T18, độ mới của phim, `ROOM_IMAX` (+0.10), ngày lễ, nghỉ hè, sự kiện và hype, cộng nhiễu chuẩn σ = 0.06, kẹp trong [0.03, 1.00]. Bảng tham số: plan UC17 mục 4b và comment đầu `analytics-history.sql`.
   - Vé: chọn ngẫu nhiên đúng số ghế `is_active = true` của phòng, không trùng `(showtime_id, seat_id)`. `status` lấy `CHECKED_IN`. `unit_price = showtimes.base_price`. `ticket_code = 'HST-' || lpad(n::text, 8, '0')`. `qr_payload` và `hmac_signature` đặt là `'HIST'`.
   - Đơn: gom 1–4 vé liên tiếp thành một đơn `PAID`, `order_code = 'HIST-' || n`. `created_at` cách 1–48 giờ trước giờ chiếu. 70% gắn `user_id` khách (id 4–10), còn lại để `guest_email`.
   - F&B: 35% số đơn có `fnb_subtotal` từ 59.000 đến 189.000, kèm một dòng `fnb_orders` (`booking_order_id` đặt, `total_amount = fnb_subtotal`, `pos_receipt_code = 'HISTF-' || n`) và các dòng `fnb_order_lines` khớp tổng.
