@@ -55,26 +55,28 @@ BEGIN
 
     -- 0a. Archived movies that ran before the current catalog (fictional; hidden from customers)
     CREATE TEMP TABLE tmp_arch (id bigint, title text, duration int, age text, start_off int, end_off int,
-                                hype numeric, genres text[], formats text[]) ON COMMIT DROP;
+                                hype numeric, poster_url text, genres text[], formats text[]) ON COMMIT DROP;
     INSERT INTO tmp_arch VALUES
-        (9001, 'Biên Giới Sao Hỏa',        128, 'T13', 135, 90,  0.10, ARRAY['hanh-dong','khoa-hoc-vien-tuong'], ARRAY['2D','3D','IMAX']),
-        (9002, 'Chú Mèo Phiêu Lưu Ký',     98,  'P',   130, 88,  0.05, ARRAY['hoat-hinh','gia-dinh'],           ARRAY['2D','3D']),
-        (9003, 'Tiếng Gọi Từ Giếng Cổ',    104, 'T18', 122, 80, -0.05, ARRAY['kinh-di'],                        ARRAY['2D','3D']),
-        (9004, 'Hẹn Em Mùa Hạ',            112, 'T13', 100, 60, -0.10, ARRAY['tinh-cam','hai-huoc'],            ARRAY['2D']),
-        (9005, 'Mật Lệnh Đỏ',              142, 'T16', 92,  50,  0.15, ARRAY['hanh-dong','phieu-luu'],          ARRAY['2D','IMAX']),
-        (9006, 'Rồng Nhỏ Và Đảo Mây',      101, 'P',   80,  40,  0.00, ARRAY['hoat-hinh','phieu-luu'],          ARRAY['2D','3D']),
-        (9007, 'Đêm Thứ Bảy Mươi Bảy',     115, 'T18', 58,  14,  0.12, ARRAY['kinh-di','trinh-tham'],           ARRAY['2D','3D','IMAX']),
-        (9008, 'Mái Nhà Của Ba',           120, 'K',   65,  25, -0.08, ARRAY['gia-dinh','tam-ly'],              ARRAY['2D']),
-        (9009, 'Những Lá Thư Không Gửi',   118, 'T16', 48,  8,   0.04, ARRAY['tinh-cam','tam-ly'],              ARRAY['2D','3D']),
-        (9010, 'Cười Lên Nào Sếp Ơi',      96,  'T13', 40,  3,  -0.12, ARRAY['hai-huoc'],                       ARRAY['2D']);
+        (9001, 'Biên Giới Sao Hỏa',        128, 'T13', 135, 90,  0.10, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9001', ARRAY['hanh-dong','khoa-hoc-vien-tuong'], ARRAY['2D','3D','IMAX']),
+        (9002, 'Chú Mèo Phiêu Lưu Ký',     98,  'P',   130, 88,  0.05, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9002', ARRAY['hoat-hinh','gia-dinh'],           ARRAY['2D','3D']),
+        (9003, 'Tiếng Gọi Từ Giếng Cổ',    104, 'T18', 122, 80, -0.05, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9003', ARRAY['kinh-di'],                        ARRAY['2D','3D']),
+        (9004, 'Hẹn Em Mùa Hạ',            112, 'T13', 100, 60, -0.10, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9004', ARRAY['tinh-cam','hai-huoc'],            ARRAY['2D']),
+        (9005, 'Mật Lệnh Đỏ',              142, 'T16', 92,  50,  0.15, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9005', ARRAY['hanh-dong','phieu-luu'],          ARRAY['2D','IMAX']),
+        (9006, 'Rồng Nhỏ Và Đảo Mây',      101, 'P',   80,  40,  0.00, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9006', ARRAY['hoat-hinh','phieu-luu'],          ARRAY['2D','3D']),
+        (9007, 'Đêm Thứ Bảy Mươi Bảy',     115, 'T18', 58,  14,  0.12, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9007', ARRAY['kinh-di','trinh-tham'],           ARRAY['2D','3D','IMAX']),
+        (9008, 'Mái Nhà Của Ba',           120, 'K',   65,  25, -0.08, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9008', ARRAY['gia-dinh','tam-ly'],              ARRAY['2D']),
+        (9009, 'Những Lá Thư Không Gửi',   118, 'T16', 48,  8,   0.04, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9009', ARRAY['tinh-cam','tam-ly'],              ARRAY['2D','3D']),
+        (9010, 'Cười Lên Nào Sếp Ơi',      96,  'T13', 40,  3,  -0.12, 'https://placehold.co/600x900/1f2937/ffffff?text=Archived+9010', ARRAY['hai-huoc'],                       ARRAY['2D']);
 
-    INSERT INTO movies (id, title, synopsis, duration_minutes, release_date, age_rating, status, language,
+    INSERT INTO movies (id, title, synopsis, duration_minutes, release_date, age_rating, poster_url, status, language,
                         created_at, updated_at)
     SELECT a.id, a.title, '[Dữ liệu mô phỏng] Phim đã kết thúc suất chiếu, dùng cho lịch sử phân tích UC17/UC18.',
-           a.duration, v_today - a.start_off, a.age, 'ARCHIVED', 'Tiếng Việt',
+           a.duration, v_today - a.start_off, a.age, a.poster_url, 'ARCHIVED', 'Tiếng Việt',
            (v_today - a.start_off - 30)::timestamptz, (v_today - a.end_off)::timestamptz
     FROM tmp_arch a
-    ON CONFLICT (id) DO UPDATE SET release_date = EXCLUDED.release_date, status = 'ARCHIVED';
+    ON CONFLICT (id) DO UPDATE SET release_date = EXCLUDED.release_date,
+                                  poster_url = EXCLUDED.poster_url,
+                                  status = 'ARCHIVED';
 
     INSERT INTO movie_genres (movie_id, genre_id)
     SELECT a.id, gn.id FROM tmp_arch a CROSS JOIN LATERAL unnest(a.genres) s(slug) JOIN genres gn ON gn.slug = s.slug
