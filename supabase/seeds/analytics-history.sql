@@ -86,7 +86,8 @@ BEGIN
     SELECT a.id, f FROM tmp_arch a CROSS JOIN LATERAL unnest(a.formats) f
     ON CONFLICT DO NOTHING;
 
-    -- 0b. Special days (keep in sync with ML/calendar/special_days.csv). slots: 0=10:00 1=14:00 2=18:30 3=21:30
+    -- 0b. Special days (keep in sync with ML/calendar/special_days.csv: grp = genre_group, slots as times, bonus).
+    --     slots: 0=10:00 1=14:00 2=18:30 3=21:30
     CREATE TEMP TABLE tmp_cal (d_from date, d_to date, kind text, code text, grp text, slots int[], bonus numeric)
         ON COMMIT DROP;
     INSERT INTO tmp_cal VALUES
