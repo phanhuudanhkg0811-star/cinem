@@ -39,3 +39,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+
+# --- Supabase CLI runtime ---
+supabase/.branches/
+supabase/.temp/
