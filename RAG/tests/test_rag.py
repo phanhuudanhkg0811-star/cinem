@@ -8,14 +8,14 @@ import unittest
 from datetime import date
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from types import ModuleType, SimpleNamespace
+from unittest.mock import MagicMock, Mock, patch
 from urllib.error import HTTPError, URLError
 
 from RAG.__main__ import build_parser, main
 from RAG.citations import normalize_citation_groups, validate_citations
 from RAG.config import CHAT_MODEL, EMBED_MODEL, NO_EVIDENCE, load_env
-from RAG.database import load_knowledge_documents
+from RAG.database import load_database_documents, load_knowledge_documents
 from RAG.documents import Chunk, Document, load_documents, split_documents
 from RAG.embeddings import load_sentence_model
 from RAG.errors import RagUnavailableError
@@ -160,6 +160,67 @@ class RAGTests(unittest.TestCase):
         query = cursor.execute.call_args.args[0]
         self.assertIn("SELECT id, title, category, content, metadata, updated_at", query)
         self.assertIn("NULLIF(BTRIM(content), '') IS NOT NULL", query)
+
+    def test_load_database_documents_excludes_archived_movies(self):
+        cursor = Mock()
+        cursor.fetchall.side_effect = [
+            [
+                {
+                    "id": 1,
+                    "title": "Now Showing",
+                    "synopsis": "A current movie",
+                    "duration_minutes": 120,
+                    "release_date": date(2026, 12, 1),
+                    "age_rating": "T13",
+                    "status": "NOW_SHOWING",
+                    "genres": "Action",
+                    "rating_average": 0,
+                    "review_count": 0,
+                },
+                {
+                    "id": 9001,
+                    "title": "Archived Movie",
+                    "synopsis": "An archived movie",
+                    "duration_minutes": 120,
+                    "release_date": date(2026, 1, 1),
+                    "age_rating": "T13",
+                    "status": "ARCHIVED",
+                    "genres": "Drama",
+                    "rating_average": 0,
+                    "review_count": 0,
+                },
+            ],
+            [],
+            [],
+            [],
+            [],
+        ]
+        connection = MagicMock()
+        connection.cursor.return_value.__enter__.return_value = cursor
+
+        psycopg_module = ModuleType("psycopg")
+        psycopg_module.Error = Exception
+        psycopg_module.connect = Mock(return_value=connection)
+        psycopg_rows_module = ModuleType("psycopg.rows")
+        psycopg_rows_module.dict_row = object()
+
+        with patch.dict(sys.modules, {
+            "psycopg": psycopg_module,
+            "psycopg.rows": psycopg_rows_module,
+        }), patch("RAG.database._connection_settings", return_value={
+            "host": "localhost",
+            "port": 5433,
+            "dbname": "cinem_db",
+            "user": "cinem_user",
+            "password": "test",
+        }):
+            documents = load_database_documents()
+
+        movie_sources = [document.source for document in documents
+                         if document.source.startswith("database:movies/")]
+        self.assertEqual(movie_sources, ["database:movies/1"])
+        movie_query = cursor.execute.call_args_list[0].args[0]
+        self.assertIn("WHERE m.status <> 'ARCHIVED'", movie_query)
 
     def test_load_knowledge_documents_supports_all_categories_and_skips_empty(self):
         categories = ("FAQ", "POLICY", "PRICING_INFO", "THEATER_INFO")
