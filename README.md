@@ -139,7 +139,7 @@ make dev-frontend
 | Connect to PostgreSQL CLI          | `make db-shell`          | `docker compose exec postgres psql -U cinem_user -d cinem_db` |
 | Apply new migrations               | `make db-migrate`        | —                                                             |
 | Load demo data                     | `make db-seed`           | —                                                             |
-| Load 56 days of analytics history  | `make db-seed-analytics` | —                                                             |
+| Load 120 days of analytics history | `make db-seed-analytics` | —                                                             |
 | Hard reset database volume         | `make db-reset`          | `docker compose down -v && docker compose up -d postgres`     |
 | Stop all containers                | `make down`              | `docker compose down`                                         |
 | Clean containers, images & volumes | `make clean`             | `docker compose down -v --rmi local`                          |

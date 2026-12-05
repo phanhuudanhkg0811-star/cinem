@@ -3,6 +3,7 @@
 **Base branch:** `dev` · **PR target:** `dev` · **Deadline dự án:** 12/12/2026
 **Bounded context:** `RevenueOptimization` (`com.example.cinem.revenue`), chỗ đã dành cho UC17 (`revenue/README.md:51-53`).
 **Actor:** Cinema Manager, hiện thực bằng `ROLE_ADMIN` (`@PreAuthAdmin`), đồng nhất với UC11–UC14 và UC18. **Đã chốt.**
+**Dữ liệu:** seed lịch sử `supabase/seeds/analytics-history.sql`: 120 ngày, 10 phim `ARCHIVED` (id 9001–9010), đặc tả ở mục 4b.
 
 **Mục tiêu:** Admin chọn một tuần → model ML dự báo tỷ lệ lấp đầy cho từng (phim, phòng, ngày, khung giờ) →
 bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân thủ UC14 → Admin duyệt và áp dụng → suất chiếu
@@ -26,20 +27,25 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 ### 2.1 File hiện có sẽ bị sửa (toàn bộ danh sách)
 | File | Chủ file | Phạm vi sửa | PR |
 |---|---|---|---|
-| `supabase/seeds/analytics-history.sql` | duckyne1404 | Comment đầu file; khối "1. Showtime plan" (chọn phim + công thức lấp đầy); hằng số `56 → 120`; thêm khối 10 phim `ARCHIVED` ở đầu. **Không đổi** logic vé/đơn/F&B (bước 2–6) | PR-1 |
-| `Makefile` | Lead | 1 dòng mô tả target `db-seed-analytics` ("56 ngày" → "120 ngày") | PR-1 |
+| `supabase/seeds/analytics-history.sql` | duckyne1404 | Seed lịch sử 120 ngày: comment đầu file; khối 10 phim `ARCHIVED`; lịch ngày đặc biệt; khối "1. Showtime plan" (chọn phim + công thức lấp đầy). Giữ marker `HIST-` và logic vé/đơn/F&B (bước 2–6) theo UC18 | PR-1 |
+| `Makefile` | Lead | 1 dòng mô tả target `db-seed-analytics`: lịch sử 120 ngày cho UC18 và UC17 | PR-1 |
+| `README.md` (gốc) | Lead | 1 dòng bảng lệnh `make db-seed-analytics`: "Load 120 days of analytics history" | PR-1 follow-up |
 | `docs/requirements/use-cases.md` | Chung | **Thêm** mục "UC17" ở phần đặc tả chi tiết; không sửa mục khác | PR-2 |
 | `docs/api/api-specification.md` | Chung | Thay 1 dòng (`:127`) bằng 4 dòng endpoint | PR-2 |
-| `cinem-backend/.../revenue/README.md` | Chung (revenue) | Thay mục "Planned (UC17, not built)" | PR-2 |
+| `cinem-backend/.../revenue/README.md` | Chung (revenue) | Dòng mô tả seed lịch sử (120 ngày, PR-1 follow-up); thay mục "Planned (UC17, not built)" (PR-2) | PR-1, PR-2 |
 | `ticket-frontend/src/pages/admin/AdminShowtimesPage.jsx` | vancuong2703 | Thêm state tab + thanh tab + render `<ShowtimeOptimizationPanel/>` (~15 dòng) | PR-3 |
 | `ticket-frontend/src/services/README.md` | Chung | Sửa 1 dòng `revenueService.js` | PR-3 |
 | `docs/REMAINING_USE_CASES_PLAN.md` | Lead | Tick checklist UC17 + dòng trạng thái | PR-3 |
 | `RAG/database.py` (UC06) | Người phụ trách UC06 | Thêm điều kiện `WHERE m.status <> 'ARCHIVED'` vào câu SQL đọc phim (1 dòng) + test tương ứng trong `RAG/tests/`. **Lead cho phép (G6)** | PR-1 |
+| `supabase/config.toml` | Lead | Thêm khối `[db.seed]` (`sql_paths = ["./seeds/demo-data.sql"]`); đổi `[inbucket]` → `[local_smtp]` theo Supabase CLI mới. Cần để chạy `npx supabase test db` (pgTAP thật) | PR-1 follow-up |
+| `supabase/seed.sql` | Lead | Chỉ sửa comment: ghi rõ là entrypoint psql cũ, CLI dùng `[db.seed].sql_paths` | PR-1 follow-up |
+| `supabase/README.md` | Lead | Mô tả cách CLI đọc seed; `analytics-history.sql` nạp riêng qua `make db-seed-analytics` | PR-1 follow-up |
+| `.gitignore` (gốc) | Lead | Thêm 2 dòng bỏ qua thư mục runtime của Supabase CLI (`supabase/.branches/`, `supabase/.temp/`) | PR-1 follow-up |
 
 ### 2.2 Cam kết không đụng tới
 `Role.java`, `common/security/**`, `catalog/**`, `engagement/**`, `ticketing/**`, `identity/**`,
 `supabase/migrations/**`, `supabase/seeds/demo-data.sql`, `application*.properties`, `docker-compose.yml`,
-`.github/workflows/**`, `.gitignore` (gốc), `AppRoutes.jsx`, `AdminLayout.jsx`, `mockData.js`, `admin.css`.
+`.github/workflows/**`, `.gitignore` (gốc, ngoại trừ 2 dòng Supabase CLI ở mục 2.1), `AppRoutes.jsx`, `AdminLayout.jsx`, `mockData.js`, `admin.css`.
 
 ---
 
@@ -47,7 +53,7 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 
 | # | Hỏi ai | Câu hỏi | Chặn | Nếu "không" |
 |---|---|---|---|---|
-| G1 | Lead + duckyne1404 | Cho sửa `analytics-history.sql` trong phạm vi mục 2.1, giữ contract UC18 (T1.9)? | PR-1, PR-2 | Plan B: train trên seed hiện tại, model chỉ học khung giờ/cuối tuần/IMAX; báo cáo nêu hạn chế. Không tạo seed thứ hai ghi vào cùng bảng |
+| G1 | Lead + duckyne1404 | Cho sửa `analytics-history.sql` trong phạm vi mục 2.1, giữ contract UC18 (T1.7)? | PR-1, PR-2 | Đã đồng ý (mục 8), không còn phương án dự phòng. Không tạo seed thứ hai ghi vào cùng bảng |
 | G2 | vancuong2703 + FE lead | Cho thêm tab "Gợi ý AI" vào `AdminShowtimesPage` (~15 dòng)? | PR-3 | Route riêng, chạm `AppRoutes.jsx` + `AdminLayout.jsx` thay vì trang UC14 |
 | G4 | Lead | Chia 3 PR (db → be → fe)? | — | Gộp 1 PR, giữ thứ tự commit |
 | G5 | Lead | Có người làm FE song song theo contract mock? | — | UC17 tự làm FE sau BE |
@@ -55,7 +61,7 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 **Tin nhắn mẫu gửi nhóm:**
 > UC17 (AI Showtime Optimization) mình làm theo nguyên tắc chỉ thêm file mới trong `revenue/`, `ML/` và 1 component FE.
 > Cần mọi người xác nhận 3 việc chạm file của người khác:
-> (1) @duckyne1404: sửa `analytics-history.sql` (120 ngày, thêm 10 phim ARCHIVED, đổi công thức lấp đầy để phim/thể loại có ảnh hưởng; giữ nguyên marker HIST-, logic đơn/F&B và KPI dashboard trong ngưỡng). Seed hiện có sinh suất chiếu trước ngày khởi chiếu của phim, sửa luôn lỗi này.
+> (1) @duckyne1404: `analytics-history.sql` là seed lịch sử 120 ngày dùng chung cho UC17/UC18 (10 phim ARCHIVED, công thức lấp đầy có ảnh hưởng của phim/thể loại; giữ marker HIST-, logic đơn/F&B và KPI dashboard trong ngưỡng).
 > (2) @vancuong2703: thêm tab "Gợi ý AI" vào `AdminShowtimesPage` (~15 dòng, UI nằm trong component riêng). Nút "Áp dụng" gọi `ShowtimeSchedulingService.create()`, không sửa logic UC14.
 > (3) Lead: chia 3 PR db/be/fe; actor UC17 = ROLE_ADMIN như UC11–UC14.
 
@@ -69,7 +75,7 @@ Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`.
 |---|---|---|---|
 | `POST` | `/propose` | `{ "weekStart": "2026-12-14" }` (thứ Hai, ≥ tuần hiện tại) | `ScheduleProposalDTO` |
 | `POST` | `/apply` | `{ "items": [{ "movieId": 1, "roomId": 2, "startTime": "2026-12-14T18:30:00+07:00" }] }` (1–200 item) | `ScheduleItemDTO[]` (DTO sẵn có của UC14) |
-| `GET` | `/heatmap?days=56` | `days` 7–120 | `{ "cells": [{ "dayOfWeek": 6, "slot": "18:30", "avgOccupancy": 0.82, "samples": 24 }] }` |
+| `GET` | `/heatmap?days=28` | `days` 7–120 | `{ "cells": [{ "dayOfWeek": 6, "slot": "18:30", "avgOccupancy": 0.82, "samples": 24 }] }` |
 | `GET` | `/model` | — | `{ "ready": true, "version": "…", "trainedAt": "…", "maeTest": 0.05, "maeBaseline": 0.12 }` |
 
 ```json
@@ -93,7 +99,7 @@ Lỗi: `400` validate · `403` quyền · `409` xung đột khi apply (rollback 
 
 ---
 
-## 4b. Đặc tả sinh dữ liệu (input cho T1.2–T1.4)
+## 4b. Đặc tả sinh dữ liệu (input cho T1.1–T1.3)
 
 ### Dữ kiện nền đã xác minh (`demo-data.sql`)
 | id | Phim | Thể loại (genre_id) | Tuổi | Khởi chiếu |
@@ -111,7 +117,7 @@ chuẩn bằng Box–Muller.
 
 ### Phim ARCHIVED (id 9001–9010, hư cấu)
 Từ ngày −120 đến −16 chỉ có phim ARCHIVED chiếu, nên cần **10 phim** để **mọi ngày có ≥ 3 phim** đang chiếu
-(đã kiểm tra từng khoảng ngày; xem T1.7):
+(đã kiểm tra từng khoảng ngày; xem T1.5):
 
 | id | Thể loại | Tuổi | Thời lượng | Khởi chiếu | Chiếu đến | hype |
 |---|---|---|---|---|---|---|
@@ -128,13 +134,13 @@ Từ ngày −120 đến −16 chỉ có phim ARCHIVED chiếu, nên cần **10 
 
 Ngày của phim ARCHIVED tính tương đối so với ngày chạy seed. Phim NOW_SHOWING **đọc `release_date` thật từ DB**
 (giá trị này cố định lúc chạy `demo-data.sql`, vd Dune = 2026-11-19), không giả định "−15 ngày"; vòng đời của
-chúng kéo tới hôm qua. Mốc trước khi sửa: `docs/testing/evidence/uc17/baseline-before-seed.md`.
+chúng kéo tới hôm qua.
 hype 5 phim NOW_SHOWING cũng cố định trong seed:
 1 = +0.15, 2 = +0.08, 3 = 0.00, 4 = −0.06, 5 = +0.05. **Không lưu hype vào cột nào.**
 
 ### Chọn phim cho mỗi suất
 - Ứng viên: phim đang trong khoảng [khởi chiếu, chiếu đến] tại ngày đó, có định dạng hợp phòng (IMAX/3D; nếu không có
-  thì phòng đó dùng mọi phim như seed cũ).
+  thì phòng đó dùng mọi phim đang chiếu).
 - Trọng số chọn = `0.5 + exp(-weeks/3) + hype`, nhân **×0.1 nếu phim đã có suất trong ngày**; các suất trong ngày
   được duyệt theo **thứ tự ngẫu nhiên**. Trọng số **không phụ thuộc khung giờ**. Lý do: nếu phim hot luôn được xếp giờ
   vàng thì model không tách được "phim hot" và "giờ vàng" (gây nhiễu). Phạt ×0.1 để phim yếu vẫn có suất mỗi ngày.
@@ -143,7 +149,7 @@ hype 5 phim NOW_SHOWING cũng cố định trong seed:
 ### Giờ chiếu
 Khung mục tiêu 10:00 · 14:00 · 18:30 · 21:30. `start = max(khung, end_trước + 15')` làm tròn lên 5 phút; bỏ suất nếu
 `end + 15' > 01:00`. Khi trích feature: **slot = khung mục tiêu gần nhất ≤ giờ bắt đầu** (vd 21:35 → 21:30).
-`is_weekend` = thứ Sáu, Bảy, Chủ nhật (`isodow IN (5,6,7)`, giữ như seed cũ).
+`is_weekend` = thứ Sáu, Bảy, Chủ nhật (`isodow IN (5,6,7)`).
 
 ### Công thức lấp đầy (đáp án)
 ```
@@ -170,7 +176,7 @@ occ = clip(occ, 0.03, 1.00)
 | `a_t18` | −0.08 | −0.04 | 0 | 0 |
 
 `base` và biên độ phim mới (0.35 → 0.25) đã được hạ sau lần chạy đầu cho occupancy 7 ngày 72% (vượt ngưỡng UC18);
-sau khi chỉnh: 50,9% qua API dashboard. Bằng chứng: `docs/testing/evidence/uc17/seed-after.md`.
+sau khi chỉnh: 50,9% qua API dashboard. Bằng chứng: `docs/testing/evidence/uc17/history-seed-verification.md`.
 Feature ML nên dùng nhóm `is_family` (Hoạt hình hoặc Gia đình) để khớp đúng dạng quy luật.
 
 `event_bonus`: Halloween 31/10 × Kinh dị × (18:30, 21:30) +0.20 · 20/10 × Tình cảm × (18:30, 21:30) +0.15 ·
@@ -196,17 +202,15 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 
 | ID | Việc | File | Phụ thuộc | ⏱ | Xong khi |
 |---|---|---|---|---|---|
-| T1.1 | Đo mốc trước khi sửa: chạy seed cũ, chụp KPI dashboard 7 ngày (doanh thu, vé, occupancy, top phim) | `docs/testing/evidence/uc17/` NEW | — | 0.5h | Có ảnh + số liệu mốc |
-| T1.2 | Khối phim `ARCHIVED`: 10 phim hư cấu theo mục 4b, id cố định `9001–9010`, `release_date` rải 120 ngày, đủ thể loại/độ tuổi, `movie_genres`, `movie_formats`, poster placeholder; `ON CONFLICT DO NOTHING` | EDIT seed (đầu file) | G1 | 1.5h | Chạy 2 lần không lỗi, không trùng |
-| T1.3 | Lịch ngày đặc biệt: CTE `VALUES` inline (hè 14/08–04/09, 01–02/09, 25/09, 20/10, 31/10 và các dịp 2027) + file CSV cùng nội dung | EDIT seed, NEW `ML/calendar/special_days.csv` | — | 0.5h | Hai nguồn khớp nhau |
-| T1.4 | Viết lại khối "1. Showtime plan": 120 ngày; phim chỉ chọn khi trong vòng đời chiếu và hợp định dạng; xác suất theo độ hot; giờ bắt đầu `max(khung, hết suất trước + 15')`, bỏ nếu `end + 15' > 01:00`; công thức lấp đầy (bảng tham số trong comment); `hype_movie` ẩn | EDIT seed (khối 1) | T1.2, T1.3 | 4h | `tmp_plan` có cột `fill` mới, bước 2–6 chạy không sửa |
-| T1.5 | Đổi hằng số `56 → 120` ở phần F&B quầy | EDIT seed | — | 0.1h | — |
-| T1.6 | Cập nhật comment đầu file + hướng dẫn cleanup (thêm xóa phim `9001–9010` sau showtimes) | EDIT seed | T1.2 | 0.3h | Cleanup chạy sạch |
-| T1.7 | Test SQL: không trùng phòng (tính buffer), không quá 01:00, không suất trước `release_date`, vé ≤ ghế hoạt động, mọi suất lịch sử ở quá khứ, phim 9001–9010 là `ARCHIVED`, mỗi ngày ≥ 2 phim khác nhau (≥ 3 phim *đang chiếu* là ràng buộc thiết kế; số phim *có suất* phụ thuộc bốc ngẫu nhiên) | NEW `supabase/tests/database/uc17_history_seed.test.sql` | T1.4 | 1h | Mọi kiểm tra pass |
-| T1.8 | Sửa mô tả target Makefile | EDIT `Makefile` (1 dòng) | — | 0.05h | — |
-| T1.9 | Kiểm tra contract UC18: reset → `make db-seed` → `make db-seed-analytics` → test SQL → dashboard so với T1.1 (occupancy TB 40–60%, có doanh thu vé + F&B, top phim phân hóa) | — | T1.4–T1.7 | 1h | Bảng so sánh trước/sau trong PR |
-| T1.10 | RAG UC06 bỏ qua phim `ARCHIVED` khi index kho tri thức tĩnh: thêm `WHERE m.status <> 'ARCHIVED'` vào truy vấn phim trong `RAG/database.py`; thêm test trong `RAG/tests/` (phim ARCHIVED không thành document). **Không** đổi `RAG/live.py` (đã đi qua API public, vốn lọc ARCHIVED). Lý do: seed thêm 10 phim mô phỏng `ARCHIVED`, CinemBot không nên giới thiệu phim đã ngừng chiếu. Lưu ý: nhánh `feat/db-pgvector-rag` (chưa merge vào `dev`) có cùng truy vấn ở `RAG/database.py:76-92` → báo người phụ trách nhánh đó áp dụng cùng thay đổi hoặc xử lý khi merge | EDIT `RAG/database.py`, NEW/EDIT test RAG | G6 | 0.5h | Test RAG pass; ingest không còn `database:movies/9001…9010` |
-| T1.11 | Mở PR-1, review: duckyne1404 + người phụ trách UC06 (cho phần RAG) | — | T1.9, T1.10 | 0.2h | PR mở |
+| T1.1 | Khối phim `ARCHIVED`: 10 phim hư cấu theo mục 4b, id cố định `9001–9010`, `release_date` rải 120 ngày, đủ thể loại/độ tuổi, `movie_genres`, `movie_formats`, poster placeholder; bảng `movies` dùng `ON CONFLICT (id) DO UPDATE` cho `release_date`, `poster_url`, `status` để ngày tương đối được làm mới, còn `movie_genres`/`movie_formats` dùng `ON CONFLICT DO NOTHING` | EDIT seed (đầu file) | G1 | 1.5h | Chạy 2 lần không lỗi, không trùng |
+| T1.2 | Lịch ngày đặc biệt: CTE `VALUES` inline (hè 01/06–04/09, 01–02/09, 25/09, 20/10, 31/10 và các dịp 2027) + file CSV cùng nội dung, gồm cả `genre_group`, `slots` (ghi bằng giờ), `bonus`. Notebook chỉ dùng `bonus` để đối chiếu đáp án, **không** làm feature | EDIT seed, NEW `ML/calendar/special_days.csv` | — | 0.5h | Hai nguồn khớp từng dòng, đủ 8 cột |
+| T1.3 | Khối "1. Showtime plan": 120 ngày; phim chỉ chọn khi trong vòng đời chiếu và hợp định dạng; xác suất theo độ hot; giờ bắt đầu `max(khung, hết suất trước + 15')`, bỏ nếu `end + 15' > 01:00`; công thức lấp đầy (bảng tham số trong comment); `hype_movie` ẩn | EDIT seed (khối 1) | T1.1, T1.2 | 4h | `tmp_plan` có cột `fill`; bước 2–6 (vé/đơn/F&B) sinh vé theo `fill` |
+| T1.4 | Comment đầu file (quy luật sinh dữ liệu) + hướng dẫn cleanup (xóa phim `9001–9010` sau showtimes) | EDIT seed | T1.1 | 0.3h | Cleanup chạy sạch |
+| T1.5 | Test SQL: không trùng phòng (tính buffer), không quá 01:00, không suất trước `release_date`, vé ≤ ghế hoạt động, mọi suất lịch sử ở quá khứ, phim 9001–9010 là `ARCHIVED`, mỗi ngày ≥ 2 phim khác nhau (≥ 3 phim *đang chiếu* là ràng buộc thiết kế; số phim *có suất* phụ thuộc bốc ngẫu nhiên) | NEW `supabase/tests/database/uc17_history_seed.test.sql` | T1.3 | 1h | Mọi kiểm tra pass |
+| T1.6 | Mô tả target `db-seed-analytics`: lịch sử 120 ngày cho UC18 và UC17 | EDIT `Makefile` (1 dòng) | — | 0.05h | — |
+| T1.7 | Kiểm tra contract UC18: reset → `make db-seed` → `make db-seed-analytics` → test SQL → dashboard (occupancy TB 40–60%, có doanh thu vé + F&B, top phim phân hóa) | — | T1.3–T1.5 | 1h | Bảng KPI và ảnh dashboard trong `history-seed-verification.md` |
+| T1.8 | RAG UC06 bỏ qua phim `ARCHIVED` khi index kho tri thức tĩnh: thêm `WHERE m.status <> 'ARCHIVED'` vào truy vấn phim trong `RAG/database.py`; thêm test trong `RAG/tests/` (phim ARCHIVED không thành document). **Không** đổi `RAG/live.py` (đã đi qua API public, vốn lọc ARCHIVED). Lý do: seed thêm 10 phim mô phỏng `ARCHIVED`, CinemBot không nên giới thiệu phim đã ngừng chiếu. (PR #25 `feat/db-pgvector-rag` đã merge trước; bộ lọc được thêm sau đó ở commit `a4fa6ab`) | EDIT `RAG/database.py`, NEW/EDIT test RAG | G6 | 0.5h | Test RAG pass; ingest không còn `database:movies/9001…9010` |
+| T1.9 | Mở PR-1, review: duckyne1404 + người phụ trách UC06 (cho phần RAG) | — | T1.7, T1.8 | 0.2h | PR mở |
 
 ### Phase 2 — PR-2a ML notebook (`be`) · 06–08/12
 
@@ -261,7 +265,7 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | T5.3 | Merge theo thứ tự PR-1 → PR-2 → PR-3 | 3 PR merged vào `dev` |
 | T5.4 | 12/12: dự phòng | — |
 
-**Thứ tự cắt khi trễ:** T3.11 Gemini → T4.6 heatmap → T4.7 → GBM trong T2.5 (giữ 1 dòng) → hệ số sự kiện trong T1.4.
+**Thứ tự cắt khi trễ:** T3.11 Gemini → T4.6 heatmap → T4.7 → GBM trong T2.5 (giữ 1 dòng) → hệ số sự kiện trong T1.3.
 
 ---
 
@@ -277,7 +281,7 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 ## 7. Rủi ro
 | Rủi ro | Giảm thiểu |
 |---|---|
-| G1 bị từ chối hoặc review seed chậm | Gửi Gate 0 ngày 04/12; Plan B ở mục 3 |
+| Review seed chậm | PR seed nhỏ, tách riêng khỏi PR ML/backend |
 | Feature Python ≠ Java | Một module `features.py` + golden test |
 | Leakage (lag dùng tương lai) | Lag "as-of thứ Hai"; MAE < Oracle ⇒ nghi leakage |
 | CI không chạy test | Chạy local, dán log vào PR |
@@ -292,5 +296,5 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | G2 | Đồng ý thêm tab "Gợi ý AI" vào `AdminShowtimesPage` | Nhóm | 04/12/2026 |
 | G3 | Actor = `ROLE_ADMIN` (theo tiền lệ UC11–UC14, UC18) | Người làm UC17 | 04/12/2026 |
 | G4 | Chia 3 PR db → be → fe | Nhóm | 04/12/2026 |
-| G6 | Được sửa RAG UC06 để bỏ qua phim `ARCHIVED` khi index (T1.10) | Lead | 04/12/2026 |
+| G6 | Được sửa RAG UC06 để bỏ qua phim `ARCHIVED` khi index (T1.8) | Lead | 04/12/2026 |
 | G5 | Không có người làm song song → làm tuần tự PR-1 → PR-2 → PR-3; FE bắt đầu sau khi BE xong (T4.2 mock vẫn giữ để dev UI khi BE chưa chạy) | Nhóm | 04/12/2026 |

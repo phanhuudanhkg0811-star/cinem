@@ -46,7 +46,7 @@ Covers **UC13: Manage Flexible Pricing** and **UC18 (Dashboard): Executive Analy
 | Top movies | Ranked by ticket revenue |
 | Genre share | By tickets sold; a multi-genre movie counts for each of its genres |
 
-Database: index migration `supabase/migrations/20261108000000_analytics_indexes.sql`; demo history seed `supabase/seeds/analytics-history.sql` via `make db-seed-analytics` (idempotent, 56 days of `HIST-` data). Frontend: `/admin/dashboard` (`AdminDashboardPage`), the default landing page for admins.
+Database: index migration `supabase/migrations/20261108000000_analytics_indexes.sql`; demo history seed `supabase/seeds/analytics-history.sql` via `make db-seed-analytics` (idempotent, 120 days of `HIST-` data). Frontend: `/admin/dashboard` (`AdminDashboardPage`), the default landing page for admins.
 
 ## Planned (UC17, not built)
 

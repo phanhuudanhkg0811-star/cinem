@@ -88,10 +88,13 @@ def load_database_documents() -> list[Document]:
                            COUNT(*) AS review_count
                     FROM movie_reviews GROUP BY movie_id
                 ) stats ON stats.movie_id = m.id
+                WHERE m.status <> 'ARCHIVED'
                 GROUP BY m.id, stats.rating_average, stats.review_count
                 ORDER BY m.id
             """)
             for row in cursor.fetchall():
+                if row["status"] == "ARCHIVED":
+                    continue
                 description = row["synopsis"] or "Chưa có mô tả."
                 text = (
                     f"Phim: {row['title']}\nMô tả: {description}\n"
