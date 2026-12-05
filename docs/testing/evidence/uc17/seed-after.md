@@ -4,8 +4,10 @@
 **Kết quả seed:** `analytics-history: seeded 1440 showtimes, 10151 orders` (120 ngày × 3 phòng × 4 khung).
 So sánh với mốc trước khi sửa: [`baseline-before-seed.md`](baseline-before-seed.md).
 
+**Xác nhận lại ngày 05/12/2026:** seed thật tạo 1.440 suất và 10.177 đơn; pgTAP chạy 7/7 test thành công.
+
 ## Test toàn vẹn dữ liệu (`supabase/tests/database/uc17_history_seed.test.sql`)
-Chạy qua shim pgTAP tạm thời (container local chưa cài pgTAP); trên Supabase chạy bằng `npx supabase test db`.
+Chạy bằng pgTAP thật qua `npx supabase test db` trên Supabase local PostgreSQL (7/7 test pass).
 
 | Kiểm tra | Seed cũ (56 ngày) | Seed mới |
 |---|---|---|
@@ -52,6 +54,5 @@ Seed cũ có 67 cặp suất trùng phòng: phim dài (Dune 166') chiếu 18:30 
 `GET /api/v1/movies` và `GET /api/v1/movies/recommended` không trả về phim 9001–9010 (vẫn 8 phim demo).
 
 ## Lưu ý cho người phụ trách khác
-- **RAG (UC06):** `RAG/database.py` đọc mọi phim, kể cả `ARCHIVED`, nên 10 phim mô phỏng có thể được index vào CinemBot
-  (kèm "Trạng thái: ARCHIVED"). Cần người phụ trách UC06 quyết định có lọc `ARCHIVED` hay không.
+- **RAG (UC06):** `RAG/database.py` đã bổ sung lọc `status <> 'ARCHIVED'`; test Python xác nhận phim 9001–9010 không thành document RAG.
 - **Admin `/admin/movies`:** 10 phim `ARCHIVED` hiển thị trong danh sách quản trị (đúng nghiệp vụ "phim đã kết thúc").
