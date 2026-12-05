@@ -106,7 +106,7 @@ Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`. Mọi response b
 - `locked = true`: suất đã có (`showtimeId` khác null), chỉ hiển thị, không gửi lại khi apply. Tổng và uplift chỉ tính
   suất mới; baseline xếp xoay vòng vào cùng các ô trống.
 - Tuần hiện tại: bỏ qua các khung đã bắt đầu (`create()` từ chối suất quá khứ).
-- **Occupancy UC17** = vé / ghế `is_active`; UC18 chia cho `total_seats`, hai số không so trực tiếp.
+- **Occupancy UC17** = vé / ghế `is_active`. Bằng với UC18 (chia cho `total_seats`), vì backend luôn giữ `total_seats` = số ghế không BLOCKED; UC17 đếm trực tiếp từ ghế để không phụ thuộc vào cột tính sẵn.
 
 | Mã | Khi nào |
 |---|---|
@@ -241,8 +241,8 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | ID | Việc | File | Phụ thuộc | ⏱ | Xong khi |
 |---|---|---|---|---|---|
 | T2.1 | Khung thư mục: README (chạy, biến môi trường DB, retrain), `requirements.txt`, `.gitignore` **riêng trong `ML/`** (`data/`, `*.parquet`, `.ipynb_checkpoints/`) | NEW `ML/README.md`, `ML/requirements.txt`, `ML/.gitignore` | — | 0.5h | `pip install -r` chạy được |
-| T2.2 | Query dữ liệu train: suất `COMPLETED`, `start_time < now()`; target vé/ghế hoạt động (cùng định nghĩa UC18) | NEW `ML/sql/uc17_training_rows.sql` | DB có seed PR-1 | 1h | Ra ~1.400 dòng |
-| T2.3 | Module feature dùng chung cho notebook và xuất golden: one-hot, `decay`, ngày đặc biệt, lag "as-of thứ Hai", tương tác | NEW `ML/uc17/features.py` | T2.2 | 3h | Unit check: lag không dùng dữ liệu ≥ thứ Hai |
+| T2.2 | Query dữ liệu train: suất `COMPLETED`, `start_time < now()`; target vé / ghế `is_active` (bằng `total_seats` của UC18, đếm trực tiếp từ ghế) | NEW `ML/sql/uc17_training_rows.sql` | DB có seed PR-1 | 1h | Ra ~1.400 dòng |
+| T2.3 | Module feature dùng chung cho notebook và xuất golden: one-hot, `decay`, ngày đặc biệt, lag "as-of thứ Hai" (trung bình toàn bộ lịch sử trước thứ Hai, không giới hạn số ngày), tương tác | NEW `ML/uc17/features.py` | T2.2 | 3h | Unit check: lag không dùng dữ liệu ≥ thứ Hai |
 | T2.4 | Notebook EDA: heatmap ngày × khung giờ, thể loại × khung giờ, đường nguội | NEW `ML/uc17_demand_forecast.ipynb` | T2.3 | 2h | Có biểu đồ |
 | T2.5 | Chia theo thời gian (train ~90 / val 14 / test 14 ngày); Baseline → Ridge không lag → Ridge có lag → GBM ✂; chọn `alpha`, `τ` trên val | notebook | T2.4 | 3h | Bảng MAE trên val |
 | T2.6 | Mở test 1 lần; mốc Oracle; so hệ số Ridge với tham số seed | notebook | T2.5 | 1h | Bảng MAE/R² cuối cùng |
@@ -255,7 +255,7 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | T3.1 | `DemandModel`: nạp JSON từ classpath lúc khởi động; lỗi → `ready = false` và log, app vẫn chạy | `service/optimization/DemandModel.java` | T2.7 | 1h | Xóa file → app vẫn lên, `/model` trả `ready:false` |
 | T3.2 | `DemandFeatureBuilder` + `DemandPredictor` (`clip(intercept + Σβ·x, 0, 1)`, top 3 yếu tố) | `service/optimization/*.java` | T3.1 | 3h | Golden test pass |
 | T3.3 | Golden test | test `revenue/service/DemandPredictorGoldenTest.java` | T3.2 | 1h | Sai lệch ≤ 1e-6 |
-| T3.4 | `OptimizationQueries` (chỉ đọc, `NamedParameterJdbcTemplate` hoặc `EntityManager` native): phòng `ACTIVE` + ghế hoạt động, phim `NOW_SHOWING` trong tuần + định dạng + thể loại, suất đã có, lag 7 ngày, giá base theo loại phòng, heatmap | `service/optimization/OptimizationQueries.java` | — | 3h | Chạy được trên DB seed |
+| T3.4 | `OptimizationQueries` (chỉ đọc, `NamedParameterJdbcTemplate` hoặc `EntityManager` native): phòng `ACTIVE` + ghế hoạt động, phim `NOW_SHOWING` trong tuần + định dạng + thể loại, suất đã có, lag = trung bình lịch sử trước thứ Hai (cùng `features.py`), giá base theo loại phòng, heatmap | `service/optimization/OptimizationQueries.java` | — | 3h | Chạy được trên DB seed |
 | T3.5 | `ScheduleOptimizer` (greedy thuần Java): khối cố định, buffer 15', đóng cửa 01:00, định dạng phòng, ≥ 1 suất/phim/ngày, ≤ 50% suất/ngày cho 1 phim, so với xoay vòng | `service/optimization/ScheduleOptimizer.java` | T3.2 | 3h | Unit test T3.6 pass |
 | T3.6 | Test optimizer: phim 166' ở 18:30; giữ suất có sẵn; phòng `MAINTENANCE` bị loại; IMAX; ràng buộc số suất | test `ScheduleOptimizerTest.java` | T3.5 | 1.5h | Pass |
 | T3.7 | `AIShowtimeOptimizerService` + `Impl`: `propose`, `heatmap`, `modelInfo` | `service/AIShowtimeOptimizerService.java`, `service/impl/...Impl.java` | T3.4, T3.5 | 2h | — |

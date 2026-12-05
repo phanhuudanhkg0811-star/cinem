@@ -177,7 +177,7 @@ graph LR
   - *Gemini Unavailable or No API Key:* Proposal is returned without the explanation text.
 * **Postconditions:** New showtimes are `SCHEDULED`, exactly as if each had been created through UC14. Proposals are not stored.
 * **Business Rules:**
-  - Occupancy for UC17 = tickets sold / active seats of the room (`physical_seats.is_active`). The UC18 dashboard divides by `total_seats`, so the two figures are not directly comparable.
+  - Occupancy for UC17 = tickets sold / active seats of the room (`physical_seats.is_active`). This equals the UC18 dashboard figure (tickets / `total_seats`), because the room layout editor keeps `total_seats` equal to the number of non-blocked seats; UC17 counts the seats directly so it does not depend on the stored total.
   - Expected revenue of a showtime = predicted occupancy × active seats × base price (standard seat price of the room type).
 
 ---

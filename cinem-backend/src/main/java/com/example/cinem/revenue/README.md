@@ -113,6 +113,6 @@ handled inside the UC17 controller, because the global handler turns `ResponseSt
 
 | Metric | Definition |
 |---|---|
-| Occupancy (UC17) | tickets sold / active seats of the room (`physical_seats.is_active`). UC18 divides by `total_seats`, so the two are not directly comparable |
+| Occupancy (UC17) | tickets sold / active seats of the room (`physical_seats.is_active`). Same figure as UC18 (`total_seats`), since the room layout editor keeps `total_seats` = non-blocked seats; UC17 counts the seats directly instead of trusting the stored total |
 | Expected revenue | predicted occupancy × active seats × `basePrice` (VIP/couple surcharges ignored) |
 | Heatmap | non-cancelled showtimes started in the last `days` days, averaged per weekday × slot |
