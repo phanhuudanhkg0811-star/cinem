@@ -15,7 +15,7 @@ supabase/
 │   └── database/
 │       └── system_health.test.sql
 ├── config.toml          # Supabase CLI project configuration
-├── seed.sql             # Root entrypoint executed on `supabase db reset`
+├── seed.sql             # Legacy psql entrypoint; CLI seed path is in config.toml
 └── README.md
 ```
 
@@ -32,6 +32,10 @@ supabase/
 | **Apply pending migrations**| `npx supabase db push` |
 | **Run database tests** | `npx supabase test db` |
 | **Open Supabase Studio** | Navigate to `http://localhost:54323` |
+
+Supabase CLI reads the demo seed directly from `[db.seed].sql_paths` in
+`config.toml`. The separate `seeds/analytics-history.sql` file is optional and
+is loaded explicitly by `make db-seed-analytics` when UC17/UC18 history is needed.
 
 ---
 
