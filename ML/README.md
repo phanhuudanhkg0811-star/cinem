@@ -3,7 +3,9 @@
 This directory contains the offline data preparation, feature engineering, model
 training and evaluation workflow for **UC17 - AI Showtime Optimization**. It is
 not imported by the Spring Boot application at runtime. The backend consumes the
-versioned JSON model and golden cases exported by the notebook workflow.
+versioned JSON model exported by the notebook workflow. At runtime, the
+standalone FastAPI service in `ML/serving/` consumes that model; no golden-case
+file is required by the serving path.
 
 The training data is the shared PostgreSQL history seed used by UC17 and UC18.
 For every completed showtime, the target is:
@@ -21,9 +23,18 @@ active tickets / active physical seats in the screening room
 ```text
 ML/
 ├── calendar/special_days.csv       # Calendar contract mirrored from the seed
+├── models/uc17-demand-model.json   # Versioned serving artifact (T3.1)
 ├── sql/uc17_training_rows.sql      # Training-row query (T2.2)
+├── serving/                         # FastAPI forecast service (T3.6)
+│   ├── app.py                        # /health, /model, /heatmap, /propose
+│   ├── candidates.py                 # Candidate generation and feature join
+│   ├── optimizer.py                  # Deterministic greedy schedule optimizer
+│   ├── predictor.py                  # Model loading, prediction and factors
+│   └── queries.py                    # Read-only PostgreSQL queries
 ├── uc17/features.py                # Shared Python feature contract (T2.3)
-├── tests/test_features.py          # Feature unit checks (unittest)
+├── tests/                            # Feature, predictor, optimizer and API tests
+├── requirements.txt                  # Offline notebook/training dependencies
+├── requirements-serve.txt            # Runtime FastAPI dependencies
 └── uc17_demand_forecast.ipynb      # EDA, training and export workflow (T2.4-T2.7)
 ```
 
@@ -67,6 +78,58 @@ POSTGRES_PASSWORD=your_password
 
 Never commit `.env` files or database credentials.
 
+`requirements.txt` is for the offline notebook and training workflow.
+`requirements-serve.txt` is the smaller runtime dependency set for the FastAPI
+forecast service. Install the latter into the same `ML/.venv` when running the
+service locally.
+
+## Run the forecast service locally
+
+From the repository root, start PostgreSQL first and install the serving
+dependencies:
+
+```powershell
+docker compose up -d postgres
+ML\.venv\Scripts\python.exe -m pip install -r ML/requirements-serve.txt
+```
+
+The service accepts `UC17_DATABASE_URL`; otherwise it builds the connection
+from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and
+`POSTGRES_PASSWORD`. For a local database exposed on port `5433`:
+
+```powershell
+$env:UC17_DATABASE_URL = "postgresql://cinem_user:your_password@localhost:5433/cinem_db"
+ML\.venv\Scripts\python.exe -m uvicorn ML.serving.app:app --host 127.0.0.1 --port 8002
+```
+
+The internal service endpoints are:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Process and model readiness check |
+| `GET` | `/model` | Model version, training time and metrics |
+| `GET` | `/heatmap?days=28` | Historical weekday/slot occupancy |
+| `POST` | `/propose` | Deterministic weekly proposal for `{ "weekStart": "YYYY-MM-DD" }` |
+
+Python validation errors return HTTP `400` with a `message` field. A missing,
+invalid or incomplete model returns `ready: false`; `/propose` then returns
+`503` while `/model` remains usable for diagnostics.
+
+## Run with Docker Compose
+
+Copy `.env.example` to `.env`, fill in the PostgreSQL values, and run from the
+repository root:
+
+```powershell
+docker compose up --build
+```
+
+Compose starts `uc17-forecast` from `ML/Dockerfile`, binds it to `0.0.0.0:8002`
+inside the container and exposes it only to the Compose network. It has no
+published host port. The backend reaches it through
+`http://uc17-forecast:8002`; local standalone backend runs use
+`UC17_BASE_URL=http://localhost:8002`.
+
 ## Prepare data and run the workflow
 
 Start PostgreSQL and load the normal catalog before loading the 120-day history:
@@ -104,10 +167,25 @@ When the history changes, retraining is an explicit, reviewable process:
 2. Run the feature unit checks, especially the Monday as-of lag check.
 3. Run all notebook cells and compare baseline, validation and final test
    metrics.
-4. Inspect the golden cases and the Oracle comparison before exporting.
-5. Commit only the reviewed model JSON and golden JSON under
-   `cinem-backend/src/main/resources/ml/`.
+4. Inspect the validation/test cases and the Oracle comparison before exporting.
+5. Export and commit only the reviewed model JSON under
+   `ML/models/uc17-demand-model.json`. The backend does not package or load an
+   ML model from `cinem-backend/src/main/resources/`.
 
 `special_days.csv` mirrors the seed's inline calendar. Its `bonus` column is a
 verification reference for the seed; it must not bypass the feature contract by
 becoming an untracked target-specific feature.
+
+## Data and model limitations
+
+* The local history comes from `supabase/seeds/analytics-history.sql` and is
+  simulated/demo data. It validates SQL, feature construction and end-to-end
+  behavior; it is not evidence that the predicted uplift will hold for real
+  customer demand.
+* Retraining is manual and reviewable. There is no automatic online learning,
+  proposal persistence or automatic model refresh in Phase 3.
+* The optimizer is deterministic for the same database state, model artifact,
+  current time and request. It applies UC14 validation again when the manager
+  applies selected items.
+* The proposal is advisory. Managers can remove items before applying, and an
+  apply request is all-or-nothing if any selected showtime violates UC14 rules.

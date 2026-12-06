@@ -179,6 +179,25 @@ graph LR
 * **Business Rules:**
   - Occupancy for UC17 = tickets sold / active seats of the room (`physical_seats.is_active`). This equals the UC18 dashboard figure (tickets / `total_seats`), because the room layout editor keeps `total_seats` equal to the number of non-blocked seats; UC17 counts the seats directly so it does not depend on the stored total.
   - Expected revenue of a showtime = predicted occupancy × active seats × base price (standard seat price of the room type).
+* **Implementation and operational notes:**
+  - The public API is `/api/v1/admin/ai/schedule-optimization`. Spring Boot
+    owns authorization, the common response envelope and the transactional
+    apply operation; the separate FastAPI service owns model inference and
+    deterministic proposal generation.
+  - The serving model is the reviewed artifact at
+    `ML/models/uc17-demand-model.json`. Missing, invalid or incomplete model
+    metadata makes the service report `ready: false`; proposal generation is
+    unavailable until a valid model is loaded.
+  - `GET /model` remains a diagnostic endpoint and returns `ready: false` when
+    the forecast service cannot be read. Forecast connection, timeout and
+    service-availability failures are exposed as `503`; invalid requests remain
+    `400`.
+  - Gemini is optional and is called by the Java backend only to enrich the
+    `explanation` field. It is not the source of truth for the schedule, and a
+    missing key or Gemini failure does not block a valid deterministic proposal.
+  - The current training/history seed is simulated data for pipeline and demo
+    validation. Its metrics and uplift must not be presented as production
+    demand evidence.
 
 ---
 
@@ -189,3 +208,4 @@ graph LR
 | 1.0 | 23/10/2026 | Group 01 | Initial baseline submission for PA2. |
 | 2.0 | 30/10/2026 | Group 01 | English translation and synthesis of all 18 core use cases. |
 | 2.1 | 05/12/2026 | Group 01 | Add detailed UC17 (AI Showtime Optimization) specification. |
+| 2.2 | 06/12/2026 | Group 01 | Document the Phase 3 hybrid forecast service, failure behavior and data limitations. |

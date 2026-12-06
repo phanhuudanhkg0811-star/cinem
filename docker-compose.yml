@@ -37,6 +37,31 @@ services:
       timeout: 5s
       retries: 5
 
+  # ---- UC17 Forecast Service ----
+  uc17-forecast:
+    build:
+      context: ./ML
+      dockerfile: Dockerfile
+    container_name: cinem-uc17-forecast
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      UC17_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      UC17_HOST: 0.0.0.0
+      UC17_PORT: 8002
+    expose:
+      - "8002"
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # ---- Spring Boot Backend ----
   backend:
     build:
@@ -52,12 +77,15 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       SPRING_REDIS_HOST: redis
       SPRING_REDIS_PORT: 6379
+      UC17_BASE_URL: http://uc17-forecast:8002
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      uc17-forecast:
         condition: service_healthy
 
   # ---- React Frontend ----
