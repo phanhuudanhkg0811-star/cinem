@@ -1,4 +1,4 @@
-# UC17 offline training and notebook dependencies.
+# UC17 offline training, serving, and notebook dependencies.
 # Python 3.10+.
 numpy>=1.26,<3
 pandas>=2.2,<3
@@ -10,3 +10,6 @@ matplotlib>=3.8,<4
 seaborn>=0.13,<1
 jupyterlab>=4,<5
 ipykernel>=6,<7
+fastapi>=0.115,<1
+pydantic>=2.7,<3
+uvicorn[standard]>=0.34,<1
