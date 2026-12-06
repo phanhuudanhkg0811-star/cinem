@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 public class ScheduleExplainer {
 
     private static final String GEMINI_ENDPOINT =
-            "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}";
+            "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
     private static final int CONNECT_TIMEOUT_MS = 3_000;
     private static final int READ_TIMEOUT_MS = 8_000;
     private static final int MAX_ITEMS_IN_PROMPT = 8;
@@ -79,9 +79,10 @@ public class ScheduleExplainer {
             ));
 
             String rawResponse = restClient.post()
-                    .uri(GEMINI_ENDPOINT, geminiModel, geminiApiKey)
+                    .uri(GEMINI_ENDPOINT, geminiModel)
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
+                    .header("x-goog-api-key", geminiApiKey)
                     .body(requestJson)
                     .retrieve()
                     .body(String.class);
@@ -97,8 +98,10 @@ public class ScheduleExplainer {
                     .trim();
             return explanation.isBlank() ? null : explanation;
         } catch (Exception ex) {
-            log.warn("Gemini schedule explanation failed; proposal will be returned without explanation: {}",
-                    ex.getMessage());
+            // Do not log ex.getMessage(): RestClient/network messages may
+            // contain the complete request URL and sensitive query parameters.
+            log.warn("Gemini schedule explanation failed; proposal will be returned without explanation "
+                    + "(exceptionType={})", ex.getClass().getSimpleName());
             return null;
         }
     }
