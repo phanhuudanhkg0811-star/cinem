@@ -656,8 +656,16 @@ def optimize_schedule(
     ]
     _score_locked_items(existing, history_rows, predictor, week_start)
 
-    room_ids = _room_ids(rooms, normalised_candidates)
     current_week = week_start == local_now.date() - timedelta(days=local_now.weekday())
+    room_statuses = {
+        int(room["room_id"]): str(room.get("status", "ACTIVE")).upper()
+        for room in rooms
+    }
+    normalised_candidates = [
+        candidate
+        for candidate in normalised_candidates
+        if room_statuses.get(candidate["room_id"], "ACTIVE") == "ACTIVE"
+    ]
     room_formats = {
         int(room["room_id"]): str(room.get("format", "")).upper()
         for room in rooms
@@ -671,6 +679,7 @@ def optimize_schedule(
             or candidate["format"] == room_formats[candidate["room_id"]]
         )
     ]
+    room_ids = _room_ids(rooms, normalised_candidates)
     candidate_index, valid_movies, _ = _build_candidate_index(normalised_candidates)
     greedy_records, warnings = _greedy_schedule(
         week_start,
