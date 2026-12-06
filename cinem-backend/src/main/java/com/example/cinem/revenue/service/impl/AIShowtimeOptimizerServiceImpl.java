@@ -6,6 +6,9 @@ import com.example.cinem.catalog.service.ShowtimeSchedulingService;
 import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ConflictException;
 import com.example.cinem.common.exception.ResourceNotFoundException;
+import com.example.cinem.revenue.dto.HeatmapDTO;
+import com.example.cinem.revenue.dto.ModelInfoDTO;
+import com.example.cinem.revenue.dto.ScheduleProposalDTO;
 import com.example.cinem.revenue.service.AIShowtimeOptimizerService;
 import com.example.cinem.revenue.service.optimization.ForecastClient;
 import com.example.cinem.revenue.service.optimization.ForecastUnavailableException;
@@ -15,9 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientResponseException;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -42,24 +43,24 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
     private final ObjectMapper objectMapper;
 
     @Override
-    public JsonNode propose(LocalDate weekStart) {
-        return callForecast(() -> forecastClient.propose(weekStart));
+    public ScheduleProposalDTO propose(LocalDate weekStart) {
+        return callForecast(() -> forecastClient.propose(weekStart), ScheduleProposalDTO.class);
     }
 
     @Override
-    public JsonNode heatmap(int days) {
-        return callForecast(() -> forecastClient.heatmap(days));
+    public HeatmapDTO heatmap(int days) {
+        return callForecast(() -> forecastClient.heatmap(days), HeatmapDTO.class);
     }
 
     @Override
-    public JsonNode modelInfo() {
+    public ModelInfoDTO modelInfo() {
         try {
-            return readJson(forecastClient.modelInfo());
+            return readForecast(forecastClient.modelInfo(), ModelInfoDTO.class);
         } catch (Exception ex) {
             // The model endpoint is diagnostic: backend availability must not
             // make the admin page fail just because readiness cannot be read.
             log.warn("Cannot read UC17 model info; returning ready=false: {}", ex.getMessage());
-            return notReadyModel();
+            return new ModelInfoDTO(false, null, null, null, null);
         }
     }
 
@@ -82,9 +83,9 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
         return List.copyOf(created);
     }
 
-    private JsonNode callForecast(Callable<String> request) {
+    private <T> T callForecast(Callable<String> request, Class<T> responseType) {
         try {
-            return readJson(request.call());
+            return readForecast(request.call(), responseType);
         } catch (RestClientResponseException ex) {
             if (ex.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()) {
                 throw new BadRequestException(forecastErrorMessage(ex));
@@ -97,12 +98,12 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
         }
     }
 
-    private JsonNode readJson(String rawJson) {
+    private <T> T readForecast(String rawJson, Class<T> responseType) {
         if (rawJson == null || rawJson.isBlank()) {
             throw new IllegalStateException(INVALID_FORECAST_RESPONSE);
         }
-        JsonNode parsed = objectMapper.readTree(rawJson);
-        if (parsed == null || parsed.isNull()) {
+        T parsed = objectMapper.readValue(rawJson, responseType);
+        if (parsed == null) {
             throw new IllegalStateException(INVALID_FORECAST_RESPONSE);
         }
         return parsed;
@@ -114,22 +115,13 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
             return INVALID_FORECAST_REQUEST;
         }
         try {
-            JsonNode parsed = objectMapper.readTree(body);
-            String message = parsed.path("message").asText("").trim();
+            java.util.Map<?, ?> parsed = objectMapper.readValue(body, java.util.Map.class);
+            Object rawMessage = parsed.get("message");
+            String message = rawMessage instanceof String value ? value.trim() : "";
             return message.isBlank() ? INVALID_FORECAST_REQUEST : message;
         } catch (RuntimeException parseError) {
             return INVALID_FORECAST_REQUEST;
         }
-    }
-
-    private JsonNode notReadyModel() {
-        ObjectNode result = objectMapper.createObjectNode();
-        result.put("ready", false);
-        result.putNull("version");
-        result.putNull("trainedAt");
-        result.putNull("maeTest");
-        result.putNull("maeBaseline");
-        return result;
     }
 
     private RuntimeException withItemContext(
