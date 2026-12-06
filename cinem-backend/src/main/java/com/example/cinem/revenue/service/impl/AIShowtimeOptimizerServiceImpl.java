@@ -12,6 +12,7 @@ import com.example.cinem.revenue.dto.ScheduleProposalDTO;
 import com.example.cinem.revenue.service.AIShowtimeOptimizerService;
 import com.example.cinem.revenue.service.optimization.ForecastClient;
 import com.example.cinem.revenue.service.optimization.ForecastUnavailableException;
+import com.example.cinem.revenue.service.optimization.ScheduleExplainer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -39,12 +40,25 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
             "Yêu cầu tới dịch vụ dự báo UC17 không hợp lệ.";
 
     private final ForecastClient forecastClient;
+    private final ScheduleExplainer scheduleExplainer;
     private final ShowtimeSchedulingService showtimeSchedulingService;
     private final ObjectMapper objectMapper;
 
     @Override
     public ScheduleProposalDTO propose(LocalDate weekStart) {
-        return callForecast(() -> forecastClient.propose(weekStart), ScheduleProposalDTO.class);
+        ScheduleProposalDTO proposal = callForecast(
+                () -> forecastClient.propose(weekStart),
+                ScheduleProposalDTO.class);
+        String explanation = scheduleExplainer.explain(proposal);
+        return new ScheduleProposalDTO(
+                proposal.weekStart(),
+                proposal.modelVersion(),
+                proposal.items(),
+                proposal.totalExpectedRevenue(),
+                proposal.baselineExpectedRevenue(),
+                proposal.upliftPercent(),
+                proposal.warnings(),
+                explanation);
     }
 
     @Override
