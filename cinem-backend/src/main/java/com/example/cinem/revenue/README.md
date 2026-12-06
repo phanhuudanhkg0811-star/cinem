@@ -1,6 +1,9 @@
 # 📈 Revenue Optimization & Analytics Bounded Context (`com.example.cinem.revenue`)
 
-Covers **UC13: Manage Flexible Pricing** and **UC18 (Dashboard): Executive Analytics Dashboard**. UC17 (AI Showtime Optimization): contract fixed below, implementation in progress.
+Covers **UC13: Manage Flexible Pricing**, **UC17 (AI Showtime Optimization)** and
+**UC18 (Dashboard): Executive Analytics Dashboard**. The UC17 Phase 3
+implementation is split between the Spring Boot backend and a separate FastAPI
+forecast service; its public contract is documented below.
 
 ---
 
@@ -47,6 +50,43 @@ Covers **UC13: Manage Flexible Pricing** and **UC18 (Dashboard): Executive Analy
 | Genre share | By tickets sold; a multi-genre movie counts for each of its genres |
 
 Database: index migration `supabase/migrations/20261108000000_analytics_indexes.sql`; demo history seed `supabase/seeds/analytics-history.sql` via `make db-seed-analytics` (idempotent, 120 days of `HIST-` data). Frontend: `/admin/dashboard` (`AdminDashboardPage`), the default landing page for admins.
+
+## UC17 Phase 3 architecture and operations
+
+UC17 uses a hybrid Java + Python architecture:
+
+1. `ML/serving/` is a read-only FastAPI service. It loads
+   `ML/models/uc17-demand-model.json`, reads PostgreSQL candidate/history data,
+   predicts demand and builds the deterministic proposal. It listens on port
+   `8002`; it does not write showtimes and it does not call Gemini.
+2. The Spring Boot revenue module calls the forecast service through
+   `ForecastClient` (`RestClient`). `UC17_BASE_URL` defaults to
+   `http://localhost:8002` for local development and is set to
+   `http://uc17-forecast:8002` inside Docker Compose.
+3. `AIShowtimeOptimizerService` owns the public API DTOs and UC14 apply flow.
+   Applying a proposal calls `ShowtimeSchedulingService.create()` in one
+   transaction, so a failed item rolls back the whole batch.
+4. `ScheduleExplainer` is optional enrichment in Java. It sends proposal facts
+   to Gemini and only fills `explanation`; it cannot change occupancy, revenue
+   or schedule items. Missing Gemini configuration or a Gemini failure leaves
+   the proposal available with `explanation = null`.
+
+The public backend path includes the application context path:
+`/api/v1/admin/ai/schedule-optimization`. All responses use the common
+`ApiResponse { success, message, data, timestamp }` envelope.
+
+Forecast availability and failure behavior:
+
+* `ForecastClient` uses a 3-second connect timeout and a 20-second read
+  timeout. Connection failures, timeouts and forecast-service `503` responses
+  become a UC17 `503` response from the controller.
+* `/propose` returns `503` when the Python model is not ready. `/heatmap`
+  returns `503` when the forecast database query is unavailable.
+* `/model` is diagnostic: if the forecast service cannot be reached, the
+  backend returns `200` with `data.ready = false` rather than failing the page.
+* Validation errors from the Python service are converted to backend `400`
+  responses. `/apply` preserves `400`, `404` and `409` from UC14 and adds the
+  failing item index, room and Vietnam-local date/time to the message.
 
 ## 🤖 AI Showtime Optimization contract (UC17)
 
@@ -105,7 +145,7 @@ Base path `/api/v1/admin/ai/schedule-optimization`, ADMIN only (`@PreAuthAdmin`)
 | `403` | Not ADMIN |
 | `404` | `/apply`: movie or room of an item no longer exists |
 | `409` | `/apply`: room conflict with an existing showtime (15-minute buffer) |
-| `503` | `/propose` while the model is not loaded (`/model` still answers with `ready: false`) |
+| `503` | Forecast service unavailable, database unavailable, or `/propose` while the model is not loaded (`/model` still answers with `ready: false`) |
 
 `/apply` is all-or-nothing: on 400, 404 or 409 nothing is created and `message` names the failing item, e.g.
 `Suất 3/42 (Phòng 2, 19/12 18:30): Phòng 'Phòng 2' đã có suất chiếu …`. The 503 is raised by a UC17 exception
