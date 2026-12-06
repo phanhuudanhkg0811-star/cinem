@@ -4,6 +4,7 @@
 **Bounded context:** `RevenueOptimization` (`com.example.cinem.revenue`), contract UC17 ở mục "AI Showtime Optimization contract (UC17)" của `revenue/README.md`.
 **Actor:** Cinema Manager, hiện thực bằng `ROLE_ADMIN` (`@PreAuthAdmin`), đồng nhất với UC11–UC14 và UC18. **Đã chốt.**
 **Dữ liệu:** seed lịch sử `supabase/seeds/analytics-history.sql`: 120 ngày, 10 phim `ARCHIVED` (id 9001–9010), đặc tả ở mục 4b.
+**Kiến trúc serving:** lai Java + FastAPI (G7, mục 4a). Java giữ cửa vào và `/apply`; dự báo + xếp lịch chạy trong service Python `uc17-forecast`.
 
 **Mục tiêu:** Admin chọn một tuần → model ML dự báo tỷ lệ lấp đầy cho từng (phim, phòng, ngày, khung giờ) →
 bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân thủ UC14 → Admin duyệt và áp dụng → suất chiếu
@@ -18,7 +19,8 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
    Tạo suất chiếu chỉ qua `ShowtimeSchedulingService.create()`.
 3. **Dùng lại, không chỉnh:** `@PreAuthAdmin`, `ScheduleItemDTO`, `ConflictException`, key `cinem.gemini.api-key`.
 4. **Sửa file người khác ở mức tối thiểu**, chỉ ở những dòng liệt kê trong mục 2, và PR phải có chủ file review.
-5. **Không đổi:** schema, role, cấu hình app, docker, CI, `.gitignore` gốc.
+5. **Không đổi:** schema, role, cấu hình app (`application*.properties`), CI, `.gitignore` gốc.
+   **Ngoại lệ đã duyệt (G7):** thêm service `uc17-forecast` vào `docker-compose.yml`.
 
 ---
 
@@ -41,10 +43,12 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 | `supabase/seed.sql` | Lead | Chỉ sửa comment: ghi rõ là entrypoint psql cũ, CLI dùng `[db.seed].sql_paths` | PR-1 follow-up |
 | `supabase/README.md` | Lead | Mô tả cách CLI đọc seed; `analytics-history.sql` nạp riêng qua `make db-seed-analytics` | PR-1 follow-up |
 | `.gitignore` (gốc) | Lead | Thêm 2 dòng bỏ qua thư mục runtime của Supabase CLI (`supabase/.branches/`, `supabase/.temp/`) | PR-1 follow-up |
+| `docker-compose.yml` | Lead | Thêm service `uc17-forecast` (build `./ML`, không publish port) + 1 biến `UC17_BASE_URL` cho `backend`. **G7** | PR-2b |
+| `docs/requirements/use-cases.md` (UC17) | Chung | Precondition và alt flow "Model Not Loaded" → service dự báo không truy cập được (G7) | PR-2b |
 
 ### 2.2 Cam kết không đụng tới
 `Role.java`, `common/security/**`, `catalog/**`, `engagement/**`, `ticketing/**`, `identity/**`,
-`supabase/migrations/**`, `supabase/seeds/demo-data.sql`, `application*.properties`, `docker-compose.yml`,
+`supabase/migrations/**`, `supabase/seeds/demo-data.sql`, `application*.properties`,
 `.github/workflows/**`, `.gitignore` (gốc, ngoại trừ 2 dòng Supabase CLI ở mục 2.1), `AppRoutes.jsx`, `AdminLayout.jsx`, `mockData.js`, `admin.css`.
 
 ---
@@ -57,6 +61,7 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 | G2 | vancuong2703 + FE lead | Cho thêm tab "Gợi ý AI" vào `AdminShowtimesPage` (~15 dòng)? | PR-3 | Route riêng, chạm `AppRoutes.jsx` + `AdminLayout.jsx` thay vì trang UC14 |
 | G4 | Lead | Chia 3 PR (db → be → fe)? | — | Gộp 1 PR, giữ thứ tự commit |
 | G5 | Lead | Có người làm FE song song theo contract mock? | — | UC17 tự làm FE sau BE |
+| G7 | Lead + nhóm | Đổi serving sang lai Java + FastAPI và thêm service `uc17-forecast` vào `docker-compose.yml`? | PR-2b | Giữ phương án toàn Java (golden test Java ↔ Python) |
 
 **Tin nhắn mẫu gửi nhóm:**
 > UC17 (AI Showtime Optimization) mình làm theo nguyên tắc chỉ thêm file mới trong `revenue/`, `ML/` và 1 component FE.
@@ -114,12 +119,34 @@ Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`. Mọi response b
 | `403` | Không phải ADMIN |
 | `404` | `/apply`: phim hoặc phòng của item không còn tồn tại |
 | `409` | `/apply`: trùng phòng (tính buffer 15') |
-| `503` | `/propose` khi model chưa nạp (`/model` vẫn trả `ready:false`) |
+| `503` | `/propose`, `/heatmap` khi service `uc17-forecast` không truy cập được, quá thời gian, hoặc chưa nạp model (`/model` vẫn trả `ready:false`) |
 
 `/apply` là all-or-nothing: 400, 404 hay 409 đều rollback toàn bộ, `message` ghi rõ suất lỗi
 (`Suất 3/42 (Phòng 2, 19/12 18:30): …`). 503 dùng exception riêng của UC17 và `@ExceptionHandler` đặt trong
 controller UC17, vì handler `Exception` chung trong `GlobalExceptionHandler` biến `ResponseStatusException` thành 500
 (không sửa `common/`).
+
+## 4a. Kiến trúc serving (đã chốt ở G7, 06/12)
+
+```
+Frontend ──► Java backend  /api/v1/admin/ai/schedule-optimization   (contract mục 4 giữ nguyên)
+              ├─ /apply    → Java: @Transactional, lặp ShowtimeSchedulingService.create()
+              └─ /propose, /heatmap, /model → HTTP ──► uc17-forecast (FastAPI, :8002, chỉ mạng nội bộ compose)
+                                                        ├─ queries.py    SQL chỉ-đọc
+                                                        ├─ features.py   dùng lại build_features()
+                                                        ├─ predictor.py  hệ số trong ML/models/uc17-demand-model.json
+                                                        └─ optimizer.py  greedy
+```
+
+- **Lý do:** train và serving dùng chung `ML/uc17/features.py`, nên không còn rủi ro "feature Python ≠ Java" và không
+  cần golden test; người làm UC17 giữ được phần ML/optimizer bằng Python.
+- **Java vẫn giữ:** xác thực (`@PreAuthAdmin`, JWT), validate input, `/apply` qua UC14 (không chép luật UC14 sang Python).
+- **Service Python** không có xác thực, nên **không publish port** trong compose; chỉ `backend` gọi qua mạng nội bộ.
+  Khi dev ngoài Docker: `uvicorn` bind `127.0.0.1:8002`.
+- **Cấu hình:** Java đọc `@Value("${UC17_BASE_URL:http://localhost:8002}")`, không sửa `application*.properties`.
+  Python đọc DB qua `UC17_DATABASE_URL` hoặc `POSTGRES_*` (như notebook).
+- **Lịch ngày đặc biệt:** service truyền `specialDays` trong model JSON vào `build_features()`, để dùng đúng lịch lúc train.
+- **JSON nội bộ:** service trả đúng hình dạng `data` của contract (camelCase); Java chỉ bọc `ApiResponse`.
 
 ---
 
@@ -248,23 +275,29 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | T2.6 | Mở test 1 lần; mốc Oracle; so hệ số Ridge với tham số seed | notebook | T2.5 | 1h | Bảng MAE/R² cuối cùng |
 | T2.7 | Xuất model JSON (gồm `specialDays`, scaler, metrics) + 20 ca golden | NEW `cinem-backend/src/main/resources/ml/uc17-demand-model.json`, `uc17-golden.json` | T2.6 | 1h | 2 file hợp lệ |
 
-### Phase 3 — PR-2b Backend (`be`) · 08–09/12 · tất cả file NEW trong `revenue/`
+> Phase 2 đã merge ở PR #28. Sau G7, T3.1 dời model JSON sang `ML/models/` và bỏ `uc17-golden.json`.
+
+### Phase 3 — PR-2b Forecast service + Backend (`be`) · 06–09/12 · kiến trúc mục 4a (G7)
+
+Python trong `ML/serving/` (dùng lại `ML/uc17/`); Java là file NEW trong `revenue/`.
 
 | ID | Việc | File | Phụ thuộc | ⏱ | Xong khi |
 |---|---|---|---|---|---|
-| T3.1 | `DemandModel`: nạp JSON từ classpath lúc khởi động; lỗi → `ready = false` và log, app vẫn chạy | `service/optimization/DemandModel.java` | T2.7 | 1h | Xóa file → app vẫn lên, `/model` trả `ready:false` |
-| T3.2 | `DemandFeatureBuilder` + `DemandPredictor` (`clip(intercept + Σβ·x, 0, 1)`, top 3 yếu tố) | `service/optimization/*.java` | T3.1 | 3h | Golden test pass |
-| T3.3 | Golden test | test `revenue/service/DemandPredictorGoldenTest.java` | T3.2 | 1h | Sai lệch ≤ 1e-6 |
-| T3.4 | `OptimizationQueries` (chỉ đọc, `NamedParameterJdbcTemplate` hoặc `EntityManager` native): phòng `ACTIVE` + ghế hoạt động, phim `NOW_SHOWING` trong tuần + định dạng + thể loại, suất đã có, lag = trung bình lịch sử trước thứ Hai (cùng `features.py`), giá base theo loại phòng, heatmap | `service/optimization/OptimizationQueries.java` | — | 3h | Chạy được trên DB seed |
-| T3.5 | `ScheduleOptimizer` (greedy thuần Java): khối cố định, buffer 15', đóng cửa 01:00, định dạng phòng, ≥ 1 suất/phim/ngày, ≤ 50% suất/ngày cho 1 phim, so với xoay vòng | `service/optimization/ScheduleOptimizer.java` | T3.2 | 3h | Unit test T3.6 pass |
-| T3.6 | Test optimizer: phim 166' ở 18:30; giữ suất có sẵn; phòng `MAINTENANCE` bị loại; IMAX; ràng buộc số suất | test `ScheduleOptimizerTest.java` | T3.5 | 1.5h | Pass |
-| T3.7 | `AIShowtimeOptimizerService` + `Impl`: `propose`, `heatmap`, `modelInfo` | `service/AIShowtimeOptimizerService.java`, `service/impl/...Impl.java` | T3.4, T3.5 | 2h | — |
-| T3.8 | `apply`: một `@Transactional` bao ngoài, lặp gọi `ShowtimeSchedulingService.create()`; `ConflictException` → rollback toàn bộ | trong `Impl` | T3.7 | 1h | Test: 1 suất trùng → 409, DB không có suất mới |
-| T3.9 | DTO (record) + `ShowtimeOptimizationController` (`@PreAuthAdmin`, `@Valid`, `weekStart` là thứ Hai) | `dto/*.java`, `controller/ShowtimeOptimizationController.java` | T3.7 | 1.5h | — |
-| T3.10 | Test controller: STAFF/CUSTOMER → 403, `weekStart` sai → 400, apply trùng → 409 | test `revenue/controller/ShowtimeOptimizationControllerTest.java` | T3.9 | 1.5h | Pass |
-| T3.11 ✂ | `ScheduleExplainer`: Gemini qua `RestClient`, dùng `cinem.gemini.api-key`; timeout ngắn; lỗi → `explanation = null` | `service/optimization/ScheduleExplainer.java` | T3.7 | 1.5h | Không có key → proposal vẫn trả |
-| T3.12 | Kiểm tra: `./mvnw compile test-compile` + `./mvnw test` (local, dán log vào PR vì CI chưa chạy test) | — | tất cả | 0.5h | Pass |
-| T3.13 | Cập nhật `revenue/README.md` (thiết kế thật), `ML/README.md` (hạn chế dữ liệu mô phỏng); mở PR-2 | EDIT/NEW | T3.12 | 0.5h | PR mở |
+| T3.1 | Dời model JSON sang `ML/models/`, sửa đường dẫn trong cell export của notebook (không train lại); xóa `resources/ml/` (gồm `uc17-golden.json`, không còn dùng) | NEW `ML/models/uc17-demand-model.json`, EDIT notebook, DEL `cinem-backend/src/main/resources/ml/` | G7 | 0.3h | Backend không còn đọc file ML |
+| T3.2 | `queries.py` (chỉ đọc): phòng `ACTIVE` + ghế hoạt động, phim chiếu được trong tuần + định dạng + thể loại, suất đã có, lịch sử trước thứ Hai (cho lag, dùng lại `uc17_training_rows.sql`), giá base theo loại phòng, heatmap | NEW `ML/serving/queries.py` | — | 3h | Chạy được trên DB seed |
+| T3.3 | `predictor.py`: nạp JSON lúc khởi động, kiểm tra đủ hệ số/scaler và `scale ≠ 0` (lỗi → `ready = false`); `clip(intercept + Σ coef·(x−mean)/scale, 0, 1)`; top 3 yếu tố | NEW `ML/serving/predictor.py` | T3.1 | 1.5h | Test T3.7 pass |
+| T3.4 | `candidates.py`: sinh ứng viên (phim × phòng × ngày × khung giờ), ghép với lịch sử rồi gọi `build_features()` với `specialDays` của model; bỏ khung đã bắt đầu nếu là tuần hiện tại | NEW `ML/serving/candidates.py` | T3.2 | 1.5h | Lag của ứng viên chỉ dùng dữ liệu trước thứ Hai |
+| T3.5 | `optimizer.py` (greedy): khối cố định (suất có sẵn), buffer 15', mở cửa 08:00, đóng cửa 01:00, định dạng phòng, ≥ 1 suất/phim/ngày, ≤ 50% suất/ngày cho 1 phim, so với xoay vòng; `warnings` cho phim chưa có lịch sử | NEW `ML/serving/optimizer.py` | T3.3, T3.4 | 3h | Test T3.7 pass |
+| T3.6 | `app.py` (FastAPI): `POST /propose`, `GET /heatmap`, `GET /model`, `GET /health`; JSON đúng `data` của contract; model chưa nạp → 503 | NEW `ML/serving/app.py` | T3.5 | 2h | Chạy `uvicorn` local, gọi được 4 endpoint |
+| T3.7 | Test Python: predictor (thiếu file, `scale = 0`, clip), optimizer (phim 166' ở 18:30, giữ suất có sẵn, phòng `MAINTENANCE` bị loại, IMAX, ràng buộc số suất), API (`TestClient`) | NEW `ML/tests/test_predictor.py`, `test_optimizer.py`, `test_api.py` | T3.6 | 2.5h | `python -m unittest discover -s ML/tests -t .` pass |
+| T3.8 | Đóng gói: `requirements-serve.txt` (fastapi, uvicorn, numpy, pandas, psycopg, httpx); `Dockerfile`; service `uc17-forecast` trong compose (không publish port) + `UC17_BASE_URL` cho `backend` | NEW `ML/requirements-serve.txt`, `ML/Dockerfile`, EDIT `docker-compose.yml` | T3.6, G7 | 1h | `docker compose up` → backend gọi được `/health` |
+| T3.9 | `ForecastClient` (`RestClient`, timeout ngắn, `UC17_BASE_URL`) + `ForecastUnavailableException` | NEW `revenue/service/optimization/*.java` | — | 1h | — |
+| T3.10 | `AIShowtimeOptimizerService` + `Impl`: `propose`, `heatmap`, `modelInfo` gọi service Python (`modelInfo` lỗi → `ready:false`); `apply`: một `@Transactional`, lặp `ShowtimeSchedulingService.create()`, lỗi → rollback toàn bộ | `service/AIShowtimeOptimizerService.java`, `service/impl/...Impl.java` | T3.9 | 2h | Test: 1 suất trùng → 409, DB không có suất mới |
+| T3.11 | DTO (record) + `ShowtimeOptimizationController` (`@PreAuthAdmin`, `@Valid`, `weekStart` là thứ Hai, handler 503) | `dto/*.java`, `controller/ShowtimeOptimizationController.java` | T3.10 | 1.5h | — |
+| T3.12 | Test controller/service: STAFF/CUSTOMER → 403, `weekStart` sai → 400, apply trùng → 409, service Python chết → 503 | test `revenue/controller/ShowtimeOptimizationControllerTest.java`, `revenue/service/...ImplTest.java` | T3.11 | 1.5h | Pass |
+| T3.13 ✂ | `ScheduleExplainer` (Java): Gemini qua `RestClient`, dùng `cinem.gemini.api-key`; timeout ngắn; lỗi → `explanation = null` | `service/optimization/ScheduleExplainer.java` | T3.10 | 1.5h | Không có key → proposal vẫn trả |
+| T3.14 | Kiểm tra: `./mvnw compile test-compile` + `./mvnw test`; test Python (dán log vào PR vì CI chưa chạy test) | — | tất cả | 0.5h | Pass |
+| T3.15 | Cập nhật `revenue/README.md` (kiến trúc + 503), UC17 trong `use-cases.md`, `ML/README.md` (chạy service, hạn chế dữ liệu mô phỏng); mở PR-2b | EDIT | T3.14 | 0.5h | PR mở, Lead review phần compose |
 
 ### Phase 4 — PR-3 Frontend (`fe`) · 09–10/12 (hoặc song song từ 05/12 nếu G5 có người)
 
@@ -284,12 +317,12 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 
 | ID | Việc | Xong khi |
 |---|---|---|
-| T5.1 | E2E: reset DB → seed → backend → login `admin@cinem.vn` → propose tuần tới → bỏ chọn vài suất → apply → thấy suất mới ở tab "Lịch chiếu" → dashboard UC18 không đổi | Chạy trọn không lỗi |
+| T5.1 | E2E: reset DB → seed → `docker compose up` (gồm `uc17-forecast`) → backend → login `admin@cinem.vn` → propose tuần tới → bỏ chọn vài suất → apply → thấy suất mới ở tab "Lịch chiếu" → dashboard UC18 không đổi | Chạy trọn không lỗi |
 | T5.2 | Lưu bằng chứng (bảng MAE, ảnh UI, log test) vào `docs/testing/evidence/uc17/` | Có thư mục evidence |
 | T5.3 | Merge theo thứ tự PR-1 → PR-2 → PR-3 | 3 PR merged vào `dev` |
 | T5.4 | 12/12: dự phòng | — |
 
-**Thứ tự cắt khi trễ:** T3.11 Gemini → T4.6 heatmap → T4.7 → GBM trong T2.5 (giữ 1 dòng) → hệ số sự kiện trong T1.3.
+**Thứ tự cắt khi trễ:** T3.13 Gemini → T4.6 heatmap → T4.7 → GBM trong T2.5 (giữ 1 dòng) → hệ số sự kiện trong T1.3.
 
 ---
 
@@ -306,7 +339,9 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | Rủi ro | Giảm thiểu |
 |---|---|
 | Review seed chậm | PR seed nhỏ, tách riêng khỏi PR ML/backend |
-| Feature Python ≠ Java | Một module `features.py` + golden test |
+| Service `uc17-forecast` chết hoặc chậm | Java timeout ngắn → 503, tab "Lịch chiếu" vẫn chạy; `/model` trả `ready:false` |
+| Lộ service nội bộ không xác thực | Không publish port trong compose; chỉ `backend` gọi qua mạng nội bộ |
+| Image Python nặng | `requirements-serve.txt` riêng, không kèm Jupyter/sklearn/matplotlib |
 | Leakage (lag dùng tương lai) | Lag "as-of thứ Hai"; MAE < Oracle ⇒ nghi leakage |
 | CI không chạy test | Chạy local, dán log vào PR |
 | Ít ngày lễ/sự kiện | `is_school_break` (~21 ngày) đủ mẫu; sự kiện ghi "ít mẫu" |
@@ -322,3 +357,4 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | G4 | Chia 3 PR db → be → fe | Nhóm | 04/12/2026 |
 | G6 | Được sửa RAG UC06 để bỏ qua phim `ARCHIVED` khi index (T1.8) | Lead | 04/12/2026 |
 | G5 | Không có người làm song song → làm tuần tự PR-1 → PR-2 → PR-3; FE bắt đầu sau khi BE xong (T4.2 mock vẫn giữ để dev UI khi BE chưa chạy) | Nhóm | 04/12/2026 |
+| G7 | Đổi serving sang lai Java + FastAPI (mục 4a); bỏ cam kết không đụng `docker-compose.yml`, thêm service `uc17-forecast` | Nhóm | 06/12/2026 |
