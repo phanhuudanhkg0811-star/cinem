@@ -1,0 +1,134 @@
+const ROOMS = [
+  { id: 1, name: 'Phòng 1', format: '2D', basePrice: 90000 },
+  { id: 2, name: 'Phòng 2', format: '3D', basePrice: 110000 },
+  { id: 3, name: 'IMAX', format: 'IMAX', basePrice: 150000 }
+]
+
+const MOVIES = [
+  { id: 101, title: 'Dải ngân hà cuối cùng', format: '2D', baseOccupancy: 0.78 },
+  { id: 102, title: 'Khu rừng bí ẩn', format: '3D', baseOccupancy: 0.64 },
+  { id: 103, title: 'Chuyện tình tháng Sáu', format: 'IMAX', baseOccupancy: 0.55 },
+  { id: 104, title: 'Đêm không ngủ', format: '2D', baseOccupancy: 0.48 }
+]
+
+const SLOTS = ['10:00', '14:00', '18:30', '21:30']
+
+function addDays(date, days) {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+function toUtcIso(date, time) {
+  return new Date(`${date}T${time}:00+07:00`).toISOString()
+}
+
+function addMinutes(isoInstant, minutes) {
+  return new Date(Date.parse(isoInstant) + minutes * 60 * 1000).toISOString()
+}
+
+function scheduleItemFromProposal(item, index) {
+  const startTime = item.startAt || toUtcIso(item.date, item.startTime)
+  const endTime = item.endAt || addMinutes(startTime, 120)
+
+  return {
+    id: 9000 + index,
+    movieId: item.movieId,
+    movieTitle: item.movieTitle,
+    roomId: item.roomId,
+    roomName: item.roomName,
+    format: item.format,
+    startTime,
+    endTime,
+    blockedUntil: addMinutes(endTime, 15),
+    basePrice: Number(item.basePrice),
+    status: 'SCHEDULED'
+  }
+}
+
+function buildProposal(weekStart) {
+  const items = []
+
+  for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
+    const date = addDays(weekStart, dayIndex)
+    ROOMS.forEach((room, roomIndex) => {
+      SLOTS.forEach((startTime, slotIndex) => {
+        const movie = MOVIES[(dayIndex + roomIndex + slotIndex) % MOVIES.length]
+        const locked = dayIndex === 0 && roomIndex === 0 && startTime === '18:30'
+        const predictedOccupancy = Math.min(
+          0.96,
+          Math.max(0.22, movie.baseOccupancy + ((dayIndex + slotIndex) % 3) * 0.04)
+        )
+        const endHour = Number(startTime.slice(0, 2)) + 2
+        const endTime = `${String(endHour % 24).padStart(2, '0')}:${startTime.slice(3)}`
+
+        items.push({
+          showtimeId: locked ? 7001 : null,
+          movieId: movie.id,
+          movieTitle: movie.title,
+          roomId: room.id,
+          roomName: room.name,
+          format: room.format,
+          date,
+          startTime,
+          startAt: toUtcIso(date, startTime),
+          endAt: toUtcIso(date, endTime),
+          basePrice: room.basePrice,
+          predictedOccupancy,
+          expectedRevenue: Math.round(predictedOccupancy * 120 * room.basePrice),
+          topFactors: [
+            { label: startTime === '18:30' ? 'Cuối tuần × 18:30' : `Khung ${startTime}`, contribution: 0.12 },
+            { label: 'Độ mới của phim', contribution: 0.06 },
+            { label: room.format === 'IMAX' ? 'Phòng IMAX' : 'Lấp đầy lịch sử', contribution: -0.03 }
+          ],
+          locked
+        })
+      })
+    })
+  }
+
+  return {
+    weekStart,
+    modelVersion: 'mock-uc17-v1',
+    items,
+    totalExpectedRevenue: items.filter((item) => !item.locked).reduce((total, item) => total + item.expectedRevenue, 0),
+    baselineExpectedRevenue: 92000000,
+    upliftPercent: 12.4,
+    warnings: ["Phim 'Đêm không ngủ' chưa có lịch sử chiếu, dự báo theo thể loại."],
+    explanation: 'Mock: các suất buổi tối và phòng có lịch sử lấp đầy tốt được ưu tiên trong đề xuất.'
+  }
+}
+
+function buildHeatmap() {
+  return {
+    cells: Array.from({ length: 7 }, (_, dayIndex) =>
+      SLOTS.map((slot, slotIndex) => ({
+        dayOfWeek: dayIndex + 1,
+        slot,
+        avgOccupancy: Math.min(0.94, 0.42 + dayIndex * 0.025 + slotIndex * 0.1),
+        samples: 12 + dayIndex + slotIndex
+      }))
+    ).flat()
+  }
+}
+
+export function mockGetScheduleProposal(weekStart) {
+  return Promise.resolve(buildProposal(weekStart))
+}
+
+export function mockApplySchedule(items) {
+  return Promise.resolve(items.map(scheduleItemFromProposal))
+}
+
+export function mockGetHeatmap() {
+  return Promise.resolve(buildHeatmap())
+}
+
+export function mockGetModelInfo() {
+  return Promise.resolve({
+    ready: true,
+    version: 'mock-uc17-v1',
+    trainedAt: '2026-12-08T10:00:00Z',
+    maeTest: 0.05,
+    maeBaseline: 0.12
+  })
+}

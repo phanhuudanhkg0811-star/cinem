@@ -25,7 +25,7 @@
 | **UC14** | Schedule Showtimes | `TheaterCatalog` | Cinema Manager | **Critical** | 🟢 **HOÀN THÀNH 100%** (Xếp lịch chống xung đột + 15m cleaning buffer, Đổi trạng thái suất chiếu) | 100% |
 | **UC15** | Scan QR Check-in | `TicketingReservation` | Cinema Staff | High | 🟢 **HOÀN THÀNH 100%** (Quét QR HMAC bằng camera + nhập mã tay, khóa dòng chống quét trùng, cửa sổ -30/+20 phút, audit log, `StaffCheckinPage` `/staff/checkin`) | 100% |
 | **UC16** | Manage F&B POS | `PointOfSale` | Cinema Staff | High | 🟢 **HOÀN THÀNH 100%** (Quầy giao nhận bắp nước Staff `/staff/fnb`, Quét QR vé/nhập mã FNB-xxxx, 1-click fulfill, Khóa dòng chống nhận trùng & Lịch sử giao món) | 100% |
-| **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | ⚪ **Chưa làm** (Dự báo tỷ lệ lấp đầy & Gợi ý lịch chiếu bằng ML/AI) | 0% |
+| **UC17** | AI Showtime Optimization | `RevenueOptimization` | Cinema Manager | Medium | 🟡 **Đã có backend + frontend** (Phase 5 còn E2E và bằng chứng tích hợp) | 90% |
 | **UC18** | Executive Dashboard & RBAC | `IdentityAccess` & `Revenue` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (Dashboard doanh thu `/admin/dashboard` + Quản lý người dùng & phân quyền `/admin/users`) | 100% |
 | **UC19** | Manage Promotions & Discounts (F17) | `RevenueOptimization` & `POS` | Cinema Manager / Admin | High | 🟢 **HOÀN THÀNH 100%** (`/admin/promotions`, CRUD chiến dịch khuyến mãi & voucher, giới hạn lượt dùng nguyên tử, kênh áp dụng, lịch trình, tạm ngưng & audit log) | 100% |
 
@@ -300,8 +300,9 @@ Dưới đây là checklist chi tiết để nhóm kiểm tra và đánh dấu t
   - [x] API thống kê doanh thu vé, F&B, tỷ lệ lấp đầy, top phim (`AnalyticsDashboardController`, `RevenueAnalyticsService`)
   - [x] Trang Dashboard trực quan hóa dữ liệu biểu đồ `recharts` (`AdminDashboardPage.jsx`, KPI Cards, Revenue Chart)
   - [x] Trang quản lý người dùng và phân quyền `ROLE_STAFF` / `ROLE_ADMIN` (`AdminUsersPage.jsx`, `UserRoleModal.jsx`, `UserManagementController`)
-- [ ] **UC17: AI Showtime Optimization (Tối ưu hóa lịch chiếu)**
-  - [ ] Thuật toán dự báo tỷ lệ lấp đầy và prompt gợi ý lịch chiếu bằng Gemini AI
+- [x] **UC17: AI Showtime Optimization (Tối ưu hóa lịch chiếu)** (🟡 Phase 5 còn E2E)
+  - [x] Backend dự báo/optimizer Python, API Java và áp dụng lịch có transaction rollback
+  - [x] Trang quản trị “Gợi ý AI”: chọn tuần, xem proposal/heatmap, bỏ chọn suất và áp dụng lịch
 - [x] **UC19: Manage Promotions & Discounts (F17 - Quản lý Khuyến mãi & Voucher)** (🟢 100%)
   - [x] Migration `20261110000001_uc19_promotions_campaigns.sql` mở rộng bảng `coupons` hỗ trợ chiến dịch (`campaign_name`, `starts_at`, `usage_limit`, `used_count`, `applicable_channels`, `status`, `deactivation_reason`)
   - [x] CRUD API `/api/v1/admin/promotions` (`PromotionController`, `PromotionServiceImpl`), kiểm tra trùng mã & quy tắc giảm giá, tạm ngưng/kích hoạt lại kèm `audit_logs`

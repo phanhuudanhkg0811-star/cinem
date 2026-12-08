@@ -14,4 +14,4 @@ Encapsulates RESTful API endpoint calls organized 1-to-1 against backend Domain-
 | `paymentService.js` | `TicketingReservation` | `createPaymentUrl()`, `handleIpnCallback()`, `triggerMockPayment()` |
 | `posService.js` | `PointOfSale` | `getConcessionMenu()`, `createCounterSale()`, `fulfillOnlineCombo()`, `verifyGateCheckin()` |
 | `botService.js` | `CustomerEngagement` | `streamChatPrompt()`, `getAiReviewSummary()`, `submitVerifiedReview()`, `getLoyaltyAccount()`, `redeemVoucher()` |
-| `revenueService.js` | `RevenueOptimization` | `getAllPricingRules()`, `savePricingRule()`, `calculateEstimatedPrice()`, `getShowtimeOptimization()`, `getRevenueMetrics()`, `exportFinancialReport()` |
+| `showtimeOptimizationService.js` | `RevenueOptimization` (UC17) | `getScheduleProposal()`, `applySchedule()`, `getHeatmap()`, `getModelInfo()` |
