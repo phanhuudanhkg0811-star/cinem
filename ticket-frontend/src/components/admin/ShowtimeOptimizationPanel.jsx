@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
   MAX_APPLY_ITEMS,
@@ -191,6 +191,8 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const weekStartRef = useRef(initialWeekStart)
+  const proposalRequestRef = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -227,11 +229,21 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
   const selectedItems = items.filter((item) => !item.locked && selectedKeys.has(itemKey(item)))
   const overApplyLimit = selectedItems.length > MAX_APPLY_ITEMS
 
-  const loadProposal = async (targetWeek) => {
+  const beginProposalRequest = () => {
+    proposalRequestRef.current += 1
+    return proposalRequestRef.current
+  }
+
+  const isCurrentProposalRequest = (requestId, targetWeek) =>
+    requestId === proposalRequestRef.current && weekStartRef.current === targetWeek
+
+  const loadProposal = async (targetWeek, requestId) => {
     const data = await getScheduleProposal(targetWeek)
+    if (!isCurrentProposalRequest(requestId, targetWeek)) return false
     const nextItems = Array.isArray(data?.items) ? data.items : []
     setProposal(data)
     setSelectedKeys(new Set(nextItems.filter((item) => !item.locked).map(itemKey)))
+    return true
   }
 
   const handlePropose = async () => {
@@ -239,28 +251,36 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
       setError('Tuần bắt đầu phải là thứ Hai.')
       return
     }
+    const targetWeek = weekStart
+    const requestId = beginProposalRequest()
     setLoading(true)
     setError('')
     setSuccess('')
     try {
-      await loadProposal(weekStart)
+      await loadProposal(targetWeek, requestId)
     } catch (requestError) {
-      setProposal(null)
-      setSelectedKeys(new Set())
-      setError(errorMessage(requestError, 'tạo đề xuất'))
+      if (isCurrentProposalRequest(requestId, targetWeek)) {
+        setProposal(null)
+        setSelectedKeys(new Set())
+        setError(errorMessage(requestError, 'tạo đề xuất'))
+      }
     } finally {
-      setLoading(false)
+      if (isCurrentProposalRequest(requestId, targetWeek)) setLoading(false)
     }
   }
 
   const changeWeek = (value) => {
+    if (value === weekStartRef.current) return
+    weekStartRef.current = value
+    proposalRequestRef.current += 1
     setWeekStart(value)
-    // A proposal belongs to one week: drop it so it cannot be applied under another week's label.
-    if (proposal && value !== proposal.weekStart) {
-      setProposal(null)
-      setSelectedKeys(new Set())
-      setSuccess('')
-    }
+    // A proposal belongs to one week: drop it and invalidate any in-flight response.
+    setProposal(null)
+    setSelectedKeys(new Set())
+    setLoading(false)
+    setError('')
+    setSuccess('')
+    setConfirming(false)
   }
 
   const toggleItem = (item) => {
@@ -275,13 +295,16 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
   }
 
   const handleApply = async () => {
-    const appliedCount = selectedItems.length
+    const targetWeek = proposal.weekStart
+    const selectedItemsSnapshot = [...selectedItems]
+    const appliedCount = selectedItemsSnapshot.length
+    const requestId = beginProposalRequest()
     setConfirming(false)
     setApplying(true)
     setError('')
     setSuccess('')
     try {
-      await applySchedule(selectedItems)
+      await applySchedule(selectedItemsSnapshot)
       onApplied?.()
     } catch (requestError) {
       setError(errorMessage(requestError, 'áp dụng đề xuất'))
@@ -290,14 +313,16 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
     }
     // Re-propose so the showtimes just created come back as locked and cannot be sent again.
     try {
-      await loadProposal(proposal.weekStart)
-      setSuccess(`Đã áp dụng ${appliedCount} suất chiếu. Các suất này đã được lưu qua UC14.`)
+      const reloaded = await loadProposal(targetWeek, requestId)
+      if (reloaded) setSuccess(`Đã áp dụng ${appliedCount} suất chiếu. Các suất này đã được lưu qua UC14.`)
     } catch {
-      setProposal(null)
-      setSelectedKeys(new Set())
-      setSuccess(`Đã áp dụng ${appliedCount} suất chiếu. Bấm “Tạo đề xuất” để xem lịch mới nhất.`)
+      if (isCurrentProposalRequest(requestId, targetWeek)) {
+        setProposal(null)
+        setSelectedKeys(new Set())
+        setSuccess(`Đã áp dụng ${appliedCount} suất chiếu. Bấm “Tạo đề xuất” để xem lịch mới nhất.`)
+      }
     } finally {
-      setApplying(false)
+      if (isCurrentProposalRequest(requestId, targetWeek)) setApplying(false)
     }
   }
 
@@ -319,10 +344,11 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
             type="date"
             value={weekStart}
             min={initialWeekStart}
+            disabled={applying}
             onChange={(event) => changeWeek(event.target.value)}
           />
         </label>
-        <button type="button" className="btn btn-gold" onClick={handlePropose} disabled={loading || !weekStart}>
+        <button type="button" className="btn btn-gold" onClick={handlePropose} disabled={loading || applying || !weekStart}>
           {loading ? 'Đang phân tích...' : 'Tạo đề xuất'}
         </button>
       </div>

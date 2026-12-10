@@ -17,7 +17,7 @@ vi.mock('../services/showtimeOptimizationService', () => ({
 }))
 
 const proposal = {
-  weekStart: '2026-12-14',
+  weekStart: '2026-12-07',
   modelVersion: '2026-12-08',
   items: [
     {
@@ -27,7 +27,7 @@ const proposal = {
       roomId: 1,
       roomName: 'Phòng 1',
       format: '2D',
-      date: '2026-12-14',
+      date: '2026-12-07',
       startTime: '10:00',
       basePrice: 90000,
       predictedOccupancy: 0.42,
@@ -42,7 +42,7 @@ const proposal = {
       roomId: 1,
       roomName: 'Phòng 1',
       format: '2D',
-      date: '2026-12-14',
+      date: '2026-12-07',
       startTime: '18:30',
       basePrice: 90000,
       predictedOccupancy: 0.82,
@@ -56,6 +56,16 @@ const proposal = {
   upliftPercent: 11.0,
   warnings: [],
   explanation: 'Ưu tiên suất buổi tối.'
+}
+
+function deferred() {
+  let resolve
+  let reject
+  const promise = new Promise((promiseResolve, promiseReject) => {
+    resolve = promiseResolve
+    reject = promiseReject
+  })
+  return { promise, resolve, reject }
 }
 
 describe('ShowtimeOptimizationPanel', () => {
@@ -122,6 +132,34 @@ describe('ShowtimeOptimizationPanel', () => {
 
     expect(screen.queryByText('Lịch đề xuất')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Áp dụng đề xuất' })).not.toBeInTheDocument()
+  })
+
+  it('ignores an in-flight proposal response after changing weeks', async () => {
+    const pendingProposal = deferred()
+    getScheduleProposal.mockReturnValueOnce(pendingProposal.promise)
+    render(<ShowtimeOptimizationPanel />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }))
+    fireEvent.change(screen.getByLabelText('Tuần bắt đầu (thứ Hai)'), { target: { value: '2026-12-21' } })
+    pendingProposal.resolve(proposal)
+
+    await waitFor(() => expect(screen.queryByText('Lịch đề xuất')).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Tuần bắt đầu (thứ Hai)')).toHaveValue('2026-12-21')
+  })
+
+  it('locks the week while applying a proposal', async () => {
+    const pendingApply = deferred()
+    applySchedule.mockReturnValueOnce(pendingApply.promise)
+    render(<ShowtimeOptimizationPanel />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }))
+    await screen.findByText('Lịch đề xuất')
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng đề xuất' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng lịch' }))
+
+    expect(screen.getByLabelText('Tuần bắt đầu (thứ Hai)')).toBeDisabled()
+    pendingApply.resolve([])
+    await waitFor(() => expect(screen.getByLabelText('Tuần bắt đầu (thứ Hai)')).not.toBeDisabled())
   })
 
   it('shows factor contributions in percentage points', async () => {
