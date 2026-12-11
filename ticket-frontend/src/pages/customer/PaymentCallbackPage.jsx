@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams, useNavigate, Link } from 'react-router-dom'
+import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { paymentService } from '../../services/paymentService'
 import { ticketingService } from '../../services/ticketingService'
 
 export default function PaymentCallbackPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [status, setStatus] = useState('verifying') // 'verifying' | 'success' | 'failed'
   const [result, setResult] = useState(null)
@@ -50,6 +51,21 @@ export default function PaymentCallbackPage() {
       const channelLabel = channelParam === 'VIETQR' ? 'VietQR Sandbox' : channelParam === 'MOMO' ? 'Ví MoMo Sandbox' : 'Mock Fallback Sandbox'
 
       if (mockSuccess === 'true' && orderCode) {
+        const stateBooking = location.state?.booking || null
+        if (stateBooking) {
+          setBooking(stateBooking)
+          setResult({
+            orderCode,
+            success: true,
+            paymentChannel: channelLabel,
+            amount: stateBooking?.totalAmount || 0,
+            transactionId: location.state?.result?.transactionId || `${channelParam}-SANDBOX`
+          })
+          setStatus('success')
+          window.dispatchEvent(new Event('cinem:loyalty_updated'))
+          return
+        }
+
         try {
           const bookingData = await ticketingService.getBookingByCode(orderCode)
           if (!isMounted) return
@@ -98,7 +114,7 @@ export default function PaymentCallbackPage() {
     return () => {
       isMounted = false
     }
-  }, [searchParams])
+  }, [searchParams, location.state])
 
   const vnd = (val) => new Intl.NumberFormat('vi-VN').format(val || 0) + ' đ'
 

@@ -1,5 +1,6 @@
 package com.example.cinem.ticketing.service;
 
+import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.ticketing.dto.*;
 import com.example.cinem.ticketing.service.impl.PaymentGatewayServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -103,7 +104,9 @@ class PaymentGatewayServiceTest {
     @DisplayName("processVnPayCallback with 00 and valid hash completes booking successfully")
     void testProcessVnPayCallbackSuccess() {
         String orderCode = "CNM-20261110-TEST0002";
+        BookingOrderResponse pendingBooking = createMockBookingResponse(orderCode, 180000, "PENDING_PAYMENT");
         BookingOrderResponse paidBooking = createMockBookingResponse(orderCode, 180000, "PAID");
+        when(bookingService.getBookingByOrderCode(orderCode)).thenReturn(pendingBooking);
         when(bookingService.completePaidBooking(eq(orderCode), any(), eq("VNPAY"), any())).thenReturn(paidBooking);
 
         Map<String, String> params = new HashMap<>();
@@ -129,6 +132,8 @@ class PaymentGatewayServiceTest {
     @DisplayName("processVnPayCallback with 24 marks payment failed")
     void testProcessVnPayCallbackCancelled() {
         String orderCode = "CNM-20261110-TEST0003";
+        when(bookingService.getBookingByOrderCode(orderCode))
+                .thenReturn(createMockBookingResponse(orderCode, 180000, "PENDING_PAYMENT"));
 
         Map<String, String> params = new HashMap<>();
         params.put("vnp_Amount", "18000000");
@@ -179,5 +184,49 @@ class PaymentGatewayServiceTest {
         PaymentCallbackResultDTO resFail = paymentGatewayService.processMockPayment(reqFail);
         assertThat(resFail.success()).isFalse();
         verify(bookingService).markPaymentFailed(eq("CNM-MOCK-2"), anyString(), any(), eq("MOCK_FALLBACK"), any());
+    }
+
+    @Test
+    @DisplayName("Plan 03: processVnPayIpn returns 01 when order not found, 02 when already confirmed, 04 on amount mismatch, 00 on success")
+    void testProcessVnPayIpnStandardResponseCodes() {
+        // 01: Order not found
+        Map<String, String> notFoundParams = signedVnPayParams("CNM-MISSING", "18000000", "00");
+        when(bookingService.getBookingByOrderCode("CNM-MISSING"))
+                .thenThrow(new ResourceNotFoundException("Not found"));
+        assertThat(paymentGatewayService.processVnPayIpn(notFoundParams)).containsEntry("RspCode", "01");
+
+        // 04: Invalid Amount
+        Map<String, String> wrongAmtParams = signedVnPayParams("CNM-WRONG-AMT", "99900000", "00");
+        when(bookingService.getBookingByOrderCode("CNM-WRONG-AMT"))
+                .thenReturn(createMockBookingResponse("CNM-WRONG-AMT", 180000, "PENDING_PAYMENT"));
+        assertThat(paymentGatewayService.processVnPayIpn(wrongAmtParams)).containsEntry("RspCode", "04");
+        verify(bookingService, never()).completePaidBooking(eq("CNM-WRONG-AMT"), any(), any(), any());
+
+        // 02: Order already confirmed
+        Map<String, String> alreadyPaidParams = signedVnPayParams("CNM-ALREADY-PAID", "18000000", "00");
+        when(bookingService.getBookingByOrderCode("CNM-ALREADY-PAID"))
+                .thenReturn(createMockBookingResponse("CNM-ALREADY-PAID", 180000, "PAID"));
+        assertThat(paymentGatewayService.processVnPayIpn(alreadyPaidParams)).containsEntry("RspCode", "02");
+        verify(bookingService, never()).completePaidBooking(eq("CNM-ALREADY-PAID"), any(), any(), any());
+
+        // 00: Confirm Success
+        Map<String, String> okParams = signedVnPayParams("CNM-IPN-OK", "18000000", "00");
+        when(bookingService.getBookingByOrderCode("CNM-IPN-OK"))
+                .thenReturn(createMockBookingResponse("CNM-IPN-OK", 180000, "PENDING_PAYMENT"));
+        when(bookingService.completePaidBooking(eq("CNM-IPN-OK"), any(), eq("VNPAY"), any()))
+                .thenReturn(createMockBookingResponse("CNM-IPN-OK", 180000, "PAID"));
+        assertThat(paymentGatewayService.processVnPayIpn(okParams)).containsEntry("RspCode", "00");
+        verify(bookingService).completePaidBooking(eq("CNM-IPN-OK"), any(), eq("VNPAY"), any());
+    }
+
+    private Map<String, String> signedVnPayParams(String orderCode, String amountVnp, String responseCode) {
+        Map<String, String> params = new HashMap<>();
+        params.put("vnp_Amount", amountVnp);
+        params.put("vnp_ResponseCode", responseCode);
+        params.put("vnp_TransactionNo", "14567899");
+        params.put("vnp_TxnRef", orderCode);
+        String hashData = VnPayCryptoUtils.buildHashData(params);
+        params.put("vnp_SecureHash", VnPayCryptoUtils.hmacSHA512(secretKey, hashData));
+        return params;
     }
 }

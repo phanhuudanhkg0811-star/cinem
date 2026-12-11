@@ -8,12 +8,14 @@ import com.example.cinem.catalog.repository.PhysicalSeatRepository;
 import com.example.cinem.catalog.repository.ShowtimeRepository;
 import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ConflictException;
+import com.example.cinem.common.exception.ForbiddenException;
 import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.notification.service.EmailService;
 import com.example.cinem.pos.entity.Coupon;
 import com.example.cinem.pos.entity.FnbItem;
 import com.example.cinem.pos.entity.FnbOrder;
+import com.example.cinem.pos.entity.FnbOrderLine;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
@@ -56,9 +58,13 @@ class BookingCouponFlowTest {
     private final SeatLockService seatLockService = mock(SeatLockService.class);
     private final CouponRepository couponRepository = mock(CouponRepository.class);
     private final PricingCalculationService pricing = mock(PricingCalculationService.class);
+    private final LoyaltyService loyaltyService = mock(LoyaltyService.class);
+    private final EmailService emailService = mock(EmailService.class);
+    private final PaymentTransactionRepository paymentTransactionRepository = mock(PaymentTransactionRepository.class);
 
     private BookingServiceImpl service;
     private ScreeningRoom room;
+    private Showtime showtime;
     private PhysicalSeat seat1;
 
     @BeforeEach
@@ -73,16 +79,16 @@ class BookingCouponFlowTest {
                 fnbOrderRepository,
                 seatLockService,
                 new TicketSecurityService("test-secret-key-1234567890-test-key"),
-                mock(LoyaltyService.class),
+                loyaltyService,
                 couponRepository,
                 pricing,
-                mock(EmailService.class),
-                mock(PaymentTransactionRepository.class)
+                emailService,
+                paymentTransactionRepository
         );
 
         room = ScreeningRoom.builder().id(1L).name("Room 1").roomType("2D").build();
         Movie movie = Movie.builder().id(2L).title("Dune 2").ageRating("T16").durationMinutes(166).build();
-        Showtime showtime = Showtime.builder()
+        showtime = Showtime.builder()
                 .id(10L)
                 .movie(movie)
                 .room(room)
@@ -117,8 +123,9 @@ class BookingCouponFlowTest {
     void createBooking_withFnbAndValidCoupon_appliesDiscount() {
         when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "tok-user-1"));
 
-        FnbItem combo = FnbItem.builder().id(7L).itemName("Combo Bap Nuoc").itemType("COMBO").unitPrice(80000).build();
+        FnbItem combo = FnbItem.builder().id(7L).itemName("Combo Bap Nuoc").itemType("COMBO").unitPrice(80000).stockQuantity(10).isAvailable(true).build();
         when(fnbItemRepository.findById(7L)).thenReturn(Optional.of(combo));
+        when(fnbItemRepository.saveAndFlush(any(FnbItem.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Coupon coupon = Coupon.builder()
                 .id(9L)
@@ -158,6 +165,8 @@ class BookingCouponFlowTest {
         assertThat(res.status()).isEqualTo("PAID");
         assertThat(res.tickets()).hasSize(1);
         verify(fnbOrderRepository, times(1)).save(any(FnbOrder.class));
+        verify(fnbItemRepository, times(1)).saveAndFlush(combo);
+        assertThat(combo.getStockQuantity()).isEqualTo(9);
         verify(couponRepository).incrementUsedCountAtomically(9L);
         verify(seatLockService).releaseLocksForBooking(10L, List.of(1L));
     }
@@ -223,5 +232,96 @@ class BookingCouponFlowTest {
         assertThatThrownBy(() -> service.createBooking(request, null))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("đang được khách hàng khác giữ chỗ");
+    }
+
+    @Test
+    @DisplayName("Plan 05 / B007: createBooking rejects when F&B stock is insufficient (including duplicate lines)")
+    void createBooking_insufficientFnbStock_throwsConflict() {
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "tok-user-1"));
+        FnbItem combo = FnbItem.builder().id(7L).itemName("Solo Combo").itemType("COMBO").unitPrice(65000).stockQuantity(2).isAvailable(true).build();
+        when(fnbItemRepository.findById(7L)).thenReturn(Optional.of(combo));
+
+        CreateBookingRequest request = new CreateBookingRequest(
+                10L, List.of(1L), "tok-user-1", "VNPAY",
+                "Khach A", "a@cinem.vn", "0900000000",
+                List.of(
+                        new CreateBookingRequest.BookingFnbItemRequest(7L, 2),
+                        new CreateBookingRequest.BookingFnbItemRequest(7L, 1)
+                ),
+                null
+        );
+
+        assertThatThrownBy(() -> service.createBooking(request, null))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("chỉ còn 2 phần trong kho");
+        verify(fnbItemRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("Plan 05 / B007: markPaymentFailed cancels F&B order and restores F&B stock atomically")
+    void markPaymentFailed_restoresFnbStockAtomically() {
+        FnbItem combo = FnbItem.builder().id(7L).itemName("Solo Combo").itemType("COMBO").unitPrice(65000).stockQuantity(8).build();
+        FnbOrder fnbOrder = FnbOrder.builder().id(88L).bookingOrderId(50L).fulfillmentStatus("PENDING").build();
+        fnbOrder.getOrderLines().add(FnbOrderLine.builder().fnbOrder(fnbOrder).fnbItem(combo).quantity(2).subtotalPrice(130000).build());
+
+        BookingOrder pending = BookingOrder.builder()
+                .id(50L).orderCode("CNM-FAIL-1").showtime(showtime).status("PENDING_PAYMENT").totalAmount(230000).build();
+        when(bookingOrderRepository.findByOrderCodeForUpdate("CNM-FAIL-1")).thenReturn(Optional.of(pending));
+        when(ticketRepository.findByBookingOrderId(50L)).thenReturn(List.of());
+        when(fnbOrderRepository.findByBookingOrderId(50L)).thenReturn(Optional.of(fnbOrder));
+
+        service.markPaymentFailed("CNM-FAIL-1", "Cancelled", "TXN-1", "VNPAY", "{}");
+
+        assertThat(fnbOrder.getFulfillmentStatus()).isEqualTo("CANCELLED");
+        verify(fnbItemRepository).restoreStockAtomically(7L, 2);
+    }
+
+    @Test
+    @DisplayName("Plan 03: completePaidBooking is idempotent when order is already PAID")
+    void completePaidBooking_alreadyPaid_doesNotDuplicateSideEffects() {
+        BookingOrder paidOrder = BookingOrder.builder()
+                .id(50L).orderCode("CNM-PAID-1").userId(4L).showtime(showtime)
+                .seatSubtotal(100000).fnbSubtotal(0).discountAmount(0).totalAmount(100000)
+                .status("PAID").guestEmail("a@cinem.vn").build();
+        when(bookingOrderRepository.findByOrderCodeForUpdate("CNM-PAID-1")).thenReturn(Optional.of(paidOrder));
+        when(fnbOrderRepository.findByBookingOrderId(50L)).thenReturn(Optional.empty());
+
+        BookingOrderResponse res = service.completePaidBooking("CNM-PAID-1", "TXN-DUP", "VNPAY", "{}");
+
+        assertThat(res.status()).isEqualTo("PAID");
+        verify(paymentTransactionRepository, never()).save(any());
+        verify(loyaltyService, never()).accumulatePoints(any(), any(), any(), anyInt());
+        verify(emailService, never()).sendBookingTicketEmail(any(), any());
+    }
+
+    @Test
+    @DisplayName("Plan 06 / B008: getBookingByOrderCodeAuthorized enforces owner, role, or email verification")
+    void getBookingByOrderCodeAuthorized_enforcesAccessControl() {
+        BookingOrder order = BookingOrder.builder()
+                .id(50L).orderCode("CNM-SEC-1").userId(4L).showtime(showtime)
+                .seatSubtotal(100000).fnbSubtotal(0).discountAmount(0).totalAmount(100000)
+                .status("PAID").guestEmail("owner@cinem.vn").guestPhone("0909111222").build();
+        when(bookingOrderRepository.findByOrderCode("CNM-SEC-1")).thenReturn(Optional.of(order));
+        when(fnbOrderRepository.findByBookingOrderId(50L)).thenReturn(Optional.empty());
+
+        // Anonymous without email/phone -> Forbidden
+        assertThatThrownBy(() -> service.getBookingByOrderCodeAuthorized("CNM-SEC-1", null, null, null, null))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Wrong customer -> Forbidden
+        assertThatThrownBy(() -> service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 99L, "CUSTOMER", null, null))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Matching guest email -> Allowed
+        BookingOrderResponse guestRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", null, null, "OWNER@CINEM.VN", null);
+        assertThat(guestRes.orderCode()).isEqualTo("CNM-SEC-1");
+
+        // Owner customer -> Allowed
+        BookingOrderResponse ownerRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 4L, "CUSTOMER", null, null);
+        assertThat(ownerRes.orderCode()).isEqualTo("CNM-SEC-1");
+
+        // Staff role -> Allowed
+        BookingOrderResponse staffRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 3L, "STAFF", null, null);
+        assertThat(staffRes.orderCode()).isEqualTo("CNM-SEC-1");
     }
 }

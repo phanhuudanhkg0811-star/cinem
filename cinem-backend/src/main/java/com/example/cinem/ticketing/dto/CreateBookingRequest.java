@@ -2,12 +2,15 @@ package com.example.cinem.ticketing.dto;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record CreateBookingRequest(
                 @NotNull(message = "Mã suất chiếu không được để trống.") Long showtimeId,
 
-                @NotEmpty(message = "Vui lòng chọn ít nhất một ghế.") List<Long> seatIds,
+                @NotEmpty(message = "Vui lòng chọn ít nhất một ghế.")
+                @Size(max = 8, message = "Mỗi lần đặt chỉ được chọn tối đa 8 ghế.")
+                List<Long> seatIds,
 
                 String clientToken,
                 String paymentMethod,
