@@ -20,6 +20,13 @@ public interface BookingService {
 
     BookingOrderResponse getBookingByOrderCode(String orderCode);
 
+    BookingOrderResponse getBookingByOrderCodeAuthorized(
+            String orderCode,
+            Long currentUserId,
+            String currentRole,
+            String email,
+            String phone);
+
     PageResponse<MyBookingOrderSummaryDTO> getMyOrders(Long userId, String status, int page, int limit);
 
     TicketDetailResponseDTO getTicketDetail(UUID ticketUuid, Long currentUserId, String currentRole);

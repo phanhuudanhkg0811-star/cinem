@@ -9,6 +9,7 @@ import com.example.cinem.catalog.repository.PhysicalSeatRepository;
 import com.example.cinem.catalog.repository.ShowtimeRepository;
 import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ConflictException;
+import com.example.cinem.common.exception.ForbiddenException;
 import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.entity.User;
@@ -152,29 +153,51 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        // 4. Process F&B (if requested)
+        // 4. Process F&B (if requested): aggregate duplicate IDs, validate stock, and deduct with @Version optimistic lock (B007)
         int fnbSubtotal = 0;
         List<BookingOrderResponse.BookingFnbLineDTO> fnbLineDTOs = new ArrayList<>();
         List<FnbItem> fnbItemsToOrder = new ArrayList<>();
-        Map<Long, Integer> fnbQuantities = new HashMap<>();
+        Map<Long, Integer> fnbQuantities = new LinkedHashMap<>();
 
         if (request.fnbItems() != null && !request.fnbItems().isEmpty()) {
             for (var itemReq : request.fnbItems()) {
-                if (itemReq.quantity() != null && itemReq.quantity() > 0) {
-                    FnbItem fnbItem = fnbItemRepository.findById(itemReq.fnbItemId())
-                            .orElseThrow(() -> new ResourceNotFoundException(
-                                    "Không tìm thấy món bắp nước với ID: " + itemReq.fnbItemId()));
-                    int lineTotal = fnbItem.getUnitPrice() * itemReq.quantity();
-                    fnbSubtotal += lineTotal;
-                    fnbItemsToOrder.add(fnbItem);
-                    fnbQuantities.put(fnbItem.getId(), itemReq.quantity());
-                    fnbLineDTOs.add(new BookingOrderResponse.BookingFnbLineDTO(
-                            fnbItem.getId(),
-                            fnbItem.getItemName(),
-                            itemReq.quantity(),
-                            fnbItem.getUnitPrice(),
-                            lineTotal));
+                if (itemReq != null && itemReq.fnbItemId() != null
+                        && itemReq.quantity() != null && itemReq.quantity() > 0) {
+                    fnbQuantities.merge(itemReq.fnbItemId(), itemReq.quantity(), Integer::sum);
                 }
+            }
+
+            for (Map.Entry<Long, Integer> entry : fnbQuantities.entrySet()) {
+                Long fnbItemId = entry.getKey();
+                int qty = entry.getValue();
+                FnbItem fnbItem = fnbItemRepository.findById(fnbItemId)
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Không tìm thấy món bắp nước với ID: " + fnbItemId));
+
+                if (!Boolean.TRUE.equals(fnbItem.getIsAvailable())) {
+                    throw new ConflictException(
+                            "Món '" + fnbItem.getItemName() + "' hiện tạm ngưng phục vụ.");
+                }
+
+                int availableStock = fnbItem.getStockQuantity() != null ? fnbItem.getStockQuantity() : 0;
+                if (availableStock < qty) {
+                    throw new ConflictException(
+                            "Món '" + fnbItem.getItemName() + "' chỉ còn " + availableStock
+                                    + " phần trong kho (yêu cầu " + qty + ").");
+                }
+
+                fnbItem.setStockQuantity(availableStock - qty);
+                fnbItemRepository.saveAndFlush(fnbItem);
+
+                int lineTotal = fnbItem.getUnitPrice() * qty;
+                fnbSubtotal += lineTotal;
+                fnbItemsToOrder.add(fnbItem);
+                fnbLineDTOs.add(new BookingOrderResponse.BookingFnbLineDTO(
+                        fnbItem.getId(),
+                        fnbItem.getItemName(),
+                        qty,
+                        fnbItem.getUnitPrice(),
+                        lineTotal));
             }
         }
 
@@ -344,12 +367,17 @@ public class BookingServiceImpl implements BookingService {
             String gatewayResponse) {
         log.info("Completing paid booking: orderCode={}, txnId={}, channel={}", orderCode, transactionId,
                 paymentChannel);
-        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCodeForUpdate(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
 
         if ("PAID".equalsIgnoreCase(bookingOrder.getStatus())) {
             log.info("Booking {} is already marked as PAID. Returning existing record.", orderCode);
-            return getBookingByOrderCode(orderCode);
+            return buildBookingOrderResponse(bookingOrder);
+        }
+
+        if ("PAYMENT_FAILED".equalsIgnoreCase(bookingOrder.getStatus())
+                || "CANCELLED".equalsIgnoreCase(bookingOrder.getStatus())) {
+            throw new ConflictException("Đơn đặt vé " + orderCode + " đã bị hủy hoặc hết hạn thanh toán.");
         }
 
         bookingOrder.setStatus("PAID");
@@ -403,7 +431,7 @@ public class BookingServiceImpl implements BookingService {
 
         log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode,
                 bookingOrder.getTotalAmount());
-        return getBookingByOrderCode(orderCode);
+        return buildBookingOrderResponse(bookingOrder);
     }
 
     @Override
@@ -411,7 +439,7 @@ public class BookingServiceImpl implements BookingService {
     public void markPaymentFailed(String orderCode, String reason, String transactionId, String paymentChannel,
             String gatewayResponse) {
         log.info("Marking booking payment failed: orderCode={}, reason={}, txnId={}", orderCode, reason, transactionId);
-        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCodeForUpdate(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
 
         if ("PAID".equalsIgnoreCase(bookingOrder.getStatus())
@@ -455,10 +483,20 @@ public class BookingServiceImpl implements BookingService {
             seatLockService.releaseLocksForBooking(bookingOrder.getShowtime().getId(), seatIds);
         }
 
-        // Cancel F&B order if present
+        // Cancel F&B order and restore F&B stock if not already cancelled (B007)
         fnbOrderRepository.findByBookingOrderId(bookingOrder.getId()).ifPresent(fnb -> {
-            fnb.setFulfillmentStatus("CANCELLED");
-            fnbOrderRepository.save(fnb);
+            if (!"CANCELLED".equalsIgnoreCase(fnb.getFulfillmentStatus())) {
+                fnb.setFulfillmentStatus("CANCELLED");
+                fnbOrderRepository.save(fnb);
+                if (fnb.getOrderLines() != null) {
+                    for (FnbOrderLine line : fnb.getOrderLines()) {
+                        if (line.getFnbItem() != null && line.getFnbItem().getId() != null
+                                && line.getQuantity() != null && line.getQuantity() > 0) {
+                            fnbItemRepository.restoreStockAtomically(line.getFnbItem().getId(), line.getQuantity());
+                        }
+                    }
+                }
+            }
         });
     }
 
@@ -467,7 +505,54 @@ public class BookingServiceImpl implements BookingService {
     public BookingOrderResponse getBookingByOrderCode(String orderCode) {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
+        return buildBookingOrderResponse(bookingOrder);
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public BookingOrderResponse getBookingByOrderCodeAuthorized(
+            String orderCode,
+            Long currentUserId,
+            String currentRole,
+            String email,
+            String phone) {
+        BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
+
+        boolean isPrivilegedRole = currentRole != null
+                && ("STAFF".equalsIgnoreCase(currentRole) || "ADMIN".equalsIgnoreCase(currentRole));
+        boolean isOwner = currentUserId != null
+                && bookingOrder.getUserId() != null
+                && bookingOrder.getUserId().equals(currentUserId);
+
+        if (!isPrivilegedRole && !isOwner) {
+            String ownerEmail = bookingOrder.getGuestEmail();
+            String ownerPhone = bookingOrder.getGuestPhone();
+            if ((ownerEmail == null || ownerEmail.isBlank() || ownerPhone == null || ownerPhone.isBlank())
+                    && bookingOrder.getUserId() != null) {
+                User owner = userRepository.findById(bookingOrder.getUserId()).orElse(null);
+                if (owner != null) {
+                    if (ownerEmail == null || ownerEmail.isBlank()) ownerEmail = owner.getEmail();
+                    if (ownerPhone == null || ownerPhone.isBlank()) ownerPhone = owner.getPhoneNumber();
+                }
+            }
+
+            boolean emailMatches = email != null && !email.isBlank()
+                    && ownerEmail != null && ownerEmail.trim().equalsIgnoreCase(email.trim());
+            boolean phoneMatches = phone != null && !phone.isBlank()
+                    && ownerPhone != null
+                    && ownerPhone.replaceAll("\\s+", "").equals(phone.trim().replaceAll("\\s+", ""));
+
+            if (!emailMatches && !phoneMatches) {
+                throw new ForbiddenException(
+                        "Bạn không có quyền xem đơn hàng này hoặc email/số điện thoại xác thực không khớp.");
+            }
+        }
+
+        return buildBookingOrderResponse(bookingOrder);
+    }
+
+    private BookingOrderResponse buildBookingOrderResponse(BookingOrder bookingOrder) {
         Showtime showtime = bookingOrder.getShowtime();
         ScreeningRoom room = showtime.getRoom();
 

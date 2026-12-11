@@ -1,5 +1,6 @@
 package com.example.cinem.ticketing.service.impl;
 
+import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.ticketing.dto.*;
 import com.example.cinem.ticketing.service.BookingService;
 import com.example.cinem.ticketing.service.PaymentGatewayService;
@@ -123,7 +124,27 @@ public class PaymentGatewayServiceImpl implements PaymentGatewayService {
         String responseCode = params.get("vnp_ResponseCode");
         String transactionNo = params.get("vnp_TransactionNo");
         String amountStr = params.get("vnp_Amount");
-        Integer amount = (amountStr != null && !amountStr.isBlank()) ? Integer.parseInt(amountStr) / 100 : null;
+        Long vnpAmount = parseLongSafe(amountStr);
+        Integer amount = (vnpAmount != null) ? (int) (vnpAmount / 100L) : null;
+
+        BookingOrderResponse existingOrder;
+        try {
+            existingOrder = bookingService.getBookingByOrderCode(orderCode);
+        } catch (ResourceNotFoundException ex) {
+            log.warn("VNPAY callback received for non-existent orderCode={}", orderCode);
+            return new PaymentCallbackResultDTO(orderCode, false, transactionNo, "VNPAY", amount,
+                    "Không tìm thấy đơn hàng tương ứng với mã giao dịch.", null);
+        }
+
+        if (vnpAmount != null && existingOrder != null) {
+            long expectedVnpAmount = (long) existingOrder.totalAmount() * 100L;
+            if (vnpAmount != expectedVnpAmount) {
+                log.error("VNPAY callback amount mismatch for orderCode={}: expected={}, actual={}",
+                        orderCode, expectedVnpAmount, vnpAmount);
+                return new PaymentCallbackResultDTO(orderCode, false, transactionNo, "VNPAY", amount,
+                        "Số tiền giao dịch không khớp với giá trị đơn hàng.", null);
+            }
+        }
 
         String gatewayResponseJson = mapToJson(params);
 
@@ -215,14 +236,52 @@ public class PaymentGatewayServiceImpl implements PaymentGatewayService {
         }
 
         try {
-            PaymentCallbackResultDTO result = processVnPayCallback(params);
-            if (result.success()) {
-                response.put("RspCode", "00");
-                response.put("Message", "Confirm Success");
-            } else {
-                response.put("RspCode", "00");
-                response.put("Message", "Confirm Success (Payment was not completed)");
+            BookingOrderResponse existingOrder;
+            try {
+                existingOrder = bookingService.getBookingByOrderCode(orderCode);
+            } catch (ResourceNotFoundException ex) {
+                response.put("RspCode", "01");
+                response.put("Message", "Order not found");
+                return response;
             }
+
+            if (existingOrder == null) {
+                response.put("RspCode", "01");
+                response.put("Message", "Order not found");
+                return response;
+            }
+
+            Long vnpAmount = parseLongSafe(params.get("vnp_Amount"));
+            long expectedVnpAmount = (long) existingOrder.totalAmount() * 100L;
+            if (vnpAmount == null || vnpAmount != expectedVnpAmount) {
+                log.error("VNPAY IPN amount mismatch for orderCode={}: expected={}, actual={}",
+                        orderCode, expectedVnpAmount, vnpAmount);
+                response.put("RspCode", "04");
+                response.put("Message", "Invalid Amount");
+                return response;
+            }
+
+            if ("PAID".equalsIgnoreCase(existingOrder.status())
+                    || "PAYMENT_FAILED".equalsIgnoreCase(existingOrder.status())
+                    || "CANCELLED".equalsIgnoreCase(existingOrder.status())) {
+                response.put("RspCode", "02");
+                response.put("Message", "Order already confirmed");
+                return response;
+            }
+
+            String responseCode = params.get("vnp_ResponseCode");
+            String transactionNo = params.get("vnp_TransactionNo");
+            String gatewayResponseJson = mapToJson(params);
+
+            if ("00".equals(responseCode)) {
+                bookingService.completePaidBooking(orderCode, transactionNo, "VNPAY", gatewayResponseJson);
+            } else {
+                String reason = translateVnPayCode(responseCode);
+                bookingService.markPaymentFailed(orderCode, reason, transactionNo, "VNPAY", gatewayResponseJson);
+            }
+
+            response.put("RspCode", "00");
+            response.put("Message", "Confirm Success");
         } catch (Exception ex) {
             log.error("Error processing VNPAY IPN for orderCode={}", orderCode, ex);
             response.put("RspCode", "99");
@@ -230,6 +289,17 @@ public class PaymentGatewayServiceImpl implements PaymentGatewayService {
         }
 
         return response;
+    }
+
+    private Long parseLongSafe(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private String translateVnPayCode(String code) {
