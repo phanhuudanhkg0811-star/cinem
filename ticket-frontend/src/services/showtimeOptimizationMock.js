@@ -12,6 +12,10 @@ const MOVIES = [
 ]
 
 const SLOTS = ['10:00', '14:00', '18:30', '21:30']
+const SEEDED_SHOWTIME_ID = 7001
+const FIRST_MOCK_SHOWTIME_ID = 9000
+const appliedShowtimes = new Map()
+let nextMockShowtimeId = FIRST_MOCK_SHOWTIME_ID
 
 function addDays(date, days) {
   const [year, month, day] = date.split('-').map(Number)
@@ -26,12 +30,16 @@ function addMinutes(isoInstant, minutes) {
   return new Date(Date.parse(isoInstant) + minutes * 60 * 1000).toISOString()
 }
 
-function scheduleItemFromProposal(item, index) {
+function showtimeKey(date, roomId, startTime) {
+  return `${date}|${roomId}|${String(startTime).slice(0, 5)}`
+}
+
+function scheduleItemFromProposal(item, showtimeId) {
   const startTime = item.startAt || toUtcIso(item.date, item.startTime)
   const endTime = item.endAt || addMinutes(startTime, 120)
 
   return {
-    id: 9000 + index,
+    id: showtimeId,
     movieId: item.movieId,
     movieTitle: item.movieTitle,
     roomId: item.roomId,
@@ -53,7 +61,9 @@ function buildProposal(weekStart) {
     ROOMS.forEach((room, roomIndex) => {
       SLOTS.forEach((startTime, slotIndex) => {
         const movie = MOVIES[(dayIndex + roomIndex + slotIndex) % MOVIES.length]
-        const locked = dayIndex === 0 && roomIndex === 0 && startTime === '18:30'
+        const seededLocked = dayIndex === 0 && roomIndex === 0 && startTime === '18:30'
+        const applied = appliedShowtimes.get(showtimeKey(date, room.id, startTime))
+        const locked = seededLocked || Boolean(applied)
         const predictedOccupancy = Math.min(
           0.96,
           Math.max(0.22, movie.baseOccupancy + ((dayIndex + slotIndex) % 3) * 0.04)
@@ -62,7 +72,7 @@ function buildProposal(weekStart) {
         const endTime = `${String(endHour % 24).padStart(2, '0')}:${startTime.slice(3)}`
 
         items.push({
-          showtimeId: locked ? 7001 : null,
+          showtimeId: applied?.showtimeId ?? (seededLocked ? SEEDED_SHOWTIME_ID : null),
           movieId: movie.id,
           movieTitle: movie.title,
           roomId: room.id,
@@ -116,7 +126,20 @@ export function mockGetScheduleProposal(weekStart) {
 }
 
 export function mockApplySchedule(items) {
-  return Promise.resolve(items.map(scheduleItemFromProposal))
+  return Promise.resolve(items.map((item) => {
+    const key = showtimeKey(item.date, item.roomId, item.startTime)
+    const applied = appliedShowtimes.get(key)
+    const showtimeId = applied?.showtimeId ?? nextMockShowtimeId++
+
+    if (!applied) appliedShowtimes.set(key, { showtimeId })
+    return scheduleItemFromProposal(item, showtimeId)
+  }))
+}
+
+// Keep stateful mock tests isolated without exposing reset behavior to the UI.
+export function resetMockScheduleState() {
+  appliedShowtimes.clear()
+  nextMockShowtimeId = FIRST_MOCK_SHOWTIME_ID
 }
 
 export function mockGetHeatmap() {
