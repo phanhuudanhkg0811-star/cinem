@@ -6,6 +6,8 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 
+import java.util.List;
+
 @Configuration
 public class RedisConfig {
 
@@ -71,6 +73,26 @@ public class RedisConfig {
             return unlocked
             """;
 
+    /**
+     * Atomic fixed-window rate limiter script.
+     * KEYS[1] = rate limit counter key (cinem:ratelimit:{scope}:{identifier})
+     * ARGV[1] = windowSeconds
+     *
+     * Returns {currentCount, ttlSeconds}.
+     */
+    public static final String RATE_LIMIT_LUA = """
+            local current = redis.call('INCR', KEYS[1])
+            if current == 1 then
+                redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+            end
+            local ttl = redis.call('TTL', KEYS[1])
+            if ttl < 0 then
+                redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+                ttl = tonumber(ARGV[1])
+            end
+            return {current, ttl}
+            """;
+
     @Bean
     public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory redisConnectionFactory) {
         return new StringRedisTemplate(redisConnectionFactory);
@@ -89,6 +111,15 @@ public class RedisConfig {
         DefaultRedisScript<Long> script = new DefaultRedisScript<>();
         script.setScriptText(SEAT_UNLOCK_LUA);
         script.setResultType(Long.class);
+        return script;
+    }
+
+    @Bean("rateLimitScript")
+    @SuppressWarnings("rawtypes")
+    public DefaultRedisScript<List> rateLimitScript() {
+        DefaultRedisScript<List> script = new DefaultRedisScript<>();
+        script.setScriptText(RATE_LIMIT_LUA);
+        script.setResultType(List.class);
         return script;
     }
 }
