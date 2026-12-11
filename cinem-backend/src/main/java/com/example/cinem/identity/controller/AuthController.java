@@ -4,8 +4,10 @@ import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.response.ApiResponse;
 import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.common.security.annotation.PreAuthCustomer;
+import com.example.cinem.common.service.RedisRateLimiterService;
 import com.example.cinem.identity.dto.*;
 import com.example.cinem.identity.service.AuthenticationService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +26,7 @@ public class AuthController {
     private static final String REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
 
     private final AuthenticationService authenticationService;
+    private final RedisRateLimiterService rateLimiterService;
 
     @Value("${cinem.jwt.refresh-token-expiration-ms:604800000}")
     private long refreshTokenExpirationMs;
@@ -42,7 +45,10 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<ApiResponse<AuthResponse>> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        rateLimiterService.checkLoginLimit(httpRequest);
         AuthResponse response = authenticationService.login(request);
         ResponseCookie cookie = createRefreshTokenCookie(response.refreshToken());
 

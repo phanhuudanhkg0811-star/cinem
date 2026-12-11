@@ -11,6 +11,7 @@ import com.example.cinem.engagement.entity.MovieReview;
 import com.example.cinem.engagement.repository.MovieReviewRepository;
 import com.example.cinem.engagement.service.MovieReviewService;
 import com.example.cinem.engagement.service.ProfanityFilterService;
+import com.example.cinem.engagement.service.ReviewAiSummaryService;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
@@ -37,6 +38,7 @@ public class MovieReviewServiceImpl implements MovieReviewService {
     private final TicketRepository ticketRepository;
     private final UserRepository userRepository;
     private final ProfanityFilterService profanityFilterService;
+    private final ReviewAiSummaryService reviewAiSummaryService;
 
     @Override
     @Transactional
@@ -87,6 +89,9 @@ public class MovieReviewServiceImpl implements MovieReviewService {
 
         // 4. Update average rating and review count in movies table
         updateMovieRatingStats(movie);
+
+        // 5. Evict Redis L1 AI review summary cache so updated feedback is reflected
+        reviewAiSummaryService.evictCache(movieId);
 
         return toResponseDTO(saved);
     }
