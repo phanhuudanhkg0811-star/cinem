@@ -4,6 +4,7 @@ import com.example.cinem.common.response.ApiResponse;
 import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.ticketing.dto.*;
 import com.example.cinem.ticketing.service.PaymentGatewayService;
+import com.example.cinem.ticketing.service.PaymentIdempotencyService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,10 +23,12 @@ import java.util.Map;
 public class PaymentController {
 
     private final PaymentGatewayService paymentGatewayService;
+    private final PaymentIdempotencyService paymentIdempotencyService;
 
     @PostMapping("/create-url")
     public ResponseEntity<ApiResponse<PaymentUrlResponse>> createPaymentUrl(
             @Valid @RequestBody CreatePaymentUrlRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal UserPrincipal principal,
             HttpServletRequest httpRequest) {
 
@@ -55,7 +58,12 @@ public class PaymentController {
                 request.fnbItems()
         );
 
-        PaymentUrlResponse response = paymentGatewayService.createPaymentUrl(finalRequest, userId);
+        PaymentUrlResponse response = paymentIdempotencyService.executeIdempotent(
+                idempotencyKey,
+                userId,
+                finalRequest,
+                () -> paymentGatewayService.createPaymentUrl(finalRequest, userId)
+        );
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Khởi tạo đường dẫn thanh toán thành công.", response));
     }

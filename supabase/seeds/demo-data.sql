@@ -302,29 +302,139 @@ END $$;
 
 -- --------------------------------------------------------------------
 -- 8. SHOWTIMES (TheaterCatalog)
--- Dynamic showtimes for Today, Tomorrow, and Next Day
+-- Dynamic demo showtimes relative to NOW() (Asia/Ho_Chi_Minh):
+--   - Immediate / Today slots: +15m (ready for UC15 check-in demo), +1h, +1h30, +3h15, +3h30, +4h
+--   - Next 6 days (+1..+6 days): 10 non-overlapping showtimes/day across all 3 rooms & 5 NOW_SHOWING movies
 -- --------------------------------------------------------------------
-INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status) VALUES
-    -- Hôm nay (CURRENT_DATE)
-    (1, 1, 1, CURRENT_DATE + TIME '18:30:00', CURRENT_DATE + TIME '21:16:00', 120000, 'OPEN_BOOKING'),
-    (2, 2, 2, CURRENT_DATE + TIME '19:00:00', CURRENT_DATE + TIME '20:50:00', 90000, 'OPEN_BOOKING'),
-    (3, 1, 1, CURRENT_DATE + TIME '21:45:00', CURRENT_DATE + TIME '24:00:00' + INTERVAL '31 minutes', 120000, 'OPEN_BOOKING'),
-    (4, 3, 2, CURRENT_DATE + TIME '15:30:00', CURRENT_DATE + TIME '17:41:00', 90000, 'OPEN_BOOKING'),
-    (5, 4, 3, CURRENT_DATE + TIME '20:00:00', CURRENT_DATE + TIME '22:14:00', 110000, 'OPEN_BOOKING'),
-    (6, 5, 2, CURRENT_DATE + TIME '21:15:00', CURRENT_DATE + TIME '22:49:00', 90000, 'OPEN_BOOKING'),
+DO $$
+DECLARE
+    -- Round current time up to the next 15-minute mark for clean demo times
+    base_slot TIMESTAMPTZ := date_trunc('hour', NOW())
+        + INTERVAL '15 minutes' * CEIL(EXTRACT(MINUTE FROM NOW()) / 15.0);
+    vn_today DATE := (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::DATE;
+    d INT;
+    target_date DATE;
+    next_id BIGINT := 7;
+    m_dur INT;
+    slot_start TIMESTAMPTZ;
+    m1 INT;
+    m2 INT;
+    m3 INT;
+    m4 INT;
+BEGIN
+    -- ---- Live / Today relative showtimes (IDs 1..6 preserved for demo bookings/tickets) ----
+    -- ID 1: Dune (IMAX, Room 1) -> +15m (usable for both booking & immediate UC15 QR check-in demo)
+    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 1;
+    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+    VALUES (1, 1, 1, base_slot + INTERVAL '15 minutes', base_slot + INTERVAL '15 minutes' + make_interval(mins => m_dur), 120000, 'OPEN_BOOKING');
 
-    -- Ngày mai (CURRENT_DATE + 1)
-    (7, 2, 2, CURRENT_DATE + INTERVAL '1 day' + TIME '10:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '11:50:00', 90000, 'OPEN_BOOKING'),
-    (8, 1, 1, CURRENT_DATE + INTERVAL '1 day' + TIME '14:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '16:46:00', 120000, 'OPEN_BOOKING'),
-    (9, 3, 2, CURRENT_DATE + INTERVAL '1 day' + TIME '17:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '19:11:00', 90000, 'OPEN_BOOKING'),
-    (10, 1, 1, CURRENT_DATE + INTERVAL '1 day' + TIME '19:30:00', CURRENT_DATE + INTERVAL '1 day' + TIME '22:16:00', 120000, 'OPEN_BOOKING'),
-    (11, 4, 3, CURRENT_DATE + INTERVAL '1 day' + TIME '20:15:00', CURRENT_DATE + INTERVAL '1 day' + TIME '22:29:00', 110000, 'OPEN_BOOKING'),
+    -- ID 2: Conan (2D, Room 2) -> +1 hour after seed
+    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 2;
+    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+    VALUES (2, 2, 2, base_slot + INTERVAL '1 hour', base_slot + INTERVAL '1 hour' + make_interval(mins => m_dur), 90000, 'OPEN_BOOKING');
 
-    -- Ngày kia (CURRENT_DATE + 2)
-    (12, 5, 2, CURRENT_DATE + INTERVAL '2 days' + TIME '14:30:00', CURRENT_DATE + INTERVAL '2 days' + TIME '16:04:00', 90000, 'OPEN_BOOKING'),
-    (13, 2, 2, CURRENT_DATE + INTERVAL '2 days' + TIME '16:45:00', CURRENT_DATE + INTERVAL '2 days' + TIME '18:35:00', 90000, 'OPEN_BOOKING'),
-    (14, 1, 1, CURRENT_DATE + INTERVAL '2 days' + TIME '18:00:00', CURRENT_DATE + INTERVAL '2 days' + TIME '20:46:00', 120000, 'OPEN_BOOKING'),
-    (15, 3, 2, CURRENT_DATE + INTERVAL '2 days' + TIME '20:30:00', CURRENT_DATE + INTERVAL '2 days' + TIME '22:41:00', 90000, 'OPEN_BOOKING');
+    -- ID 3: Exhuma (3D, Room 3) -> +1 hour 30 minutes after seed
+    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 4;
+    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+    VALUES (3, 4, 3, base_slot + INTERVAL '1 hour 30 minutes', base_slot + INTERVAL '1 hour 30 minutes' + make_interval(mins => m_dur), 110000, 'OPEN_BOOKING');
+
+    -- ID 4: Dune (IMAX, Room 1) -> +3 hours 30 minutes after seed (29m cleaning buffer after ID 1)
+    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 1;
+    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+    VALUES (4, 1, 1, base_slot + INTERVAL '3 hours 30 minutes', base_slot + INTERVAL '3 hours 30 minutes' + make_interval(mins => m_dur), 120000, 'OPEN_BOOKING');
+
+    -- ID 5: Mai (3D, Room 3) -> +4 hours after seed (16m cleaning buffer after ID 3)
+    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 3;
+    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+    VALUES (5, 3, 3, base_slot + INTERVAL '4 hours', base_slot + INTERVAL '4 hours' + make_interval(mins => m_dur), 110000, 'OPEN_BOOKING');
+
+    -- ID 6: Kung Fu Panda 4 (2D, Room 2) -> +3 hours 15 minutes after seed (25m buffer after ID 2; matches Room 2 ticket demo)
+    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 5;
+    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+    VALUES (6, 5, 2, base_slot + INTERVAL '3 hours 15 minutes', base_slot + INTERVAL '3 hours 15 minutes' + make_interval(mins => m_dur), 90000, 'OPEN_BOOKING');
+
+    -- ---- Next 6 days (+1 to +6 days from Vietnam today) ----
+    FOR d IN 1..6 LOOP
+        target_date := vn_today + d;
+
+        -- Rotate movie pairings per day so every NOW_SHOWING movie has rich daily showtimes
+        m1 := ((d - 1) % 5) + 1;
+        m2 := (d % 5) + 1;
+        m3 := ((d + 1) % 5) + 1;
+        m4 := ((d + 2) % 5) + 1;
+
+        -- Room 1 (IMAX, 120000): 10:00, 14:00, 19:30 (Asia/Ho_Chi_Minh)
+        FOREACH slot_start IN ARRAY ARRAY[
+            (target_date + TIME '10:00:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (target_date + TIME '14:00:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (target_date + TIME '19:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'
+        ] LOOP
+            IF EXTRACT(HOUR FROM slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') = 10 THEN
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = 1;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, 1, 1, slot_start, slot_start + make_interval(mins => m_dur), 120000, 'OPEN_BOOKING');
+            ELSIF EXTRACT(HOUR FROM slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') = 14 THEN
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = m1;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, m1, 1, slot_start, slot_start + make_interval(mins => m_dur), 120000, 'OPEN_BOOKING');
+            ELSE
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = 1;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, 1, 1, slot_start, slot_start + make_interval(mins => m_dur), 120000, 'OPEN_BOOKING');
+            END IF;
+            next_id := next_id + 1;
+        END LOOP;
+
+        -- Room 2 (2D, 90000): 09:30, 12:30, 16:00, 20:15 (Asia/Ho_Chi_Minh)
+        FOREACH slot_start IN ARRAY ARRAY[
+            (target_date + TIME '09:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (target_date + TIME '12:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (target_date + TIME '16:00:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (target_date + TIME '20:15:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'
+        ] LOOP
+            IF EXTRACT(HOUR FROM slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') = 9 THEN
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = 2;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, 2, 2, slot_start, slot_start + make_interval(mins => m_dur), 90000, 'OPEN_BOOKING');
+            ELSIF EXTRACT(HOUR FROM slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') = 12 THEN
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = 5;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, 5, 2, slot_start, slot_start + make_interval(mins => m_dur), 90000, 'OPEN_BOOKING');
+            ELSIF EXTRACT(HOUR FROM slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') = 16 THEN
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = 3;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, 3, 2, slot_start, slot_start + make_interval(mins => m_dur), 90000, 'OPEN_BOOKING');
+            ELSE
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = m2;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, m2, 2, slot_start, slot_start + make_interval(mins => m_dur), 90000, 'OPEN_BOOKING');
+            END IF;
+            next_id := next_id + 1;
+        END LOOP;
+
+        -- Room 3 (3D, 110000): 11:00, 15:00, 18:45 (Asia/Ho_Chi_Minh)
+        FOREACH slot_start IN ARRAY ARRAY[
+            (target_date + TIME '11:00:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (target_date + TIME '15:00:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (target_date + TIME '18:45:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'
+        ] LOOP
+            IF EXTRACT(HOUR FROM slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') = 11 THEN
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = 4;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, 4, 3, slot_start, slot_start + make_interval(mins => m_dur), 110000, 'OPEN_BOOKING');
+            ELSIF EXTRACT(HOUR FROM slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') = 15 THEN
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = m3;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, m3, 3, slot_start, slot_start + make_interval(mins => m_dur), 110000, 'OPEN_BOOKING');
+            ELSE
+                SELECT duration_minutes INTO m_dur FROM movies WHERE id = m4;
+                INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
+                VALUES (next_id, m4, 3, slot_start, slot_start + make_interval(mins => m_dur), 110000, 'OPEN_BOOKING');
+            END IF;
+            next_id := next_id + 1;
+        END LOOP;
+    END LOOP;
+END $$;
 
 SELECT setval('showtimes_id_seq', (SELECT MAX(id) FROM showtimes));
 

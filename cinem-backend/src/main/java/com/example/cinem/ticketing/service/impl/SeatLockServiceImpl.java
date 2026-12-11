@@ -12,17 +12,18 @@ import com.example.cinem.ticketing.dto.SeatLockResponse;
 import com.example.cinem.ticketing.dto.UnlockSeatsRequest;
 import com.example.cinem.ticketing.repository.TicketRepository;
 import com.example.cinem.ticketing.service.SeatLockService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class SeatLockServiceImpl implements SeatLockService {
 
@@ -30,26 +31,51 @@ public class SeatLockServiceImpl implements SeatLockService {
     private final ShowtimeRepository showtimeRepository;
     private final PhysicalSeatRepository physicalSeatRepository;
     private final TicketRepository ticketRepository;
+    private final DefaultRedisScript<Long> seatLockScript;
+    private final DefaultRedisScript<Long> seatUnlockScript;
 
     private static final long LOCK_TTL_SECONDS = 300; // 5 phút giữ chỗ
+    private static final long ZSET_TTL_SECONDS = 7200; // 2 giờ dọn rác ZSet
     private static final String LOCK_KEY_PREFIX = "cinem:lock:";
     private static final String ZSET_KEY_PREFIX = "cinem:showtime:";
 
+    public SeatLockServiceImpl(
+            StringRedisTemplate stringRedisTemplate,
+            ShowtimeRepository showtimeRepository,
+            PhysicalSeatRepository physicalSeatRepository,
+            TicketRepository ticketRepository,
+            @Qualifier("seatLockScript") DefaultRedisScript<Long> seatLockScript,
+            @Qualifier("seatUnlockScript") DefaultRedisScript<Long> seatUnlockScript) {
+        this.stringRedisTemplate = stringRedisTemplate;
+        this.showtimeRepository = showtimeRepository;
+        this.physicalSeatRepository = physicalSeatRepository;
+        this.ticketRepository = ticketRepository;
+        this.seatLockScript = seatLockScript;
+        this.seatUnlockScript = seatUnlockScript;
+    }
+
     @Override
     public SeatLockResponse lockSeats(Long showtimeId, LockSeatsRequest request) {
-        log.info("Requesting lock for showtimeId={}, seatCount={}, clientToken={}",
+        log.info("Requesting atomic lock for showtimeId={}, seatCount={}, clientToken={}",
                 showtimeId, request.seatIds().size(), request.clientToken());
 
         Showtime showtime = showtimeRepository.findByIdWithDetails(showtimeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy suất chiếu với ID: " + showtimeId));
 
-        List<PhysicalSeat> seats = physicalSeatRepository.findAllById(request.seatIds());
-        if (seats.size() != request.seatIds().size()) {
+        List<PhysicalSeat> foundSeats = physicalSeatRepository.findAllById(request.seatIds());
+        if (foundSeats.size() != request.seatIds().size()) {
             throw new BadRequestException("Một số ghế yêu cầu không tồn tại trong hệ thống.");
         }
 
+        // Preserve request seat ordering so Lua 1-based conflict index maps to exact seat
+        Map<Long, PhysicalSeat> seatById = foundSeats.stream()
+                .collect(Collectors.toMap(PhysicalSeat::getId, Function.identity()));
+        List<PhysicalSeat> orderedSeats = request.seatIds().stream()
+                .map(seatById::get)
+                .toList();
+
         Long roomId = showtime.getRoom().getId();
-        for (PhysicalSeat seat : seats) {
+        for (PhysicalSeat seat : orderedSeats) {
             if (!seat.getRoom().getId().equals(roomId)) {
                 throw new BadRequestException("Ghế " + seat.getSeatCode() + " không thuộc phòng chiếu này.");
             }
@@ -57,34 +83,45 @@ public class SeatLockServiceImpl implements SeatLockService {
 
         // 1. Kiểm tra ghế đã bán trong PostgreSQL tickets (Permanent Booked check)
         Set<Long> bookedSeatIds = ticketRepository.findBookedSeatIdsByShowtimeId(showtimeId);
-        for (PhysicalSeat seat : seats) {
+        for (PhysicalSeat seat : orderedSeats) {
             if (bookedSeatIds.contains(seat.getId())) {
                 throw new ConflictException("Ghế " + seat.getSeatCode() + " đã được bán. Vui lòng chọn ghế khác.");
             }
         }
 
-        // 2. Kiểm tra xung đột khóa ghế trong Redis (Ephemeral Lock check)
-        for (PhysicalSeat seat : seats) {
-            String lockKey = buildSeatLockKey(showtimeId, seat.getId());
-            String currentHolder = stringRedisTemplate.opsForValue().get(lockKey);
-            if (currentHolder != null && !currentHolder.equals(request.clientToken())) {
-                throw new ConflictException("Ghế " + seat.getSeatCode() + " đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.");
-            }
-        }
-
-        // 3. Thực hiện cấp/gia hạn khóa ghế cho clientToken trên Redis
+        // 2. Thực hiện kiểm tra xung đột + khóa toàn bộ cụm ghế nguyên tử bằng Redis Lua Script (All-or-Nothing)
         long expireAtMs = System.currentTimeMillis() + (LOCK_TTL_SECONDS * 1000);
         String zSetKey = buildZSetKey(showtimeId);
 
-        for (PhysicalSeat seat : seats) {
-            String lockKey = buildSeatLockKey(showtimeId, seat.getId());
-            stringRedisTemplate.opsForValue().set(lockKey, request.clientToken(), Duration.ofSeconds(LOCK_TTL_SECONDS));
-            stringRedisTemplate.opsForZSet().add(zSetKey, seat.getId().toString(), (double) expireAtMs);
+        List<String> keys = new ArrayList<>(orderedSeats.size() + 1);
+        keys.add(zSetKey);
+        for (PhysicalSeat seat : orderedSeats) {
+            keys.add(buildSeatLockKey(showtimeId, seat.getId()));
         }
-        stringRedisTemplate.expire(zSetKey, Duration.ofHours(2));
+
+        Object[] args = new Object[4 + orderedSeats.size()];
+        args[0] = request.clientToken();
+        args[1] = String.valueOf(LOCK_TTL_SECONDS);
+        args[2] = String.valueOf(expireAtMs);
+        args[3] = String.valueOf(ZSET_TTL_SECONDS);
+        for (int i = 0; i < orderedSeats.size(); i++) {
+            args[4 + i] = orderedSeats.get(i).getId().toString();
+        }
+
+        Long result = stringRedisTemplate.execute(seatLockScript, keys, args);
+        if (result == null) {
+            throw new IllegalStateException("Không nhận được phản hồi từ Redis khi thực thi khóa ghế nguyên tử.");
+        }
+        if (result > 0) {
+            int conflictIdx = Math.toIntExact(result) - 1;
+            String conflictSeatCode = (conflictIdx >= 0 && conflictIdx < orderedSeats.size())
+                    ? orderedSeats.get(conflictIdx).getSeatCode()
+                    : "được chọn";
+            throw new ConflictException("Ghế " + conflictSeatCode + " đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.");
+        }
 
         Instant expiresAt = Instant.now().plusSeconds(LOCK_TTL_SECONDS);
-        log.info("Locked seats successfully for showtimeId={}, clientToken={}, seats={}",
+        log.info("Locked seats atomically for showtimeId={}, clientToken={}, seats={}",
                 showtimeId, request.clientToken(), request.seatIds());
 
         return new SeatLockResponse(
@@ -98,29 +135,39 @@ public class SeatLockServiceImpl implements SeatLockService {
 
     @Override
     public void unlockSeats(Long showtimeId, UnlockSeatsRequest request) {
-        log.info("Unlocking seats for showtimeId={}, clientToken={}", showtimeId, request.clientToken());
-        String zSetKey = buildZSetKey(showtimeId);
+        log.info("Unlocking seats atomically for showtimeId={}, clientToken={}", showtimeId, request.clientToken());
+        List<Long> targetSeatIds;
 
         if (request.seatIds() != null && !request.seatIds().isEmpty()) {
-            for (Long seatId : request.seatIds()) {
-                String lockKey = buildSeatLockKey(showtimeId, seatId);
-                String currentHolder = stringRedisTemplate.opsForValue().get(lockKey);
-                if (currentHolder != null && currentHolder.equals(request.clientToken())) {
-                    stringRedisTemplate.delete(lockKey);
-                    stringRedisTemplate.opsForZSet().remove(zSetKey, seatId.toString());
-                }
-            }
+            targetSeatIds = request.seatIds();
         } else {
             // Mở khóa toàn bộ ghế của clientToken này cho suất chiếu
             Map<Long, String> activeLocks = getActiveLocks(showtimeId);
-            for (Map.Entry<Long, String> entry : activeLocks.entrySet()) {
-                if (entry.getValue().equals(request.clientToken())) {
-                    String lockKey = buildSeatLockKey(showtimeId, entry.getKey());
-                    stringRedisTemplate.delete(lockKey);
-                    stringRedisTemplate.opsForZSet().remove(zSetKey, entry.getKey().toString());
-                }
-            }
+            targetSeatIds = activeLocks.entrySet().stream()
+                    .filter(entry -> entry.getValue().equals(request.clientToken()))
+                    .map(Map.Entry::getKey)
+                    .toList();
         }
+
+        if (targetSeatIds.isEmpty()) {
+            return;
+        }
+
+        String zSetKey = buildZSetKey(showtimeId);
+        List<String> keys = new ArrayList<>(targetSeatIds.size() + 1);
+        keys.add(zSetKey);
+        for (Long seatId : targetSeatIds) {
+            keys.add(buildSeatLockKey(showtimeId, seatId));
+        }
+
+        Object[] args = new Object[1 + targetSeatIds.size()];
+        args[0] = request.clientToken();
+        for (int i = 0; i < targetSeatIds.size(); i++) {
+            args[1 + i] = targetSeatIds.get(i).toString();
+        }
+
+        Long unlockedCount = stringRedisTemplate.execute(seatUnlockScript, keys, args);
+        log.info("Unlocked {} seat(s) for showtimeId={}, clientToken={}", unlockedCount, showtimeId, request.clientToken());
     }
 
     @Override

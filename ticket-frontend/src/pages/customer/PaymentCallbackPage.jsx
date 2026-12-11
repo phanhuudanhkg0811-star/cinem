@@ -29,6 +29,7 @@ export default function PaymentCallbackPage() {
 
           if (res.success) {
             setStatus('success')
+            window.dispatchEvent(new Event('cinem:loyalty_updated'))
           } else {
             setStatus('failed')
             setErrorMessage(res.message || 'Giao dịch không thành công hoặc đã bị hủy.')
@@ -61,6 +62,7 @@ export default function PaymentCallbackPage() {
             transactionId: `${channelParam}-SANDBOX`
           })
           setStatus('success')
+          window.dispatchEvent(new Event('cinem:loyalty_updated'))
         } catch (err) {
           if (!isMounted) return
           console.warn('Could not fetch booking record for mock:', err)
@@ -72,6 +74,7 @@ export default function PaymentCallbackPage() {
             transactionId: `${channelParam}-SANDBOX`
           })
           setStatus('success')
+          window.dispatchEvent(new Event('cinem:loyalty_updated'))
         }
         return
       }

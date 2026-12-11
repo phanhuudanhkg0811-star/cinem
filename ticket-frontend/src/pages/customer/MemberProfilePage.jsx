@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { loyaltyService } from '../../services/loyaltyService'
@@ -28,7 +28,7 @@ function formatTime(isoString) {
 }
 
 export function MemberProfilePage() {
-  const { user } = useAuth()
+  const { user, refreshLoyalty, syncLoyalty } = useAuth()
   const [toastMessage, showToast] = useToast()
   const [redeemedCoupon, setRedeemedCoupon] = useState(null)
   const [redeemingId, setRedeemingId] = useState(null)
@@ -37,8 +37,24 @@ export function MemberProfilePage() {
   // Tab state: 'REWARDS' | 'MY_VOUCHERS' | 'HISTORY'
   const [activeTab, setActiveTab] = useState('REWARDS')
 
-  const profileFetcher = useCallback(() => loyaltyService.getMyProfile(user), [user])
+  const userId = user?.id
+  const userFullName = user?.fullName
+  const userEmail = user?.email
+  const profileFetcher = useCallback(
+    () =>
+      loyaltyService.getMyProfile(
+        userId ? { id: userId, fullName: userFullName, email: userEmail } : null
+      ),
+    [userId, userFullName, userEmail]
+  )
   const { data: profile, loading, reload } = useQuery(profileFetcher)
+
+  // Keep Navbar / AuthContext loyalty badge in sync with freshly fetched profile
+  useEffect(() => {
+    if (profile && syncLoyalty) {
+      syncLoyalty(profile)
+    }
+  }, [profile, syncLoyalty])
 
   const couponsFetcher = useCallback(() => fnbService.getCoupons(), [])
   const { data: couponsData, loading: loadingCoupons, reload: reloadCoupons } = useQuery(couponsFetcher)
@@ -61,6 +77,7 @@ export function MemberProfilePage() {
       showToast('Đổi ưu đãi thành công!')
       reload()
       reloadCoupons()
+      if (refreshLoyalty) refreshLoyalty()
     } catch (err) {
       showToast(err.message || 'Không thể đổi ưu đãi. Vui lòng thử lại sau.')
     } finally {

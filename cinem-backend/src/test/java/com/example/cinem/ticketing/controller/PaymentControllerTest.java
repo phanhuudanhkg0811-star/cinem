@@ -4,6 +4,7 @@ import com.example.cinem.common.response.ApiResponse;
 import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.ticketing.dto.*;
 import com.example.cinem.ticketing.service.PaymentGatewayService;
+import com.example.cinem.ticketing.service.PaymentIdempotencyService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +19,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import java.util.function.Supplier;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -29,13 +32,16 @@ class PaymentControllerTest {
     private PaymentGatewayService paymentGatewayService;
 
     @Mock
+    private PaymentIdempotencyService paymentIdempotencyService;
+
+    @Mock
     private HttpServletRequest httpRequest;
 
     private PaymentController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new PaymentController(paymentGatewayService);
+        controller = new PaymentController(paymentGatewayService, paymentIdempotencyService);
     }
 
     @Test
@@ -44,6 +50,11 @@ class PaymentControllerTest {
         PaymentUrlResponse mockResponse = new PaymentUrlResponse(
                 "CNM-20261110-001", "https://sandbox.vnpayment.vn/pay", "VNPAY", 150000, Instant.now());
         when(paymentGatewayService.createPaymentUrl(any(), any())).thenReturn(mockResponse);
+        when(paymentIdempotencyService.executeIdempotent(any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    Supplier<PaymentUrlResponse> supplier = inv.getArgument(3);
+                    return supplier.get();
+                });
         when(httpRequest.getRemoteAddr()).thenReturn("127.0.0.1");
 
         CreatePaymentUrlRequest req = new CreatePaymentUrlRequest(
@@ -52,7 +63,7 @@ class PaymentControllerTest {
         );
 
         UserPrincipal principal = UserPrincipal.builder().id(5L).build();
-        ResponseEntity<ApiResponse<PaymentUrlResponse>> res = controller.createPaymentUrl(req, principal, httpRequest);
+        ResponseEntity<ApiResponse<PaymentUrlResponse>> res = controller.createPaymentUrl(req, "idem-key-1", principal, httpRequest);
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(res.getBody()).isNotNull();
