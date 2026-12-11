@@ -8,24 +8,14 @@ import {
   getScheduleProposal
 } from '../../services/showtimeOptimizationService'
 import { formatPrice, formatReleaseDate } from '../../utils/movie'
-import { shiftDate, todayVN } from '../../utils/schedule'
+import {
+  getCurrentWeekStart,
+  validateWeekStart
+} from '../../utils/showtimeOptimizationValidation'
 import './ShowtimeOptimizationPanel.css'
 
 const HEATMAP_SLOTS = ['10:00', '14:00', '18:30', '21:30']
 const HEATMAP_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-
-function mondayOf(isoDate) {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay()
-  const distanceToMonday = weekday === 0 ? -6 : 1 - weekday
-  return shiftDate(isoDate, distanceToMonday)
-}
-
-function isMonday(isoDate) {
-  if (!isoDate) return false
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 1
-}
 
 function itemKey(item) {
   return `${item.showtimeId ?? 'new'}-${item.date}-${item.roomId}-${item.startTime}`
@@ -178,7 +168,7 @@ function ProposalItem({ item, selected, onToggle }) {
 }
 
 export function ShowtimeOptimizationPanel({ onApplied }) {
-  const initialWeekStart = mondayOf(todayVN())
+  const initialWeekStart = getCurrentWeekStart()
   const [weekStart, setWeekStart] = useState(initialWeekStart)
   const [proposal, setProposal] = useState(null)
   const [selectedKeys, setSelectedKeys] = useState(new Set())
@@ -247,8 +237,9 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
   }
 
   const handlePropose = async () => {
-    if (!isMonday(weekStart)) {
-      setError('Tuần bắt đầu phải là thứ Hai.')
+    const validationError = validateWeekStart(weekStart, initialWeekStart)
+    if (validationError) {
+      setError(validationError)
       return
     }
     const targetWeek = weekStart

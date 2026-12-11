@@ -1,3 +1,5 @@
+import { getCurrentWeekStart, validateWeekStart } from '../utils/showtimeOptimizationValidation'
+
 const ROOMS = [
   { id: 1, name: 'Phòng 1', format: '2D', basePrice: 90000 },
   { id: 2, name: 'Phòng 2', format: '3D', basePrice: 110000 },
@@ -32,6 +34,20 @@ function addMinutes(isoInstant, minutes) {
 
 function showtimeKey(date, roomId, startTime) {
   return `${date}|${roomId}|${String(startTime).slice(0, 5)}`
+}
+
+function badRequest(message) {
+  return Object.assign(new Error(message), { status: 400 })
+}
+
+function validateApplyItems(items) {
+  const now = Date.now()
+  const hasPastItem = items.some((item) => {
+    const startAt = item.startAt || toUtcIso(item.date, item.startTime)
+    return Date.parse(startAt) <= now
+  })
+
+  return hasPastItem ? 'Không thể tạo suất chiếu trong quá khứ.' : ''
 }
 
 function scheduleItemFromProposal(item, showtimeId) {
@@ -121,19 +137,24 @@ function buildHeatmap() {
   }
 }
 
-export function mockGetScheduleProposal(weekStart) {
-  return Promise.resolve(buildProposal(weekStart))
+export async function mockGetScheduleProposal(weekStart) {
+  const validationError = validateWeekStart(weekStart, getCurrentWeekStart())
+  if (validationError) throw badRequest(validationError)
+  return buildProposal(weekStart)
 }
 
-export function mockApplySchedule(items) {
-  return Promise.resolve(items.map((item) => {
+export async function mockApplySchedule(items) {
+  const validationError = validateApplyItems(items)
+  if (validationError) throw badRequest(validationError)
+
+  return items.map((item) => {
     const key = showtimeKey(item.date, item.roomId, item.startTime)
     const applied = appliedShowtimes.get(key)
     const showtimeId = applied?.showtimeId ?? nextMockShowtimeId++
 
     if (!applied) appliedShowtimes.set(key, { showtimeId })
     return scheduleItemFromProposal(item, showtimeId)
-  }))
+  })
 }
 
 // Keep stateful mock tests isolated without exposing reset behavior to the UI.

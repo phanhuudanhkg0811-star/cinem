@@ -4,11 +4,17 @@ import {
   mockGetScheduleProposal,
   resetMockScheduleState
 } from '../services/showtimeOptimizationMock'
+import { shiftDate } from '../utils/schedule'
+import { getCurrentWeekStart } from '../utils/showtimeOptimizationValidation'
 
 function sameSlot(left, right) {
   return left.date === right.date
     && left.roomId === right.roomId
     && left.startTime === right.startTime
+}
+
+function futureWeekStart() {
+  return shiftDate(getCurrentWeekStart(), 7)
 }
 
 describe('UC17 showtime optimization mock contract', () => {
@@ -17,7 +23,7 @@ describe('UC17 showtime optimization mock contract', () => {
   })
 
   it('returns UC14 ScheduleItemDTO fields after apply', async () => {
-    const proposal = await mockGetScheduleProposal('2026-12-14')
+    const proposal = await mockGetScheduleProposal(futureWeekStart())
     const proposedItem = proposal.items.find((item) => !item.locked)
     const [createdItem] = await mockApplySchedule([proposedItem])
 
@@ -40,9 +46,10 @@ describe('UC17 showtime optimization mock contract', () => {
   })
 
   it('does not lock a proposal that has only been requested again', async () => {
-    const firstProposal = await mockGetScheduleProposal('2026-12-14')
+    const weekStart = futureWeekStart()
+    const firstProposal = await mockGetScheduleProposal(weekStart)
     const proposedItem = firstProposal.items.find((item) => !item.locked)
-    const secondProposal = await mockGetScheduleProposal('2026-12-14')
+    const secondProposal = await mockGetScheduleProposal(weekStart)
     const sameItem = secondProposal.items.find((item) => sameSlot(item, proposedItem))
 
     expect(sameItem).toEqual(expect.objectContaining({
@@ -52,11 +59,12 @@ describe('UC17 showtime optimization mock contract', () => {
   })
 
   it('persists an applied showtime and locks it on the next proposal', async () => {
-    const proposal = await mockGetScheduleProposal('2026-12-14')
+    const weekStart = futureWeekStart()
+    const proposal = await mockGetScheduleProposal(weekStart)
     const proposedItem = proposal.items.find((item) => !item.locked)
     const [createdItem] = await mockApplySchedule([proposedItem])
 
-    const reloadedProposal = await mockGetScheduleProposal('2026-12-14')
+    const reloadedProposal = await mockGetScheduleProposal(weekStart)
     const reloadedItem = reloadedProposal.items.find((item) => sameSlot(item, proposedItem))
 
     expect(reloadedItem).toEqual(expect.objectContaining({
@@ -69,5 +77,26 @@ describe('UC17 showtime optimization mock contract', () => {
 
     const [reappliedItem] = await mockApplySchedule([proposedItem])
     expect(reappliedItem.id).toBe(createdItem.id)
+  })
+
+  it('rejects a proposal for a past week', async () => {
+    const pastWeekStart = shiftDate(getCurrentWeekStart(), -7)
+
+    await expect(mockGetScheduleProposal(pastWeekStart)).rejects.toMatchObject({
+      status: 400,
+      message: 'Tuần bắt đầu không được trước tuần hiện tại.'
+    })
+  })
+
+  it('rejects applying a showtime that has already started', async () => {
+    await expect(mockApplySchedule([{
+      date: getCurrentWeekStart(),
+      startTime: '10:00',
+      startAt: new Date(Date.now() - 60 * 1000).toISOString(),
+      roomId: 1
+    }])).rejects.toMatchObject({
+      status: 400,
+      message: 'Không thể tạo suất chiếu trong quá khứ.'
+    })
   })
 })

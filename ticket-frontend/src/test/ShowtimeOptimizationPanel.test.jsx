@@ -7,6 +7,7 @@ import {
   getModelInfo,
   getScheduleProposal
 } from '../services/showtimeOptimizationService'
+import { shiftDate } from '../utils/schedule'
 
 vi.mock('../services/showtimeOptimizationService', () => ({
   MAX_APPLY_ITEMS: 200,
@@ -132,6 +133,16 @@ describe('ShowtimeOptimizationPanel', () => {
 
     expect(screen.queryByText('Lịch đề xuất')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Áp dụng đề xuất' })).not.toBeInTheDocument()
+  })
+
+  it('rejects a past week before requesting a proposal', async () => {
+    render(<ShowtimeOptimizationPanel />)
+    const weekInput = screen.getByLabelText('Tuần bắt đầu (thứ Hai)')
+    fireEvent.change(weekInput, { target: { value: shiftDate(weekInput.min, -14) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }))
+
+    expect(await screen.findByText('Tuần bắt đầu không được trước tuần hiện tại.')).toBeInTheDocument()
+    expect(getScheduleProposal).not.toHaveBeenCalled()
   })
 
   it('ignores an in-flight proposal response after changing weeks', async () => {
