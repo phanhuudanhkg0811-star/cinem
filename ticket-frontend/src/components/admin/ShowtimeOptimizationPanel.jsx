@@ -305,7 +305,7 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
     setSuccess('')
     try {
       await applySchedule(selectedItemsSnapshot)
-      onApplied?.()
+      onApplied?.(selectedItemsSnapshot)
     } catch (requestError) {
       setError(errorMessage(requestError, 'áp dụng đề xuất'))
       setApplying(false)

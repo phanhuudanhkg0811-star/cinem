@@ -163,6 +163,18 @@ export function AdminShowtimesPage() {
     if (value) setDate(value)
   }
 
+  const handleOptimizationApplied = (appliedItems) => {
+    const targetDate = Array.isArray(appliedItems)
+      ? appliedItems
+        .map((item) => item?.date)
+        .filter(Boolean)
+        .sort()[0]
+      : null
+
+    if (targetDate && targetDate !== date) setDate(targetDate)
+    else schedule.reload()
+  }
+
   const tabs = (
     <div className="admin-tabs" role="tablist" aria-label="Quản lý lịch chiếu">
       {[['schedule', 'calendar', 'Lịch chiếu'], ['optimization', 'sparkles', 'Gợi ý AI']].map(([key, icon, label]) => (
@@ -180,7 +192,7 @@ export function AdminShowtimesPage() {
       <div>
         <div className="admin-title-row"><div><h1>Lịch chiếu</h1></div></div>
         {tabs}
-        <ShowtimeOptimizationPanel onApplied={() => schedule.reload()} />
+        <ShowtimeOptimizationPanel onApplied={handleOptimizationApplied} />
       </div>
     )
   }

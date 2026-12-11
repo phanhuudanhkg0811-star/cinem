@@ -101,7 +101,7 @@ describe('ShowtimeOptimizationPanel', () => {
 
     await waitFor(() => expect(applySchedule).toHaveBeenCalledWith([proposal.items[1]]))
     expect(await screen.findByText(/Đã áp dụng 1 suất chiếu/)).toBeInTheDocument()
-    expect(onApplied).toHaveBeenCalledTimes(1)
+    expect(onApplied).toHaveBeenCalledWith([proposal.items[1]])
   })
 
   it('re-proposes after applying so created showtimes come back locked', async () => {
