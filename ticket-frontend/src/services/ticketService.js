@@ -29,12 +29,18 @@ export const ticketService = {
   },
 
   /**
-   * Lookup booking order by orderCode (for guest lookup)
+   * Lookup booking order by orderCode (passes email/phone for backend ownership verification)
    * @param {string} orderCode
+   * @param {string} [email]
+   * @param {string} [phone]
    * @returns {Promise<Object>}
    */
-  async getOrderByCode(orderCode) {
-    const response = await apiClient.get(`/v1/bookings/${orderCode}`)
+  async getOrderByCode(orderCode, email, phone) {
+    const params = {}
+    if (email && email.trim()) params.email = email.trim()
+    if (phone && phone.trim()) params.phone = phone.trim()
+    const config = Object.keys(params).length > 0 ? { params } : undefined
+    const response = await apiClient.get(`/v1/bookings/${orderCode}`, config)
     return response.data?.data
   },
 

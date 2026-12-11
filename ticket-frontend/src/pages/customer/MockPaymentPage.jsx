@@ -48,7 +48,9 @@ export default function MockPaymentPage() {
     try {
       const result = await paymentService.mockComplete(orderCode, isSuccess, channel)
       if (result.success) {
-        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=true&channel=${encodeURIComponent(channel)}`)
+        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=true&channel=${encodeURIComponent(channel)}`, {
+          state: { booking: result.booking || null, result }
+        })
       } else {
         navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=false&channel=${encodeURIComponent(channel)}&msg=${encodeURIComponent(result.message || 'Giao dịch bị hủy.')}`)
       }
