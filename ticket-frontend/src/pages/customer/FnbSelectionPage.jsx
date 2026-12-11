@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
@@ -39,6 +39,7 @@ export function FnbSelectionPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedPayment, setSelectedPayment] = useState('VNPAY') // 'VNPAY' | 'MOCK_FALLBACK' | 'MOMO' | 'VIETQR'
   const [bookingResult, setBookingResult] = useState(null)
+  const checkoutIdempotencyRef = useRef({ fingerprint: '', key: '' })
 
   // Coupon / Voucher states
   const [couponCodeInput, setCouponCodeInput] = useState('')
@@ -337,8 +338,18 @@ export function FnbSelectionPage() {
     }
 
     try {
+      // Reuse the same Idempotency-Key for identical checkout payload to prevent duplicate orders on double-click/retry
+      const payloadFingerprint = JSON.stringify(bookingPayload)
+      if (checkoutIdempotencyRef.current.fingerprint !== payloadFingerprint || !checkoutIdempotencyRef.current.key) {
+        const nextKey =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+        checkoutIdempotencyRef.current = { fingerprint: payloadFingerprint, key: nextKey }
+      }
+
       // All online payments (VNPAY, MOCK_FALLBACK, VIETQR, MOMO) flow through payment gateway
-      const payRes = await paymentService.createPaymentUrl(bookingPayload)
+      const payRes = await paymentService.createPaymentUrl(bookingPayload, checkoutIdempotencyRef.current.key)
       if (payRes && payRes.paymentUrl) {
         if (payRes.paymentUrl.startsWith('http')) {
           window.location.href = payRes.paymentUrl
