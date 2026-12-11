@@ -91,6 +91,21 @@ describe('ShowtimeOptimizationPanel', () => {
     expect(screen.queryByRole('checkbox', { name: /Chọn Suất đã có/ })).not.toBeInTheDocument()
   })
 
+  it('rejects a proposal response for a different week', async () => {
+    getScheduleProposal.mockResolvedValueOnce({
+      ...proposal,
+      weekStart: '2026-12-14',
+      items: proposal.items.map((item) => ({ ...item, date: '2026-12-14' }))
+    })
+    render(<ShowtimeOptimizationPanel />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Đề xuất trả về không đúng tuần đã chọn')
+    expect(screen.queryByText('Lịch đề xuất')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Áp dụng đề xuất' })).not.toBeInTheDocument()
+  })
+
   it('confirms and applies only selected new showtimes', async () => {
     const onApplied = vi.fn()
     render(<ShowtimeOptimizationPanel onApplied={onApplied} />)

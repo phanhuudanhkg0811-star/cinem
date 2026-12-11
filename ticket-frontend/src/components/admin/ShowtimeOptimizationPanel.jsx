@@ -230,6 +230,9 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
   const loadProposal = async (targetWeek, requestId) => {
     const data = await getScheduleProposal(targetWeek)
     if (!isCurrentProposalRequest(requestId, targetWeek)) return false
+    if (data?.weekStart !== targetWeek) {
+      throw new Error('Đề xuất trả về không đúng tuần đã chọn. Vui lòng thử lại.')
+    }
     const nextItems = Array.isArray(data?.items) ? data.items : []
     setProposal(data)
     setSelectedKeys(new Set(nextItems.filter((item) => !item.locked).map(itemKey)))
