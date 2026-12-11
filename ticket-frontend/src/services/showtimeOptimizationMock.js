@@ -47,7 +47,16 @@ function validateApplyItems(items) {
     return Date.parse(startAt) <= now
   })
 
-  return hasPastItem ? 'Không thể tạo suất chiếu trong quá khứ.' : ''
+  if (hasPastItem) return 'Không thể tạo suất chiếu trong quá khứ.'
+
+  const hasInvalidFormat = items.some((item) => {
+    const movie = MOVIES.find((candidate) => candidate.id === item.movieId)
+    const room = ROOMS.find((candidate) => candidate.id === item.roomId)
+
+    return movie && room && movie.format !== room.format
+  })
+
+  return hasInvalidFormat ? 'Phim không tương thích với định dạng của phòng.' : ''
 }
 
 function scheduleItemFromProposal(item, showtimeId) {
@@ -75,8 +84,12 @@ function buildProposal(weekStart) {
   for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
     const date = addDays(weekStart, dayIndex)
     ROOMS.forEach((room, roomIndex) => {
+      const compatibleMovies = MOVIES.filter((movie) => movie.format === room.format)
+
+      if (compatibleMovies.length === 0) return
+
       SLOTS.forEach((startTime, slotIndex) => {
-        const movie = MOVIES[(dayIndex + roomIndex + slotIndex) % MOVIES.length]
+        const movie = compatibleMovies[(dayIndex + roomIndex + slotIndex) % compatibleMovies.length]
         const seededLocked = dayIndex === 0 && roomIndex === 0 && startTime === '18:30'
         const applied = appliedShowtimes.get(showtimeKey(date, room.id, startTime))
         const locked = seededLocked || Boolean(applied)
@@ -93,7 +106,7 @@ function buildProposal(weekStart) {
           movieTitle: movie.title,
           roomId: room.id,
           roomName: room.name,
-          format: room.format,
+          format: movie.format,
           date,
           startTime,
           startAt: toUtcIso(date, startTime),

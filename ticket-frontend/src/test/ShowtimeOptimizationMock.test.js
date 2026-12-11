@@ -45,6 +45,43 @@ describe('UC17 showtime optimization mock contract', () => {
     expect(createdItem).not.toHaveProperty('locked')
   })
 
+  it('only proposes movies that match their room format', async () => {
+    const proposal = await mockGetScheduleProposal(futureWeekStart())
+    const movieFormats = {
+      101: '2D',
+      102: '3D',
+      103: 'IMAX',
+      104: '2D'
+    }
+    const roomFormats = {
+      1: '2D',
+      2: '3D',
+      3: 'IMAX'
+    }
+
+    expect(proposal.items).toHaveLength(84)
+    proposal.items.forEach((item) => {
+      expect(movieFormats[item.movieId]).toBe(roomFormats[item.roomId])
+      expect(item.format).toBe(movieFormats[item.movieId])
+    })
+  })
+
+  it('rejects applying a movie to a room with an incompatible format', async () => {
+    const proposal = await mockGetScheduleProposal(futureWeekStart())
+    const proposedItem = proposal.items.find((item) => item.roomId === 2 && !item.locked)
+    const invalidItem = {
+      ...proposedItem,
+      movieId: 101,
+      movieTitle: 'Dải ngân hà cuối cùng',
+      format: '3D'
+    }
+
+    await expect(mockApplySchedule([invalidItem])).rejects.toMatchObject({
+      status: 400,
+      message: 'Phim không tương thích với định dạng của phòng.'
+    })
+  })
+
   it('does not lock a proposal that has only been requested again', async () => {
     const weekStart = futureWeekStart()
     const firstProposal = await mockGetScheduleProposal(weekStart)
