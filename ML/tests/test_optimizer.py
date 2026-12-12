@@ -131,6 +131,34 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertEqual(len(day_items), 4)
         self.assertEqual(sum(item["movieId"] == 1 for item in day_items), 2)
 
+    def test_movie_cap_uses_actual_compatible_showtimes(self):
+        candidates = [
+            candidate(movie_id, slot, revenue, room_id=1)
+            for slot, revenue in (
+                ("10:00", 100),
+                ("14:00", 90),
+                ("18:30", 80),
+                ("21:30", 70),
+            )
+            for movie_id in (1, 2)
+        ]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room(1, "2D"), room(2, "IMAX")],
+            candidates,
+            [],
+            now=NOW,
+        )
+        day_items = [
+            item for item in proposal["items"] if item["date"] == WEEK_START.isoformat()
+        ]
+
+        self.assertEqual(len(day_items), 4)
+        self.assertEqual(sum(item["movieId"] == 1 for item in day_items), 2)
+        self.assertEqual(sum(item["movieId"] == 2 for item in day_items), 2)
+        self.assertTrue(all(item["roomId"] == 1 for item in day_items))
+
     def test_spillover_after_midnight_is_not_returned_as_next_day_item(self):
         candidates = [candidate(1, "21:30", 100, duration=30)]
         existing = {

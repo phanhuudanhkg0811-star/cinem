@@ -419,6 +419,54 @@ def _iter_room_positions(
     return records
 
 
+def _schedule_greedy_day(
+    show_date: date,
+    room_ids: Sequence[int],
+    candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
+    valid_ids: set[int],
+    existing_counts: Mapping[tuple[date, int], int],
+    fixed_by_room_day: Mapping[tuple[date, int], list[dict[str, Any]]],
+    now: datetime,
+    current_week: bool,
+    cap: int | None,
+) -> list[dict[str, Any]]:
+    """Build one day's greedy records under an optional per-movie cap."""
+    day_records: list[dict[str, Any]] = []
+
+    for room_id in room_ids:
+        fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
+
+        def choose(position_key, start, blocks, room_records):
+            pool = candidate_index.get(position_key, [])
+            counts = dict(existing_counts)
+            for record in day_records:
+                movie_id = record["candidate"]["movie_id"]
+                counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
+            for record in room_records:
+                movie_id = record["candidate"]["movie_id"]
+                counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
+
+            for candidate in pool:
+                if (
+                    cap is not None
+                    and len(valid_ids) > 1
+                    and counts.get((show_date, candidate["movie_id"]), 0) >= cap
+                ):
+                    continue
+                fits, end = _fits_candidate(candidate, start, blocks, room_records)
+                if fits:
+                    return _make_new_record(candidate, start, end, position_key)
+            return None
+
+        day_records.extend(
+            _iter_room_positions(
+                show_date, room_id, fixed_blocks, choose, now, current_week
+            )
+        )
+
+    return day_records
+
+
 def _greedy_schedule(
     week_start: date,
     room_ids: Sequence[int],
@@ -436,57 +484,58 @@ def _greedy_schedule(
     new_records: list[dict[str, Any]] = []
     warnings: list[str] = []
     days = [week_start + timedelta(days=index) for index in range(7)]
-    total_positions = len(room_ids) * len(TIME_SLOTS)
 
     for show_date in days:
         valid_ids = valid_movies.get(show_date, set())
+        day_warnings: list[str] = []
         if len(valid_ids) == 1:
-            warnings.append(
+            day_warnings.append(
                 f"Ngày {show_date.strftime('%d/%m')} chỉ có một phim hợp lệ, bỏ qua trần 50%."
             )
-        cap = max(
-            1,
-            math.floor(0.5 * total_positions),
-        )
-        day_records: list[dict[str, Any]] = []
 
-        for room_id in room_ids:
-            fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
-
-            def choose(position_key, start, blocks, room_records):
-                pool = candidate_index.get(position_key, [])
-                counts = dict(existing_counts)
-                for record in new_records:
-                    if record["start_local"].date() == show_date:
-                        movie_id = record["candidate"]["movie_id"]
-                        counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
-                for record in room_records:
-                    movie_id = record["candidate"]["movie_id"]
-                    counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
-
-                for candidate in pool:
-                    if len(valid_ids) > 1 and counts.get((show_date, candidate["movie_id"]), 0) >= cap:
-                        continue
-                    fits, end = _fits_candidate(candidate, start, blocks, room_records)
-                    if fits:
-                        return _make_new_record(candidate, start, end, position_key)
-                return None
-
-            room_records = _iter_room_positions(
-                show_date, room_id, fixed_blocks, choose, now, current_week
+        # The denominator is the actual number of showtimes for this day,
+        # not every theoretical room/slot position. Applying a cap can itself
+        # reduce the number of records, so tighten it until the result is stable.
+        cap: int | None = None
+        while True:
+            day_records = _schedule_greedy_day(
+                show_date,
+                room_ids,
+                candidate_index,
+                valid_ids,
+                existing_counts,
+                fixed_by_room_day,
+                now,
+                current_week,
+                cap,
             )
-            new_records.extend(room_records)
-            day_records.extend(room_records)
+            repair_warnings: list[str] = []
+            _repair_day(
+                show_date,
+                day_records,
+                candidate_index,
+                valid_ids,
+                existing_counts,
+                fixed_by_room_day,
+                repair_warnings,
+            )
 
-        _repair_day(
-            show_date,
-            day_records,
-            candidate_index,
-            valid_ids,
-            existing_counts,
-            fixed_by_room_day,
-            warnings,
-        )
+            if len(valid_ids) <= 1:
+                day_warnings.extend(repair_warnings)
+                break
+
+            existing_for_day = sum(
+                1 for item in existing if item["start_local"].date() == show_date
+            )
+            actual_showtimes = existing_for_day + len(day_records)
+            next_cap = max(1, math.floor(0.5 * actual_showtimes))
+            if cap is not None and next_cap >= cap:
+                day_warnings.extend(repair_warnings)
+                break
+            cap = next_cap
+
+        new_records.extend(day_records)
+        warnings.extend(day_warnings)
     return new_records, warnings
 
 
