@@ -440,9 +440,7 @@ def _greedy_schedule(
             )
         cap = max(
             1,
-            math.floor(0.5 * total_positions + sum(
-                1 for item in existing if item["start_local"].date() == show_date
-            )),
+            math.floor(0.5 * total_positions),
         )
         day_records: list[dict[str, Any]] = []
 
@@ -556,7 +554,8 @@ def _repair_day(
             key=lambda option: (option[0], option[2]["movie_id"], option[1]),
         )
         record = day_records[record_index]
-        counts[current_movie_id] -= 1
+        old_movie_id = record["candidate"]["movie_id"]
+        counts[old_movie_id] -= 1
         counts[movie_id] += 1
         record["candidate"] = replacement
         record["end_local"] = end
