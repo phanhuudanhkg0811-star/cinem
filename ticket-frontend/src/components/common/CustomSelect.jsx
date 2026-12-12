@@ -105,6 +105,7 @@ export function CustomSelect({
         <ul
           className="custom-select-menu"
           role="listbox"
+          data-lenis-prevent
         >
           {options.length === 0 ? (
             <li style={{ padding: '12px 14px', fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
