@@ -144,6 +144,33 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertLessEqual(movie_ids.count(1), 2)
         self.assertEqual(proposal["explanation"], None)
 
+    def test_repair_does_not_block_same_time_in_another_room(self):
+        candidates = [
+            candidate(movie_id, slot, revenue, room_id=room_id)
+            for room_id in (1, 2)
+            for slot in ("10:00", "14:00", "18:30", "21:30")
+            for movie_id, revenue in ((1, 100), (2, 90), (3, 80))
+        ]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room(1), room(2)],
+            candidates,
+            [],
+            now=NOW,
+        )
+        movie_three_items = [
+            item for item in proposal["items"] if item["movieId"] == 3
+        ]
+
+        self.assertEqual(len(movie_three_items), 1)
+        self.assertEqual(movie_three_items[0]["roomId"], 2)
+        self.assertEqual(movie_three_items[0]["startTime"], "10:00")
+        self.assertFalse(
+            any("Movie 3" in warning and "không xếp" in warning
+                for warning in proposal["warnings"])
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -265,6 +265,7 @@ def _normalise_candidate(candidate: Mapping[str, Any]) -> dict[str, Any]:
 def _block_conflict(
     start: datetime,
     end: datetime,
+    room_id: int,
     fixed_blocks: Sequence[Mapping[str, Any]],
     new_records: Sequence[Mapping[str, Any]],
     excluded: Mapping[str, Any] | None = None,
@@ -274,6 +275,8 @@ def _block_conflict(
             return True
     for record in new_records:
         if record is excluded:
+            continue
+        if int(record["candidate"]["room_id"]) != room_id:
             continue
         if _overlaps(start, end, record["start_local"], record["end_local"]):
             return True
@@ -290,7 +293,14 @@ def _fits_candidate(
     end = start + timedelta(minutes=int(candidate["duration_minutes"]))
     if end + BUFFER > _closing_datetime(start.date()):
         return False, end
-    if _block_conflict(start, end, fixed_blocks, new_records, excluded):
+    if _block_conflict(
+        start,
+        end,
+        int(candidate["room_id"]),
+        fixed_blocks,
+        new_records,
+        excluded,
+    ):
         return False, end
     return True, end
 
