@@ -131,6 +131,46 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertEqual(len(day_items), 4)
         self.assertEqual(sum(item["movieId"] == 1 for item in day_items), 2)
 
+    def test_spillover_after_midnight_is_not_returned_as_next_day_item(self):
+        candidates = [candidate(1, "21:30", 100, duration=30)]
+        existing = {
+            "showtime_id": 902,
+            "movie_id": 2,
+            "movie_title": "Locked movie",
+            "duration_minutes": 315,
+            "room_id": 1,
+            "room_name": "Room 1",
+            "room_type": "ROOM_2D",
+            "format": "2D",
+            "active_seats": 30,
+            "base_price": 90000,
+            "start_time_local": datetime(2027, 1, 4, 18, 30, tzinfo=VIETNAM_ZONE),
+            "end_time_local": datetime(2027, 1, 4, 23, 45, tzinfo=VIETNAM_ZONE),
+            "predicted_occupancy": 0.4,
+            "status": "SCHEDULED",
+        }
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room()],
+            candidates,
+            [existing],
+            now=NOW,
+        )
+
+        self.assertEqual(
+            [(item["date"], item["startTime"]) for item in proposal["items"]],
+            [("2027-01-04", "18:30")],
+        )
+        self.assertTrue(
+            all(
+                item["date"] == WEEK_START.isoformat()
+                and item["startTime"] >= "08:00"
+                for item in proposal["items"]
+            )
+        )
+        self.assertTrue(any("Movie 1" in warning for warning in proposal["warnings"]))
+
 
     def test_maintenance_room_is_excluded_and_imax_format_is_enforced(self):
         candidates = [

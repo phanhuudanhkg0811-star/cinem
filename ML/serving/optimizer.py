@@ -393,6 +393,12 @@ def _iter_room_positions(
             datetime.combine(show_date, OPENING, tzinfo=VIETNAM_ZONE),
         )
         start = _ceil_five_minutes(start)
+        # A previous showtime can push this candidate past midnight.  The
+        # proposal contract is day-scoped: do not turn that spillover into a
+        # showtime on the following calendar day, because Apply sends the
+        # candidate's local `date` and `startTime` to UC14.
+        if start.date() != show_date:
+            continue
         if current_week and start <= now:
             continue
 
