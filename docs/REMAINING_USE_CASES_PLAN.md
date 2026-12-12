@@ -201,8 +201,10 @@ flowchart TD
 * **Phụ trách:** **Member 3** (Frontend) + **Member 4** (Backend).
 
 #### 8. 🔹 UC17: AI Showtime Optimization (Tối Ưu Hóa Suất Chiếu Bằng AI)
-* **Hiện trạng (0%):** Chưa làm.
-* **Nhiệm vụ cần làm:** Service phân tích tỷ lệ lấp đầy theo thể loại phim, ngày trong tuần; prompt Gemini khuyến nghị lịch chiếu tối ưu cho tuần tới hiển thị trong tab "Gợi ý AI" tại trang xếp lịch chiếu.
+* **Hiện trạng (90%):** Đã có backend và frontend; còn thiếu E2E và bằng chứng tích hợp thực tế.
+* **Đã hoàn thành:** FastAPI forecast service và deterministic optimizer dự báo nhu cầu, tạo proposal theo các rule của UC14; Java backend cung cấp API, Apply transaction rollback và tích hợp proposal vào lịch chiếu; frontend hiển thị proposal/heatmap, cho phép bỏ chọn và áp dụng suất chiếu.
+* **Vai trò của Gemini:** Gemini chỉ tạo phần giải thích bằng ngôn ngữ tự nhiên cho proposal. Gemini không quyết định phim, phòng hoặc thời gian chiếu; proposal được tạo bởi forecast service và deterministic optimizer.
+* **Còn lại:** Bổ sung E2E và bằng chứng tích hợp giữa frontend, Java backend, forecast service và UC14 trong môi trường chạy thật.
 * **Phụ trách:** **Member 4** (AI Engineer).
 
 ---
