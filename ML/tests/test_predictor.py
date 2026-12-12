@@ -39,6 +39,39 @@ class Uc17PredictorTest(unittest.TestCase):
         self.assertFalse(predictor.ready)
         self.assertIn("scale is zero", predictor.error)
 
+    def test_incomplete_metadata_is_not_ready(self):
+        for field in ("modelVersion", "trainedAt", "metrics"):
+            with self.subTest(field=field):
+                payload = json.loads(json.dumps(self.model))
+                payload.pop(field)
+                predictor = DemandPredictor(self._write_model(payload))
+
+                self.assertFalse(predictor.ready)
+                self.assertFalse(predictor.model_info()["ready"])
+
+    def test_invalid_metadata_is_not_ready(self):
+        invalid_payloads = {
+            "empty model version": {"modelVersion": ""},
+            "invalid trained at": {"trainedAt": "not-a-datetime"},
+            "invalid test metric": {
+                "metrics": {
+                    "test": {
+                        "ridgeAsOfLag": {"mae": "invalid"},
+                        "baseline": {"mae": 0.1},
+                    }
+                }
+            },
+        }
+
+        for name, changes in invalid_payloads.items():
+            with self.subTest(name=name):
+                payload = json.loads(json.dumps(self.model))
+                payload.update(changes)
+                predictor = DemandPredictor(self._write_model(payload))
+
+                self.assertFalse(predictor.ready)
+                self.assertFalse(predictor.model_info()["ready"])
+
     def test_formula_clip_and_negative_top_factor(self):
         predictor = DemandPredictor(DEFAULT_MODEL_PATH)
         mean_features = self._mean_features()
