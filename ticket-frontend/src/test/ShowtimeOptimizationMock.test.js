@@ -17,6 +17,10 @@ function futureWeekStart() {
   return shiftDate(getCurrentWeekStart(), 7)
 }
 
+function vietnamInstant(date, time) {
+  return Date.parse(`${date}T${time}:00+07:00`)
+}
+
 describe('UC17 showtime optimization mock contract', () => {
   beforeEach(() => {
     resetMockScheduleState()
@@ -123,6 +127,17 @@ describe('UC17 showtime optimization mock contract', () => {
       status: 400,
       message: 'Tuần bắt đầu không được trước tuần hiện tại.'
     })
+  })
+
+  it('skips started slots when proposing the current week', async () => {
+    const weekStart = getCurrentWeekStart()
+    const now = vietnamInstant(weekStart, '18:00')
+    const proposal = await mockGetScheduleProposal(weekStart, now)
+    const newItems = proposal.items.filter((item) => !item.locked)
+
+    expect(proposal.items).toHaveLength(78)
+    expect(newItems.every((item) => Date.parse(item.startAt) > now)).toBe(true)
+    await expect(mockApplySchedule(newItems, now)).resolves.toHaveLength(newItems.length)
   })
 
   it('rejects applying a showtime that has already started', async () => {

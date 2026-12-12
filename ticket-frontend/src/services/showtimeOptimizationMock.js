@@ -40,8 +40,7 @@ function badRequest(message) {
   return Object.assign(new Error(message), { status: 400 })
 }
 
-function validateApplyItems(items) {
-  const now = Date.now()
+function validateApplyItems(items, now = Date.now()) {
   const hasPastItem = items.some((item) => {
     const startAt = item.startAt || toUtcIso(item.date, item.startTime)
     return Date.parse(startAt) <= now
@@ -78,8 +77,9 @@ function scheduleItemFromProposal(item, showtimeId) {
   }
 }
 
-function buildProposal(weekStart) {
+function buildProposal(weekStart, now = Date.now()) {
   const items = []
+  const isCurrentWeek = weekStart === getCurrentWeekStart()
 
   for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
     const date = addDays(weekStart, dayIndex)
@@ -93,6 +93,10 @@ function buildProposal(weekStart) {
         const seededLocked = dayIndex === 0 && roomIndex === 0 && startTime === '18:30'
         const applied = appliedShowtimes.get(showtimeKey(date, room.id, startTime))
         const locked = seededLocked || Boolean(applied)
+        const startAt = toUtcIso(date, startTime)
+
+        if (isCurrentWeek && !locked && Date.parse(startAt) <= now) return
+
         const predictedOccupancy = Math.min(
           0.96,
           Math.max(0.22, movie.baseOccupancy + ((dayIndex + slotIndex) % 3) * 0.04)
@@ -109,7 +113,7 @@ function buildProposal(weekStart) {
           format: movie.format,
           date,
           startTime,
-          startAt: toUtcIso(date, startTime),
+          startAt,
           endAt: toUtcIso(date, endTime),
           basePrice: room.basePrice,
           predictedOccupancy,
@@ -150,14 +154,14 @@ function buildHeatmap() {
   }
 }
 
-export async function mockGetScheduleProposal(weekStart) {
+export async function mockGetScheduleProposal(weekStart, now = Date.now()) {
   const validationError = validateWeekStart(weekStart, getCurrentWeekStart())
   if (validationError) throw badRequest(validationError)
-  return buildProposal(weekStart)
+  return buildProposal(weekStart, now)
 }
 
-export async function mockApplySchedule(items) {
-  const validationError = validateApplyItems(items)
+export async function mockApplySchedule(items, now = Date.now()) {
+  const validationError = validateApplyItems(items, now)
   if (validationError) throw badRequest(validationError)
 
   return items.map((item) => {
