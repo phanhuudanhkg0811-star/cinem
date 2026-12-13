@@ -396,7 +396,7 @@ export function MemberProfilePage() {
                       return (
                         <div
                           key={c.id || c.code}
-                          className={`member-voucher-ticket ${isPercentage ? 'is-percent' : 'is-fixed'}`}
+                          className="member-voucher-ticket"
                         >
                           <div className="voucher-ticket-body">
                             <div className="voucher-ticket-top">
@@ -406,7 +406,7 @@ export function MemberProfilePage() {
                                   <span className="voucher-personal-pill">Độc quyền</span>
                                 )}
                               </div>
-                              <span className={`voucher-ticket-badge ${isPercentage ? 'is-percent' : 'is-fixed'}`}>
+                              <span className="voucher-ticket-badge">
                                 {discountBadge}
                               </span>
                             </div>

@@ -761,7 +761,6 @@
   position: relative;
   background: linear-gradient(145deg, rgba(24, 30, 44, 0.96), rgba(14, 18, 28, 0.98));
   border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
-  border-left: 4px solid var(--gold, #e5a93c);
   border-radius: 16px;
   padding: 20px 22px 18px;
   display: flex;
@@ -770,22 +769,13 @@
   gap: 0;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
   transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-  overflow: visible;
-}
-
-.member-voucher-ticket.is-fixed {
-  border-left-color: #10b981;
+  overflow: hidden;
 }
 
 .member-voucher-ticket:hover {
   transform: translateY(-3px);
-  border-color: rgba(229, 169, 60, 0.55);
+  border-color: rgba(229, 169, 60, 0.5);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 18px rgba(229, 169, 60, 0.12);
-}
-
-.member-voucher-ticket.is-fixed:hover {
-  border-color: rgba(16, 185, 129, 0.55);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 18px rgba(16, 185, 129, 0.12);
 }
 
 .voucher-ticket-body {
@@ -840,12 +830,6 @@
   white-space: nowrap;
 }
 
-.voucher-ticket-badge.is-percent {
-  background: rgba(229, 169, 60, 0.16);
-  color: var(--gold, #e5a93c);
-  border-color: rgba(229, 169, 60, 0.38);
-}
-
 .voucher-ticket-desc {
   font-size: 0.9rem;
   color: #cbd5e1;
@@ -862,7 +846,7 @@
   gap: 4px;
 }
 
-/* Cinema coupon stub perforation + semicircular punch-out notches */
+/* Cinema coupon stub perforation + clean inward semicircular notches */
 .voucher-ticket-perforation {
   position: relative;
   height: 1px;
@@ -875,8 +859,8 @@
   content: '';
   position: absolute;
   top: 50%;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--bg, #0b0d13);
   border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
@@ -886,12 +870,10 @@
 
 .voucher-ticket-perforation::before {
   left: -10px;
-  border-left-color: transparent;
 }
 
 .voucher-ticket-perforation::after {
-  right: -9px;
-  border-right-color: transparent;
+  right: -10px;
 }
 
 .voucher-ticket-actions {
@@ -1046,7 +1028,6 @@
   color: #047857;
 }
 
-:root[data-theme="light"] .voucher-ticket-badge.is-percent,
 :root[data-theme="light"] .voucher-personal-pill {
   background: rgba(176, 125, 27, 0.12);
   color: #8a5300;
@@ -1061,14 +1042,6 @@
 :root[data-theme="light"] .voucher-ticket-perforation::after {
   background: var(--bg);
   border-color: var(--line);
-}
-
-:root[data-theme="light"] .voucher-ticket-perforation::before {
-  border-left-color: transparent;
-}
-
-:root[data-theme="light"] .voucher-ticket-perforation::after {
-  border-right-color: transparent;
 }
 
 :root[data-theme="light"] .member-voucher-ticket:hover {

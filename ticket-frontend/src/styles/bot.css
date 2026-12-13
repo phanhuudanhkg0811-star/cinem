@@ -58,7 +58,13 @@
   width: 82px;
   height: auto;
   flex-shrink: 0;
+  overflow: visible;
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.32));
+}
+
+.bot-mascot__body {
+  transform-origin: 41px 72px;
+  animation: botIdle 6.8s ease-in-out 0.9s infinite;
 }
 
 .bot-mascot__hand {
@@ -100,6 +106,12 @@
   to { opacity: 1; transform: translateY(-50%); }
 }
 
+@keyframes botIdle {
+  0%, 12%, 42%, 100% { transform: none; }
+  22% { transform: translateY(-6px) rotate(-6deg); }
+  33% { transform: translateY(-2px) rotate(3deg); }
+}
+
 @keyframes botWave {
   0%, 100% { transform: rotate(0deg); }
   20%, 60% { transform: rotate(-16deg); }
@@ -117,6 +129,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bot-launcher__greeting,
+  .bot-mascot__body,
   .bot-mascot__eyes,
   .bot-mascot__hand,
   .bot-launcher.is-speaking .bot-mascot__smile {
