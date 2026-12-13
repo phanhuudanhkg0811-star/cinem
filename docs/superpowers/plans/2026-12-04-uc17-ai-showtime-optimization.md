@@ -6,6 +6,14 @@
 **Dữ liệu:** seed lịch sử `supabase/seeds/analytics-history.sql`: 120 ngày, 10 phim `ARCHIVED` (id 9001–9010), đặc tả ở mục 4b.
 **Kiến trúc serving:** lai Java + FastAPI (G7, mục 4a). Java giữ cửa vào và `/apply`; dự báo + xếp lịch chạy trong service Python `uc17-forecast`.
 
+> **Current implementation note (2026-12-13):** This file is the original
+> implementation plan, not the current execution checklist. P0–P7 are complete
+> on the current branch. The approved daily movie cap is the final-state rule
+> `max(1, floor(N / 2))` for every final state, including a day with one movie;
+> there is no single-movie exemption. The live environment was prepared and
+> tested without resetting Docker volumes or deleting database rows. Use
+> `docs/testing/evidence/uc17/` and `p7-release-gate.md` for current results.
+
 **Mục tiêu:** Admin chọn một tuần → model ML dự báo tỷ lệ lấp đầy cho từng (phim, phòng, ngày, khung giờ) →
 bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân thủ UC14 → Admin duyệt và áp dụng → suất chiếu
 được tạo qua đúng luồng UC14.
@@ -36,7 +44,7 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 | `docs/api/api-specification.md` | Chung | Thay 1 dòng (`:127`) bằng 4 dòng endpoint | PR-2 |
 | `cinem-backend/.../revenue/README.md` | Chung (revenue) | Dòng mô tả seed lịch sử (120 ngày, PR-1 follow-up); thay mục "Planned (UC17, not built)" (PR-2) | PR-1, PR-2 |
 | `ticket-frontend/src/pages/admin/AdminShowtimesPage.jsx` | vancuong2703 | Thêm state tab + thanh tab + render `<ShowtimeOptimizationPanel/>` (~15 dòng) | PR-3 |
-| `ticket-frontend/src/services/README.md` | Chung | Sửa 1 dòng `revenueService.js` | PR-3 |
+| `ticket-frontend/src/services/README.md` | Chung | Document `showtimeOptimizationService.js` and the frontend-memory mock boundary | PR-3 |
 | `docs/REMAINING_USE_CASES_PLAN.md` | Lead | Tick checklist UC17 + dòng trạng thái | PR-3 |
 | `RAG/database.py` (UC06) | Người phụ trách UC06 | Thêm điều kiện `WHERE m.status <> 'ARCHIVED'` vào câu SQL đọc phim (1 dòng) + test tương ứng trong `RAG/tests/`. **Lead cho phép (G6)** | PR-1 |
 | `supabase/config.toml` | Lead | Thêm khối `[db.seed]` (`sql_paths = ["./seeds/demo-data.sql"]`); đổi `[inbucket]` → `[local_smtp]` theo Supabase CLI mới. Cần để chạy `npx supabase test db` (pgTAP thật) | PR-1 follow-up |
@@ -61,7 +69,7 @@ bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân t
 | G2 | vancuong2703 + FE lead | Cho thêm tab "Gợi ý AI" vào `AdminShowtimesPage` (~15 dòng)? | PR-3 | Route riêng, chạm `AppRoutes.jsx` + `AdminLayout.jsx` thay vì trang UC14 |
 | G4 | Lead | Chia 3 PR (db → be → fe)? | — | Gộp 1 PR, giữ thứ tự commit |
 | G5 | Lead | Có người làm FE song song theo contract mock? | — | UC17 tự làm FE sau BE |
-| G7 | Lead + nhóm | Đổi serving sang lai Java + FastAPI và thêm service `uc17-forecast` vào `docker-compose.yml`? | PR-2b | Giữ phương án toàn Java (golden test Java ↔ Python) |
+| G7 | Lead + nhóm | Đổi serving sang lai Java + FastAPI và thêm service `uc17-forecast` vào `docker-compose.yml`? | PR-2b | Đã chọn hybrid Java + FastAPI: Java giữ auth/apply, FastAPI giữ model/optimizer |
 
 **Tin nhắn mẫu gửi nhóm:**
 > UC17 (AI Showtime Optimization) mình làm theo nguyên tắc chỉ thêm file mới trong `revenue/`, `ML/` và 1 component FE.
@@ -88,7 +96,7 @@ Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`. Mọi response b
 ```json
 {
   "weekStart": "2026-12-14",
-  "modelVersion": "2026-12-08",
+  "modelVersion": "2026-12-05",
   "items": [{
     "showtimeId": null,
     "movieId": 1, "movieTitle": "…", "roomId": 2, "roomName": "…", "format": "2D",
@@ -116,7 +124,7 @@ Base `/api/v1/admin/ai/schedule-optimization`, `@PreAuthAdmin`. Mọi response b
 | Mã | Khi nào |
 |---|---|
 | `400` | Validate sai; ở `/apply`: một item vi phạm luật UC14 (quá khứ, trước 08:00, sau 01:00, phòng bảo trì, phim ARCHIVED/chưa khởi chiếu, sai định dạng) |
-| `403` | Không phải ADMIN |
+| `403` | Không có `ROLE_ADMIN` |
 | `404` | `/apply`: phim hoặc phòng của item không còn tồn tại |
 | `409` | `/apply`: trùng phòng (tính buffer 15') |
 | `503` | `/propose`, `/heatmap` khi service `uc17-forecast` không truy cập được, quá thời gian, hoặc chưa nạp model (`/model` vẫn trả `ready:false`) |
@@ -256,10 +264,10 @@ Ký hiệu: **NEW** = file mới · **EDIT** = sửa file có sẵn (phạm vi t
 | T1.1 | Khối phim `ARCHIVED`: 10 phim hư cấu theo mục 4b, id cố định `9001–9010`, `release_date` rải 120 ngày, đủ thể loại/độ tuổi, `movie_genres`, `movie_formats`, poster placeholder; bảng `movies` dùng `ON CONFLICT (id) DO UPDATE` cho `release_date`, `poster_url`, `status` để ngày tương đối được làm mới, còn `movie_genres`/`movie_formats` dùng `ON CONFLICT DO NOTHING` | EDIT seed (đầu file) | G1 | 1.5h | Chạy 2 lần không lỗi, không trùng |
 | T1.2 | Lịch ngày đặc biệt: CTE `VALUES` inline (hè 01/06–04/09, 01–02/09, 25/09, 20/10, 31/10 và các dịp 2027) + file CSV cùng nội dung, gồm cả `genre_group`, `slots` (ghi bằng giờ), `bonus`. Notebook chỉ dùng `bonus` để đối chiếu đáp án, **không** làm feature | EDIT seed, NEW `ML/calendar/special_days.csv` | — | 0.5h | Hai nguồn khớp từng dòng, đủ 8 cột |
 | T1.3 | Khối "1. Showtime plan": 120 ngày; phim chỉ chọn khi trong vòng đời chiếu và hợp định dạng; xác suất theo độ hot; giờ bắt đầu `max(khung, hết suất trước + 15')`, bỏ nếu `end + 15' > 01:00`; công thức lấp đầy (bảng tham số trong comment); `hype_movie` ẩn | EDIT seed (khối 1) | T1.1, T1.2 | 4h | `tmp_plan` có cột `fill`; bước 2–6 (vé/đơn/F&B) sinh vé theo `fill` |
-| T1.4 | Comment đầu file (quy luật sinh dữ liệu) + hướng dẫn cleanup (xóa phim `9001–9010` sau showtimes) | EDIT seed | T1.1 | 0.3h | Cleanup chạy sạch |
+| T1.4 | Comment đầu file (quy luật sinh dữ liệu) + hướng dẫn cleanup (chỉ xóa phim `9001–9010` khi có phê duyệt riêng) | EDIT seed | T1.1 | 0.3h | Cleanup chạy sạch khi được duyệt |
 | T1.5 | Test SQL: không trùng phòng (tính buffer), không quá 01:00, không suất trước `release_date`, vé ≤ ghế hoạt động, mọi suất lịch sử ở quá khứ, phim 9001–9010 là `ARCHIVED`, mỗi ngày ≥ 2 phim khác nhau (≥ 3 phim *đang chiếu* là ràng buộc thiết kế; số phim *có suất* phụ thuộc bốc ngẫu nhiên) | NEW `supabase/tests/database/uc17_history_seed.test.sql` | T1.3 | 1h | Mọi kiểm tra pass |
 | T1.6 | Mô tả target `db-seed-analytics`: lịch sử 120 ngày cho UC18 và UC17 | EDIT `Makefile` (1 dòng) | — | 0.05h | — |
-| T1.7 | Kiểm tra contract UC18: reset → `make db-seed` → `make db-seed-analytics` → test SQL → dashboard (occupancy TB 40–60%, có doanh thu vé + F&B, top phim phân hóa) | — | T1.3–T1.5 | 1h | Bảng KPI và ảnh dashboard trong `history-seed-verification.md` |
+| T1.7 | Kiểm tra contract UC18 trên database/fixtures hiện có: apply migration/seed bổ sung an toàn → `make db-seed-analytics` → test SQL → dashboard (occupancy TB 40–60%, có doanh thu vé + F&B, top phim phân hóa) | — | T1.3–T1.5 | 1h | Bảng KPI và ảnh dashboard trong `history-seed-verification.md`; không reset volume hoặc xóa row nếu chưa được duyệt |
 | T1.8 | RAG UC06 bỏ qua phim `ARCHIVED` khi index kho tri thức tĩnh: thêm `WHERE m.status <> 'ARCHIVED'` vào truy vấn phim trong `RAG/database.py`; thêm test trong `RAG/tests/` (phim ARCHIVED không thành document). **Không** đổi `RAG/live.py` (đã đi qua API public, vốn lọc ARCHIVED). Lý do: seed thêm 10 phim mô phỏng `ARCHIVED`, CinemBot không nên giới thiệu phim đã ngừng chiếu. (PR #25 `feat/db-pgvector-rag` đã merge trước; bộ lọc được thêm sau đó ở commit `a4fa6ab`) | EDIT `RAG/database.py`, NEW/EDIT test RAG | G6 | 0.5h | Test RAG pass; ingest không còn `database:movies/9001…9010` |
 | T1.9 | Mở PR-1, review: duckyne1404 + người phụ trách UC06 (cho phần RAG) | — | T1.7, T1.8 | 0.2h | PR mở |
 
@@ -287,7 +295,7 @@ Python trong `ML/serving/` (dùng lại `ML/uc17/`); Java là file NEW trong `re
 | T3.2 | `queries.py` (chỉ đọc): phòng `ACTIVE` + ghế hoạt động, phim chiếu được trong tuần + định dạng + thể loại, suất đã có, lịch sử trước thứ Hai (cho lag, dùng lại `uc17_training_rows.sql`), giá base theo loại phòng, heatmap | NEW `ML/serving/queries.py` | — | 3h | Chạy được trên DB seed |
 | T3.3 | `predictor.py`: nạp JSON lúc khởi động, kiểm tra đủ hệ số/scaler và `scale ≠ 0` (lỗi → `ready = false`); `clip(intercept + Σ coef·(x−mean)/scale, 0, 1)`; top 3 yếu tố | NEW `ML/serving/predictor.py` | T3.1 | 1.5h | Test T3.7 pass |
 | T3.4 | `candidates.py`: sinh ứng viên (phim × phòng × ngày × khung giờ), ghép với lịch sử rồi gọi `build_features()` với `specialDays` của model; bỏ khung đã bắt đầu nếu là tuần hiện tại | NEW `ML/serving/candidates.py` | T3.2 | 1.5h | Lag của ứng viên chỉ dùng dữ liệu trước thứ Hai |
-| T3.5 | `optimizer.py` (greedy): khối cố định (suất có sẵn), buffer 15', mở cửa 08:00, đóng cửa 01:00, định dạng phòng, ≥ 1 suất/phim/ngày, ≤ 50% suất/ngày cho 1 phim, so với xoay vòng; `warnings` cho phim chưa có lịch sử | NEW `ML/serving/optimizer.py` | T3.3, T3.4 | 3h | Test T3.7 pass |
+| T3.5 | `optimizer.py` (greedy): khối cố định (suất có sẵn), buffer 15', mở cửa 08:00, đóng cửa 01:00, định dạng phòng, ≥ 1 suất/phim/ngày khi capacity permits, cap final-state `max(1, floor(N / 2))` cho từng phim/ngày, không có single-movie exemption, so với xoay vòng; `warnings` cho phim chưa có lịch sử | NEW `ML/serving/optimizer.py` | T3.3, T3.4 | 3h | Test T3.7 pass |
 | T3.6 | `app.py` (FastAPI): `POST /propose`, `GET /heatmap`, `GET /model`, `GET /health`; JSON đúng `data` của contract; model chưa nạp → 503 | NEW `ML/serving/app.py` | T3.5 | 2h | Chạy `uvicorn` local, gọi được 4 endpoint |
 | T3.7 | Test Python: predictor (thiếu file, `scale = 0`, clip), optimizer (phim 166' ở 18:30, giữ suất có sẵn, phòng `MAINTENANCE` bị loại, IMAX, ràng buộc số suất), API (`TestClient`) | NEW `ML/tests/test_predictor.py`, `test_optimizer.py`, `test_api.py` | T3.6 | 2.5h | `python -m unittest discover -s ML/tests -t .` pass |
 | T3.8 | Đóng gói: `requirements-serve.txt` (fastapi, uvicorn, numpy, pandas, psycopg, httpx); `Dockerfile`; service `uc17-forecast` trong compose (không publish port) + `UC17_BASE_URL` cho `backend` | NEW `ML/requirements-serve.txt`, `ML/Dockerfile`, EDIT `docker-compose.yml` | T3.6, G7 | 1h | `docker compose up` → backend gọi được `/health` |
@@ -317,7 +325,7 @@ Python trong `ML/serving/` (dùng lại `ML/uc17/`); Java là file NEW trong `re
 
 | ID | Việc | Xong khi |
 |---|---|---|
-| T5.1 | E2E: reset DB → seed → `docker compose up` (gồm `uc17-forecast`) → backend → login `admin@cinem.vn` → propose tuần tới → bỏ chọn vài suất → apply → thấy suất mới ở tab "Lịch chiếu" → dashboard UC18 không đổi | Chạy trọn không lỗi |
+| T5.1 | E2E: dùng database/fixtures hiện có (không reset volume hoặc xoá row nếu chưa được duyệt) → `docker compose up` (gồm `uc17-forecast`) → backend → login `admin@cinem.vn` → propose tuần tới → bỏ chọn vài suất → apply → thấy suất mới ở tab "Lịch chiếu" → dashboard UC18 không đổi | Chạy trọn không lỗi |
 | T5.2 | Lưu bằng chứng (bảng MAE, ảnh UI, log test) vào `docs/testing/evidence/uc17/` | Có thư mục evidence |
 | T5.3 | Merge theo thứ tự PR-1 → PR-2 → PR-3 | 3 PR merged vào `dev` |
 | T5.4 | 12/12: dự phòng | — |
@@ -331,7 +339,7 @@ Python trong `ML/serving/` (dùng lại `ML/uc17/`); Java là file NEW trong `re
 |---|---|
 | Rating "as-of" + trung bình Bayes | Cần review rải theo thời gian từ UC09; không tự tạo user/review thay UC09 |
 | Khuyến mãi theo suất | Thuộc định giá động (UC13/UC19) |
-| Role Cinema Manager riêng | Thuộc identity/RBAC |
+| Không thêm role Cinema Manager riêng | Codebase chỉ có `ROLE_CUSTOMER`, `ROLE_STAFF`, `ROLE_ADMIN`; UC17 dùng `ROLE_ADMIN` và `manager@cinem.vn` (`ROLE_STAFF`) chỉ dùng cho negative RBAC test |
 | Bảng `special_days` dùng chung | Thay đổi schema dùng chung |
 | Lưu lịch sử proposal, retrain tự động | Không có trong SRS |
 

@@ -105,37 +105,48 @@ Accept: application/json
 
 | Method | Endpoint | Description | Role / Auth |
 |---|---|---|---|
-| `POST` | `/tickets/checkin` | Validate and consume QR ticket via camera scan | `STAFF`, `ADMIN` |
-| `POST` | `/tickets/manual-checkin` | Verify alphanumeric ticket code manually | `STAFF`, `ADMIN` |
+| `POST` | `/tickets/checkin` | Validate and consume QR ticket via camera scan | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/tickets/manual-checkin` | Verify alphanumeric ticket code manually | `ROLE_STAFF`, `ROLE_ADMIN` |
 
 ### 2.7 🍿 Concessions & POS (`/fnb`)
 
 | Method | Endpoint | Description | Role / Auth |
 |---|---|---|---|
 | `GET` | `/fnb/items` | List available F&B combos and items | Public |
-| `POST` | `/fnb/pos/order` | Place counter sale order with stock deduction | `STAFF`, `ADMIN` |
-| `POST` | `/staff/fnb/lookup` | Look up an F&B order by ticket QR, ticket code (`TCK-`), booking order code (`CNM-`) or F&B receipt code (`FNB-`); read-only | `STAFF`, `ADMIN` |
-| `POST` | `/staff/fnb/orders/{receiptCode}/fulfill` | Confirm handover of a pre-ordered or standalone F&B order (409 if already handed over) | `STAFF`, `ADMIN` |
-| `GET` | `/staff/fnb/orders` | Handover history: filter by `status`, `from`, `to`, `q`; paged (`page`, `limit`) | `STAFF`, `ADMIN` |
+| `POST` | `/fnb/pos/order` | Place counter sale order with stock deduction | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/staff/fnb/lookup` | Look up an F&B order by ticket QR, ticket code (`TCK-`), booking order code (`CNM-`) or F&B receipt code (`FNB-`); read-only | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `POST` | `/staff/fnb/orders/{receiptCode}/fulfill` | Confirm handover of a pre-ordered or standalone F&B order (409 if already handed over) | `ROLE_STAFF`, `ROLE_ADMIN` |
+| `GET` | `/staff/fnb/orders` | Handover history: filter by `status`, `from`, `to`, `q`; paged (`page`, `limit`) | `ROLE_STAFF`, `ROLE_ADMIN` |
 
 ### 2.8 🤖 AI Services (`/ai`)
 
 | Method | Endpoint | Description | Role / Auth |
 |---|---|---|---|
 | `POST` | `/ai/chat` | Natural language queries to CinemBot (RAG) | Public |
-| `GET` | `/ai/reviews/{movieId}/summary` | Retrieve pre-calculated AI review summary | Public |
-| `POST` | `/admin/ai/schedule-optimization/propose` | Propose an optimized showtime schedule for a week (`weekStart` = Monday) | `ADMIN` |
-| `POST` | `/admin/ai/schedule-optimization/apply` | Create the approved showtimes in one transaction (all or nothing) | `ADMIN` |
-| `GET` | `/admin/ai/schedule-optimization/heatmap` | Historical average occupancy by weekday × time slot (`days` 7–120) | `ADMIN` |
-| `GET` | `/admin/ai/schedule-optimization/model` | Demand model status, version and test MAE | `ADMIN` |
+| `GET` | `/ai/reviews/{movieId}/summary` | Retrieve cached or generate-on-demand AI review summary | Public |
+| `POST` | `/admin/ai/schedule-optimization/propose` | Propose a deterministic greedy showtime schedule for a week (`weekStart` = Monday, current week or later) | `ROLE_ADMIN` |
+| `POST` | `/admin/ai/schedule-optimization/apply` | Create the approved showtimes in one transaction (1–200 items, all or nothing) | `ROLE_ADMIN` |
+| `GET` | `/admin/ai/schedule-optimization/heatmap` | Historical average occupancy by weekday × time slot (`days` 7–120, default 28) | `ROLE_ADMIN` |
+| `GET` | `/admin/ai/schedule-optimization/model` | Demand model status, version and test MAE | `ROLE_ADMIN` |
 
 ### 2.9 📊 Executive Dashboard & RBAC (`/admin`)
 
 | Method | Endpoint | Description | Role / Auth |
 |---|---|---|---|
-| `GET` | `/admin/dashboard/overview` | Fetch revenue KPIs, occupancy, top movies | `CINEMA_MANAGER`, `ADMIN` |
-| `GET` | `/admin/users` | List system users and roles | `ADMIN` |
-| `PUT` | `/admin/users/{id}/role` | Modify user role with immediate session purge | `ADMIN` |
+| `GET` | `/admin/dashboard/overview` | Fetch revenue KPIs, occupancy, top movies | `ROLE_ADMIN` |
+| `GET` | `/admin/users` | List system users and roles | `ROLE_ADMIN` |
+| `PUT` | `/admin/users/{id}/role` | Modify user role with immediate session purge | `ROLE_ADMIN` |
+
+### 2.10 🎟️ Promotions & Discounts (`/admin/promotions`)
+
+| Method | Endpoint | Description | Role / Auth |
+|---|---|---|---|
+| `GET` | `/admin/promotions` | List campaigns with optional `status`, `search`, and `channel` filters | `ROLE_ADMIN` |
+| `POST` | `/admin/promotions` | Create a promotion campaign and its voucher rules | `ROLE_ADMIN` |
+| `PUT` | `/admin/promotions/{id}` | Update campaign details and rules | `ROLE_ADMIN` |
+| `PATCH` | `/admin/promotions/{id}/deactivate` | Deactivate a campaign with an audit reason | `ROLE_ADMIN` |
+| `PATCH` | `/admin/promotions/{id}/activate` | Reactivate a campaign | `ROLE_ADMIN` |
+| `GET` | `/promotions/landing` | List active campaigns for the public landing page | Public |
 
 ---
 
@@ -190,5 +201,6 @@ Accept: application/json
 | Version | Date | Author | Description |
 |---|---|---|---|
 | 1.0 | 24/10/2026 | Group 01 | Initial API skeleton. |
-| 2.0 | 30/10/2026 | Group 01 | Translated to English and expanded with complete 18-feature endpoints. |
+| 2.0 | 30/10/2026 | Group 01 | Translated to English and expanded with the baseline 18-feature endpoints. |
 | 2.1 | 05/12/2026 | Group 01 | Replace the UC17 placeholder with the schedule-optimization endpoints. |
+| 2.2 | 13/12/2026 | Group 01 | Align UC17 endpoint wording with the current Java, FastAPI, frontend, and UC14 apply contract. |

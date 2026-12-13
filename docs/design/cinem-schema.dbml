@@ -6,7 +6,7 @@
 
 Project Cinem {
   database_type: 'PostgreSQL'
-  Note: 'Cinem Monorepo Database Schema (6 DDD Bounded Contexts, 18 Core Features)'
+  Note: 'Cinem Monorepo Database Schema (6 DDD Bounded Contexts, 19 Core Features)'
 }
 
 // --------------------------------------------------------------------
@@ -305,7 +305,7 @@ Table knowledge_embeddings {
 }
 
 // --------------------------------------------------------------------
-// 6. COMPONENT 4.6: REVENUE OPTIMIZATION (com.cinem.revenue) - UC13, UC17, UC18
+// 6. COMPONENT 4.6: REVENUE OPTIMIZATION (com.cinem.revenue) - UC13, UC17, UC18, UC19
 // --------------------------------------------------------------------
 
 Table pricing_rules {
