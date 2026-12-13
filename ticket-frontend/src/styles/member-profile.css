@@ -759,23 +759,39 @@
 
 .member-voucher-ticket {
   position: relative;
-  background: linear-gradient(135deg, rgba(22, 27, 40, 0.95), rgba(15, 18, 26, 0.98));
+  background: linear-gradient(145deg, rgba(24, 30, 44, 0.96), rgba(14, 18, 28, 0.98));
   border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  border-left: 4px solid var(--gold, #e5a93c);
   border-radius: 16px;
-  padding: 20px 22px;
+  padding: 20px 22px 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
+  gap: 0;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-  transition: all 0.25s ease;
-  overflow: hidden;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  overflow: visible;
+}
+
+.member-voucher-ticket.is-fixed {
+  border-left-color: #10b981;
 }
 
 .member-voucher-ticket:hover {
   transform: translateY(-3px);
-  border-color: rgba(229, 169, 60, 0.5);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55), 0 0 20px rgba(229, 169, 60, 0.1);
+  border-color: rgba(229, 169, 60, 0.55);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 18px rgba(229, 169, 60, 0.12);
+}
+
+.member-voucher-ticket.is-fixed:hover {
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 18px rgba(16, 185, 129, 0.12);
+}
+
+.voucher-ticket-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .voucher-ticket-top {
@@ -785,19 +801,38 @@
   gap: 12px;
 }
 
+.voucher-code-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .voucher-ticket-code {
   font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: 800;
   color: var(--gold, #e5a93c);
   letter-spacing: 0.06em;
 }
 
+.voucher-personal-pill {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(229, 169, 60, 0.16);
+  color: var(--gold, #e5a93c);
+  border: 1px solid rgba(229, 169, 60, 0.35);
+}
+
 .voucher-ticket-badge {
   font-size: 0.72rem;
   font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 4px 9px;
+  border-radius: 7px;
   background: rgba(16, 185, 129, 0.15);
   color: #10b981;
   border: 1px solid rgba(16, 185, 129, 0.3);
@@ -805,27 +840,69 @@
   white-space: nowrap;
 }
 
+.voucher-ticket-badge.is-percent {
+  background: rgba(229, 169, 60, 0.16);
+  color: var(--gold, #e5a93c);
+  border-color: rgba(229, 169, 60, 0.38);
+}
+
 .voucher-ticket-desc {
   font-size: 0.9rem;
   color: #cbd5e1;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   line-height: 1.45;
 }
 
 .voucher-ticket-meta {
   font-size: 0.78rem;
-  color: #64748b;
-  margin-top: 8px;
+  color: #94a3b8;
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+}
+
+/* Cinema coupon stub perforation + semicircular punch-out notches */
+.voucher-ticket-perforation {
+  position: relative;
+  height: 1px;
+  margin: 16px -22px 14px;
+  border-top: 1.5px dashed rgba(255, 255, 255, 0.14);
+}
+
+.voucher-ticket-perforation::before,
+.voucher-ticket-perforation::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg, #0b0d13);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+.voucher-ticket-perforation::before {
+  left: -10px;
+  border-left-color: transparent;
+}
+
+.voucher-ticket-perforation::after {
+  right: -9px;
+  border-right-color: transparent;
 }
 
 .voucher-ticket-actions {
   display: flex;
   gap: 10px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.08);
-  padding-top: 14px;
+}
+
+.btn-copy-voucher.is-copied {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #10b981;
 }
 
 .btn-copy-voucher {
@@ -966,6 +1043,39 @@
 }
 
 :root[data-theme="light"] .voucher-ticket-badge {
+  color: #047857;
+}
+
+:root[data-theme="light"] .voucher-ticket-badge.is-percent,
+:root[data-theme="light"] .voucher-personal-pill {
+  background: rgba(176, 125, 27, 0.12);
+  color: #8a5300;
+  border-color: rgba(176, 125, 27, 0.35);
+}
+
+:root[data-theme="light"] .voucher-ticket-perforation {
+  border-top-color: color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+:root[data-theme="light"] .voucher-ticket-perforation::before,
+:root[data-theme="light"] .voucher-ticket-perforation::after {
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+:root[data-theme="light"] .voucher-ticket-perforation::before {
+  border-left-color: transparent;
+}
+
+:root[data-theme="light"] .voucher-ticket-perforation::after {
+  border-right-color: transparent;
+}
+
+:root[data-theme="light"] .member-voucher-ticket:hover {
+  box-shadow: 0 12px 28px rgba(11, 15, 25, 0.12);
+}
+
+:root[data-theme="light"] .btn-copy-voucher.is-copied {
   color: #047857;
 }
 

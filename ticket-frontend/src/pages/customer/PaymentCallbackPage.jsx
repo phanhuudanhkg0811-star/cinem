@@ -283,9 +283,9 @@ export default function PaymentCallbackPage() {
                       Danh sách vé điện tử ({booking.tickets.length} vé)
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {booking.tickets.map((t) => (
+                      {booking.tickets.map((t, idx) => (
                         <div
-                          key={t.ticketCode}
+                          key={t.ticketCode || t.ticketUuid || t.seatCode || idx}
                           style={{
                             background: 'rgba(255,255,255,0.03)',
                             border: '1px solid var(--line, rgba(255,255,255,0.08))',

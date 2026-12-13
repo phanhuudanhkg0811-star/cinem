@@ -221,7 +221,7 @@ export function AdminLandingPage() {
                     <th style={{ width: 110 }}>Loại</th>
                     <th style={{ width: 120 }}>Trạng thái</th>
                     <th style={{ width: 120, textAlign: 'center' }}>Vị trí</th>
-                    <th style={{ width: 130, textAlign: 'right' }}>Thao tác</th>
+                    <th className="col-actions" style={{ width: 150 }}>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -282,25 +282,7 @@ export function AdminLandingPage() {
                           </div>
                         </td>
                         <td>
-                          <span
-                            className="pill"
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 700,
-                              background:
-                                s.slideType === 'MOVIE'
-                                  ? 'rgba(56, 189, 248, 0.15)'
-                                  : s.slideType === 'PROMOTION'
-                                  ? 'rgba(229, 169, 60, 0.2)'
-                                  : 'rgba(168, 85, 247, 0.15)',
-                              color:
-                                s.slideType === 'MOVIE'
-                                  ? '#38bdf8'
-                                  : s.slideType === 'PROMOTION'
-                                  ? 'var(--gold)'
-                                  : '#c084fc'
-                            }}
-                          >
+                          <span className={`role-badge slide-type-${s.slideType}`}>
                             {s.slideType === 'MOVIE' ? 'Phim' : s.slideType === 'PROMOTION' ? 'Ưu đãi' : 'Tùy chỉnh'}
                           </span>
                         </td>
@@ -309,49 +291,38 @@ export function AdminLandingPage() {
                             type="button"
                             onClick={() => handleToggleSlide(s)}
                             disabled={busy}
-                            style={{
-                              border: 'none',
-                              background: s.isActive ? 'rgba(74, 222, 128, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                              color: s.isActive ? '#4ade80' : 'var(--muted)',
-                              padding: '4px 10px',
-                              borderRadius: 99,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
+                            className={`slide-status-toggle ${s.isActive ? 'is-active' : 'is-hidden'}`}
                           >
                             {s.isActive ? 'Đang chiếu' : 'Đã ẩn'}
                           </button>
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <div style={{ display: 'inline-flex', gap: 4 }}>
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
                             <button
                               type="button"
-                              className="btn btn-ghost btn-xs"
+                              className="btn btn-ghost btn-sm slide-order-btn"
                               disabled={idx === 0 || busy}
                               onClick={() => handleMoveSlide(idx, -1)}
                               title="Di chuyển lên"
-                              style={{ padding: '4px 6px' }}
                             >
                               ▲
                             </button>
                             <button
                               type="button"
-                              className="btn btn-ghost btn-xs"
+                              className="btn btn-ghost btn-sm slide-order-btn"
                               disabled={idx === slides.length - 1 || busy}
                               onClick={() => handleMoveSlide(idx, 1)}
                               title="Di chuyển xuống"
-                              style={{ padding: '4px 6px' }}
                             >
                               ▼
                             </button>
                           </div>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <td className="col-actions">
+                          <div className="admin-row-actions">
                             <button
                               type="button"
-                              className="btn btn-ghost btn-xs"
+                              className="btn btn-ghost btn-sm"
                               onClick={() => setEditingSlide(s)}
                               disabled={busy}
                             >
@@ -359,8 +330,7 @@ export function AdminLandingPage() {
                             </button>
                             <button
                               type="button"
-                              className="btn btn-ghost btn-xs"
-                              style={{ color: 'var(--red, #ef4444)' }}
+                              className="btn btn-danger btn-sm"
                               onClick={() => setDeletingSlide(s)}
                               disabled={busy}
                             >
@@ -410,7 +380,7 @@ export function AdminLandingPage() {
                     <th>Thanh trình chiếu</th>
                     <th>Thứ tự</th>
                     <th>Trạng thái</th>
-                    <th style={{ textAlign: 'right' }}>Thao tác</th>
+                    <th className="col-actions">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -458,26 +428,16 @@ export function AdminLandingPage() {
                             type="button"
                             onClick={() => setActiveTab('hero')}
                             title="Xem trong tab Hero Slider"
-                            style={{
-                              border: 'none',
-                              background: linkedSlide.isActive ? 'rgba(74, 222, 128, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                              color: linkedSlide.isActive ? '#16a34a' : 'var(--muted)',
-                              padding: '4px 10px',
-                              borderRadius: 99,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
+                            className={`slide-status-toggle ${linkedSlide.isActive ? 'is-active' : 'is-hidden'}`}
                           >
                             {linkedSlide.isActive ? 'Đang trên Hero' : 'Đã ẩn trên Hero'}
                           </button>
                         ) : (
                           <button
                             type="button"
-                            className="btn btn-ghost btn-xs"
+                            className="btn btn-ghost btn-sm"
                             onClick={() => handlePromoteOfferToHero(p)}
                             disabled={busy}
-                            style={{ fontSize: 11, padding: '4px 10px' }}
                           >
                             + Đưa lên Hero
                           </button>
@@ -491,10 +451,10 @@ export function AdminLandingPage() {
                           {PROMO_STATUS_LABELS[p.status] || p.status}
                         </span>
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="col-actions">
                         <button
                           type="button"
-                          className="btn btn-ghost btn-xs"
+                          className="btn btn-ghost btn-sm"
                           onClick={() => setEditingPromotion(p)}
                         >
                           Chỉnh sửa

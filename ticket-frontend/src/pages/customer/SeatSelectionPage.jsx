@@ -679,7 +679,7 @@ export function SeatSelectionPage() {
 
                           let titleText = `${seat.seatCode} • ${seat.seatType} • ${vnd(seat.price)}`
                           if (isBooked) titleText = `${seat.seatCode} • Đã bán`
-                          if (isHeld) titleText = `${seat.seatCode} • Đang có người giữ chỗ (Redis Lock)`
+                          if (isHeld) titleText = `${seat.seatCode} • Đang có người giữ chỗ`
 
                           return (
                             <button
@@ -693,8 +693,7 @@ export function SeatSelectionPage() {
                                 width: isSweetbox ? 60 : 38,
                                 height: 36,
                                 borderRadius: isSweetbox ? '10px 10px 6px 6px' : '8px 8px 5px 5px',
-                                border: `1.5px solid ${borderColor}`,
-                                borderStyle: isHeld ? 'dashed' : 'solid',
+                                border: `1.5px ${isHeld ? 'dashed' : 'solid'} ${borderColor}`,
                                 background: bgColor,
                                 color: textColor,
                                 fontSize: 11,

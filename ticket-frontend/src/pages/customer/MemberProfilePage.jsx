@@ -90,7 +90,7 @@ export function MemberProfilePage() {
   const [toastMessage, showToast] = useToast()
   const [redeemedCoupon, setRedeemedCoupon] = useState(null)
   const [redeemingId, setRedeemingId] = useState(null)
-  const [copied, setCopied] = useState(false)
+  const [copiedCode, setCopiedCode] = useState('')
 
   // Tab state: 'REWARDS' | 'MY_VOUCHERS' | 'HISTORY'
   const [activeTab, setActiveTab] = useState('REWARDS')
@@ -155,9 +155,9 @@ export function MemberProfilePage() {
   const handleCopyCode = (code) => {
     if (!code) return
     navigator.clipboard.writeText(code)
-    setCopied(true)
-    showToast('Đã sao chép mã voucher vào clipboard!')
-    setTimeout(() => setCopied(false), 2500)
+    setCopiedCode(code)
+    showToast(`Đã sao chép mã ${code} vào clipboard!`)
+    setTimeout(() => setCopiedCode((prev) => (prev === code ? '' : prev)), 2500)
   }
 
   return (
@@ -384,6 +384,8 @@ export function MemberProfilePage() {
                   <div className="member-vouchers-grid">
                     {sortedCoupons.map((c) => {
                       const isPercentage = c.discountType === 'PERCENTAGE'
+                      const isPersonal = c.userId != null
+                      const isCopied = copiedCode === c.code
                       const discountBadge = isPercentage ? `GIẢM ${c.discountValue}%` : `GIẢM ${vnd(c.discountValue)}`
                       const expiryMs = getExpiryTimestamp(c)
                       const daysLeft = Number.isFinite(expiryMs)
@@ -392,11 +394,21 @@ export function MemberProfilePage() {
                       const isExpiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7
 
                       return (
-                        <div key={c.id || c.code} className="member-voucher-ticket">
-                          <div>
+                        <div
+                          key={c.id || c.code}
+                          className={`member-voucher-ticket ${isPercentage ? 'is-percent' : 'is-fixed'}`}
+                        >
+                          <div className="voucher-ticket-body">
                             <div className="voucher-ticket-top">
-                              <span className="voucher-ticket-code">{c.code}</span>
-                              <span className="voucher-ticket-badge">{discountBadge}</span>
+                              <div className="voucher-code-group">
+                                <span className="voucher-ticket-code">{c.code}</span>
+                                {isPersonal && (
+                                  <span className="voucher-personal-pill">Độc quyền</span>
+                                )}
+                              </div>
+                              <span className={`voucher-ticket-badge ${isPercentage ? 'is-percent' : 'is-fixed'}`}>
+                                {discountBadge}
+                              </span>
                             </div>
                             <p className="voucher-ticket-desc">{c.description || 'Ưu đãi dành cho thành viên Cinem Luxe'}</p>
                             <div className="voucher-ticket-meta">
@@ -419,14 +431,16 @@ export function MemberProfilePage() {
                             </div>
                           </div>
 
+                          <div className="voucher-ticket-perforation" aria-hidden="true" />
+
                           <div className="voucher-ticket-actions">
                             <button
                               type="button"
-                              className="btn-copy-voucher"
+                              className={`btn-copy-voucher ${isCopied ? 'is-copied' : ''}`}
                               onClick={() => handleCopyCode(c.code)}
                             >
-                              <Icon name="tag" style={{ width: 14, height: 14 }} />
-                              <span>Sao chép mã</span>
+                              <Icon name={isCopied ? 'check' : 'tag'} style={{ width: 14, height: 14 }} />
+                              <span>{isCopied ? 'Đã sao chép' : 'Sao chép mã'}</span>
                             </button>
                             <Link to="/movies" className="btn-use-voucher">
                               <span>Đặt vé ngay</span>
@@ -491,7 +505,7 @@ export function MemberProfilePage() {
                   className="btn-copy-code"
                   onClick={() => handleCopyCode(redeemedCoupon.voucherCode)}
                 >
-                  {copied ? '✓ Đã chép' : 'Sao chép'}
+                  {copiedCode === redeemedCoupon.voucherCode ? '✓ Đã chép' : 'Sao chép'}
                 </button>
               </div>
 

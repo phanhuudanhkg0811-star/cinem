@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Scanner } from '@yudiel/react-qr-scanner'
-import { Camera, CameraOff, Home, Keyboard, LayoutDashboard, Popcorn, ScanLine } from 'lucide-react'
+import { Camera, CameraOff, CheckCircle2, Home, Keyboard, LayoutDashboard, Popcorn, ScanLine } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { StaffNav } from '../../components/staff/StaffNav'
+import { CustomSelect } from '../../components/common/CustomSelect'
 import { FnbHandoverAction, FnbStatusBadge } from '../../components/staff/FnbHandoverStatus'
-import { fnbErrorMessage } from '../../utils/fnbHandover'
+import { fnbErrorMessage, isFulfilled } from '../../utils/fnbHandover'
 import { staffFnbService } from '../../services/staffFnbService'
 import { playAdmitFeedback, playDenyFeedback } from '../../utils/scanFeedback'
 import { formatShowtime } from '../../utils/staff'
@@ -16,6 +17,11 @@ const CODE_PREFIXES = ['FNB-', 'TCK-', 'CNM-']
 
 const MONEY = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 const SOURCE_LABELS = { BOOKING: 'Kèm vé', STANDALONE: 'Mua riêng' }
+const HISTORY_STATUS_OPTIONS = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'PENDING', label: 'Chờ giao' },
+  { value: 'FULFILLED', label: 'Đã giao' }
+]
 
 function todayLocal() {
   const d = new Date()
@@ -271,6 +277,8 @@ function HistoryTab() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [state, setState] = useState({ loading: true, error: '', data: null })
+  const [fulfillingCode, setFulfillingCode] = useState('')
+  const [actionError, setActionError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -305,6 +313,45 @@ function HistoryTab() {
     setState((s) => ({ ...s, loading: true }))
   }
 
+  const handleStatusChange = (nextStatus) => {
+    setStatus(nextStatus)
+    setPage(1)
+    setActionError('')
+    setState((s) => ({ ...s, loading: true }))
+  }
+
+  const handleQuickFulfill = async (order) => {
+    if (!order?.receiptCode || fulfillingCode) return
+    setFulfillingCode(order.receiptCode)
+    setActionError('')
+    try {
+      const updated = await staffFnbService.fulfill(order.receiptCode)
+      playAdmitFeedback()
+      setState((prev) => {
+        if (!prev.data?.items) return prev
+        const nextItems =
+          status === 'PENDING'
+            ? prev.data.items.filter((item) => item.receiptCode !== order.receiptCode)
+            : prev.data.items.map((item) =>
+                item.receiptCode === order.receiptCode ? { ...item, ...updated } : item
+              )
+        const nextTotal =
+          status === 'PENDING' && typeof prev.data.totalItems === 'number'
+            ? Math.max(0, prev.data.totalItems - 1)
+            : prev.data.totalItems
+        return {
+          ...prev,
+          data: { ...prev.data, items: nextItems, totalItems: nextTotal }
+        }
+      })
+    } catch (err) {
+      playDenyFeedback()
+      setActionError(fnbErrorMessage(err))
+    } finally {
+      setFulfillingCode('')
+    }
+  }
+
   const { loading, error, data } = state
   const items = data?.items || []
   const totalPages = data?.totalPages || 1
@@ -313,14 +360,15 @@ function HistoryTab() {
     <main className="staff-main staff-main-wide">
       <section className="fnb-history" aria-label="Lịch sử giao món">
         <form className="fnb-filters" onSubmit={handleSearch}>
-          <label>
-            <span>Trạng thái</span>
-            <select value={status} onChange={filter(setStatus)}>
-              <option value="ALL">Tất cả</option>
-              <option value="PENDING">Chờ giao</option>
-              <option value="FULFILLED">Đã giao</option>
-            </select>
-          </label>
+          <div className="fnb-filter-field fnb-filter-status">
+            <span className="fnb-filter-label">Trạng thái</span>
+            <CustomSelect
+              value={status}
+              onChange={handleStatusChange}
+              options={HISTORY_STATUS_OPTIONS}
+              placeholder="Trạng thái"
+            />
+          </div>
           <label>
             <span>Từ ngày</span>
             <input type="date" value={from} max={to || undefined} onChange={filter(setFrom)} />
@@ -344,9 +392,9 @@ function HistoryTab() {
           </button>
         </form>
 
-        {error && (
+        {(error || actionError) && (
           <p className="staff-error" role="alert">
-            {error}
+            {error || actionError}
           </p>
         )}
 
@@ -363,44 +411,67 @@ function HistoryTab() {
                 <th>Tạo lúc</th>
                 <th>Giao lúc</th>
                 <th>Giao bởi</th>
+                <th className="fnb-col-actions">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={9} className="fnb-table-note">
+                  <td colSpan={10} className="fnb-table-note">
                     Đang tải...
                   </td>
                 </tr>
               )}
               {!loading && !error && items.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="fnb-table-note">
+                  <td colSpan={10} className="fnb-table-note">
                     Không có đơn bắp nước nào phù hợp.
                   </td>
                 </tr>
               )}
               {!loading &&
-                items.map((o) => (
-                  <tr key={o.fnbOrderId ?? o.receiptCode}>
-                    <td className="mono">{o.receiptCode}</td>
-                    <td>{SOURCE_LABELS[o.source] || o.source}</td>
-                    <td className="mono">{o.orderCode || '—'}</td>
-                    <td>
-                      {o.customerName || 'Khách vãng lai'}
-                      {o.customerPhone && <small className="fnb-sub">{o.customerPhone}</small>}
-                    </td>
-                    <td>{itemsSummary(o.items)}</td>
-                    <td>
-                      <FnbStatusBadge
-                        order={{ ...o, fulfilledAt: null, fulfilledByName: null }}
-                      />
-                    </td>
-                    <td>{formatShowtime(o.createdAt)}</td>
-                    <td>{formatShowtime(o.fulfilledAt)}</td>
-                    <td>{o.fulfilledByName || '—'}</td>
-                  </tr>
-                ))}
+                items.map((o) => {
+                  const done = isFulfilled(o)
+                  const isBusyRow = fulfillingCode === o.receiptCode
+                  return (
+                    <tr key={o.fnbOrderId ?? o.receiptCode}>
+                      <td className="mono">{o.receiptCode}</td>
+                      <td>{SOURCE_LABELS[o.source] || o.source}</td>
+                      <td className="mono">{o.orderCode || '—'}</td>
+                      <td>
+                        {o.customerName || 'Khách vãng lai'}
+                        {o.customerPhone && <small className="fnb-sub">{o.customerPhone}</small>}
+                      </td>
+                      <td>{itemsSummary(o.items)}</td>
+                      <td>
+                        <FnbStatusBadge
+                          order={{ ...o, fulfilledAt: null, fulfilledByName: null }}
+                        />
+                      </td>
+                      <td>{formatShowtime(o.createdAt)}</td>
+                      <td>{formatShowtime(o.fulfilledAt)}</td>
+                      <td>{o.fulfilledByName || '—'}</td>
+                      <td className="fnb-col-actions">
+                        {done ? (
+                          <span className="fnb-done-note">
+                            <CheckCircle2 aria-hidden="true" />
+                            Hoàn tất
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="staff-btn staff-btn-primary fnb-row-confirm"
+                            onClick={() => handleQuickFulfill(o)}
+                            disabled={Boolean(fulfillingCode)}
+                          >
+                            <Popcorn aria-hidden="true" />
+                            {isBusyRow ? 'Đang giao...' : 'Xác nhận giao'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
             </tbody>
           </table>
         </div>
