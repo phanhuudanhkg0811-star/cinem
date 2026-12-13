@@ -9,7 +9,7 @@ docs/
 ├── development-phases.md  # Project Development Phases & Roadmap (SDP v2.0 & UCS v1.0)
 ├── requirements/          # Requirements Specifications
 │   ├── SRS.md             # Software Requirements Specification
-│   └── use-cases.md       # Use Case Specifications & Diagrams (18 Use Cases)
+│   └── use-cases.md       # Use Case Specifications & Diagrams (19 Use Cases)
 │
 ├── design/                # System Architecture & Design
 │   └── architecture.md    # Architecture, ERD, Class & Sequence Diagrams

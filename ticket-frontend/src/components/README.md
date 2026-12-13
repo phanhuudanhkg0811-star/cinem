@@ -21,7 +21,7 @@ src/components/
 
 ### 1. `common/` (Generic Primitives)
 * `Button.jsx`, `Modal.jsx`, `Input.jsx`, `Badge.jsx`, `Spinner.jsx`, `Toast.jsx`, `EmptyState.jsx`.
-* **Standard:** Pure functional components receiving props, styled with Tailwind CSS, strictly decoupled from API logic.
+* **Standard:** Pure functional components receiving props, styled with the repository's CSS files, strictly decoupled from API logic.
 
 ### 2. `layout/` (Application Shells)
 * `CustomerNavbar.jsx`, `CustomerFooter.jsx`, `CustomerLayout.jsx` (Customer-facing shell).

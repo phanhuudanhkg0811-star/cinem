@@ -21,7 +21,7 @@ This document records the sprint-by-sprint progress, milestone tracking, and tas
 | # | Full Name | Student ID | Primary Role | Core Responsibilities |
 |---|---|---|---|---|
 | 1 | **Phan Huu Danh** | 24120280 | Project Manager + FullStack | Project governance, Auth (JWT/RBAC), Redis Seat-Locking, Booking core, QR check-in, CI |
-| 2 | **Phi Hoang Duc** | 24120248 | Full-Stack Developer | Customer Web UI (React + Vite + Tailwind), Seat selection map, Checkout & Payment UI, E-ticket |
+| 2 | **Phi Hoang Duc** | 24120248 | Full-Stack Developer | Customer Web UI (React + Vite + repository CSS), Seat selection map, Checkout & Payment UI, E-ticket |
 | 3 | **Nguyen Van Cuong** | 24120274 | Full-Stack Developer | Admin Dashboard, Movie Catalog CRUD, Room layout editor, Showtime schedule, Counter F&B POS |
 | 4 | **Dinh Sy Bao** | 24120262 | AI Engineer | PostgreSQL pgvector setup, RAG data ingestion, Gemini API integration, CinemBot chatbot |
 | 5 | **Do Duc Duy Thang** | 24120442 | AI Engineer | Dynamic Pricing algorithm, Recommendation engine, AI showtime demand optimization |

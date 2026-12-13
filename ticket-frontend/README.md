@@ -1,6 +1,6 @@
 # 🎟️ Cinem - Customer Web & Admin Portal Frontend
 
-Frontend Single-Page Application (SPA) for the **Cinem** ticket booking and theater management platform, built with **React 19**, **Vite 8**, and **Tailwind CSS**.
+Frontend Single-Page Application (SPA) for the **Cinem** ticket booking and theater management platform, built with **React 19**, **Vite 8**, and the repository's CSS stylesheets.
 
 ---
 
@@ -33,15 +33,15 @@ src/
 
 ## 📦 2. Essential NPM Packages Plan
 
-A curated list of modern, battle-tested dependencies fully compatible with **React 19** and **Vite 8**:
+A curated list of dependencies compatible with **React 19** and **Vite 8**:
 
 ### A. Routing & Navigation
 * **`react-router-dom` (^7.x / ^6.x):** Client-side routing, URL parameters (`/movies/:id`, `/booking/:showtimeId`), and nested layout guards without page reloads.
 
 ### B. Styling, Design System & Icons
-* **`tailwindcss` & `@tailwindcss/vite` (or PostCSS):** Utility-first CSS framework for responsive cinema theme (Dark/Light mode).
+* **CSS stylesheets:** Feature-specific styles under `src/styles/` and component styles under the relevant component folders implement the responsive cinema theme.
 * **`lucide-react`:** Clean, lightweight SVG icon set covering cinema domain concepts (tickets, seats, popcorn, calendar, QR scanner, user).
-* **`clsx` & `tailwind-merge`:** Utility to conditionally join and merge Tailwind CSS classes safely.
+* **`clsx`:** Utility for conditional class names where needed.
 
 ### C. Networking & API Client
 * **`axios`:** Robust HTTP client supporting global request/response interceptors to automatically attach Bearer JWTs and perform silent refresh on `401 Unauthorized`.

@@ -43,11 +43,11 @@ The CINEM system adopts a Domain-Driven Design (DDD) Bounded Context decompositi
 | **4.3** | **`TicketingReservation`** | `com.cinem.ticketing` | `bookingService.js`<br/>`paymentService.js` | Real-time Redis seat holds, contiguous group allocation, checkout, payment gateway IPN, QR check-in. |
 | **4.4** | **`PointOfSale`** | `com.cinem.pos` | `posService.js` | Counter concession POS touch interface, online combo fulfillment, atomic inventory deduction. |
 | **4.5** | **`CustomerEngagement`** | `com.cinem.engagement` | `botService.js` | CinemBot RAG (Gemini + pgvector), AI review summary synthesis, verified reviews, loyalty ledger. |
-| **4.6** | **`RevenueOptimization`** | `com.cinem.revenue` | `revenueService.js` | Flexible dynamic pricing tariffs, AI showtime demand optimization, executive KPI dashboards. |
+| **4.6** | **`RevenueOptimization`** | `com.cinem.revenue` | `pricingService.js`<br/>`showtimeOptimizationService.js`<br/>`analyticsService.js`<br/>`promotionService.js` | Flexible pricing, UC17 showtime proposals, executive KPI dashboards, and promotions. |
 
 ---
 
-## 📋 2. 18 CORE FEATURES & SPECIFICATION DIRECTORY
+## 📋 2. 19 CORE FEATURES & SPECIFICATION DIRECTORY
 
 | UC ID | Feature Name | Priority | Component / Package | Target Release | Key Technical Requirements |
 |:---:|---|:---:|---|:---:|---|
@@ -57,7 +57,7 @@ The CINEM system adopts a Domain-Driven Design (DDD) Bounded Context decompositi
 | **UC04** | Process Payment & F&B | Critical | `TicketingReservation` | **R0.5** (Sprint 3) | Sandbox gateways (VNPAY, MoMo, VietQR) + Mock fallback, atomic `@Transactional`. |
 | **UC05** | View E-ticket & History | Medium | `TicketingReservation` | **R0.5** (Sprint 3) | Dynamic QR code with cryptographic HMAC-SHA256 signature, client-side PDF export. |
 | **UC06** | Chat with CinemBot (RAG) | High | `CustomerEngagement` | **R0.5** (Sprint 3) | Local multilingual-e5-small embeddings (384-dim) + PostgreSQL pgvector HNSW retrieval, Gemini grounded answer. |
-| **UC07** | Read AI Review Summary | Medium | `CustomerEngagement` | **R0.5** (Sprint 3) | Batch LLM cron job (02:00 AM) synthesizing verified buyer reviews (Pros, Cons, Consensus). |
+| **UC07** | Read AI Review Summary | Medium | `CustomerEngagement` | **R0.5** (Sprint 3) | On-demand cached summary of verified buyer reviews (Pros, Cons, Consensus), with Gemini enrichment and local fallback. |
 | **UC08** | Group Booking (Contiguous) | High | `TicketingReservation` | **R0.9** (Sprint 4) | Center-seeking contiguous seat allocation algorithm (3–6 seats), atomic Redis Lua lock. |
 | **UC09** | Write Verified Review | Medium | `CustomerEngagement` | **R0.9** (Sprint 4) | Gated review submission strictly for checked-in ticket holders, automated profanity filter. |
 | **UC10** | Manage Membership & Points | Medium | `CustomerEngagement` | **R0.9** (Sprint 4) | 5% transaction points accrual, tier tracking (Silver, Gold, Platinum), voucher redemption. |
@@ -69,6 +69,7 @@ The CINEM system adopts a Domain-Driven Design (DDD) Bounded Context decompositi
 | **UC16** | Manage F&B POS | High | `PointOfSale` | **R0.9** (Sprint 4) | Counter POS touchscreen sales, online order combo fulfillment, atomic inventory deduction. |
 | **UC17** | AI Showtime Optimization | Medium | `RevenueOptimization` | **R0.9** (Sprint 4) | Machine learning demand forecasting based on historical occupancy to recommend optimal screening slots. |
 | **UC18** | Dashboard & RBAC | High | `IdentityAccess` & `RevenueOptimization` | **R0.9** (Sprint 4) | Executive KPI analytics (revenue, tickets, occupancy %), user role administration, session eviction. |
+| **UC19** | Manage Promotions & Discounts | High | `RevenueOptimization` & `POS` | **R0.9** (Sprint 4) | Admin campaign/voucher CRUD, channel and schedule rules, atomic usage quota, activation/deactivation audit. |
 
 ---
 
@@ -95,7 +96,7 @@ gantt
 | **Sprint 1** | 03/10 – 23/10 | Inception | **Build B0** | **PA0, PA1** (Proposal, Vision, SDP) | Scaffolding, Monorepo setup, Supabase database baseline, CI/CD pipeline. |
 | **Sprint 2** | 24/10 – 07/11 | Elaboration | **R0.1 (Alpha)** | **PA2, PA3** (Use Cases, SAD, Test Plan) | JWT Authentication, Movie Catalog APIs, Redis Seat-Lock prototype, initial Web UI. |
 | **Sprint 3** | 08/11 – 21/11 | Elaboration | **R0.5 (Beta)** | **PA4** (Implementation Report 1) | End-to-end booking flow, payment sandbox integration, CinemBot RAG, JaCoCo $\ge 80\%$. |
-| **Sprint 4** | 22/11 – 05/12 | Construction | **R0.9 (RC)** | *Code Freeze (05/12)* | Complete 18 features (Admin, F&B POS, QR check-in, Group booking, AI Showtime optimizer). |
+| **Sprint 4** | 22/11 – 05/12 | Construction | **R0.9 (RC)** | *Code Freeze (05/12)* | Complete the tracked feature set (Admin, F&B POS, QR check-in, Group booking, AI Showtime optimizer, and promotions). |
 | **Sprint 5** | 06/12 – 12/12 | Construction | **R1.0 (Final)** | **PA5** (User Manual, Final Demo) | End-to-end acceptance testing ($\ge 90\%$ pass rate), cloud deployment, final project defense. |
 
 ---

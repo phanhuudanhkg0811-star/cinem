@@ -52,13 +52,18 @@ src/main/java/com/example/cinem/
 │   ├── repository/          # KnowledgeDocumentRepository, KnowledgeEmbeddingRepository, ReviewRepository, LoyaltyRepository
 │   └── service/             # CinemBotRagService, GeminiClientService, MovieReviewService, LoyaltyPointService
 │
-└── revenue/                 # 4.6 RevenueOptimization Bounded Context (UC13, UC17, UC18 Dashboard)
+└── revenue/                 # 4.6 RevenueOptimization Bounded Context (UC13, UC17, UC18, UC19)
     ├── controller/          # PricingRuleController, ShowtimeOptimizationController, AnalyticsDashboardController
-    ├── dto/                 # PricingRuleRequest, CalculatedPriceDTO, OptimizationPlanDTO, RevenueOverviewDTO
+    ├── dto/                 # Pricing, dashboard, promotion, heatmap, model, and schedule-proposal DTOs
     ├── entity/              # PricingRule, RevenueReport
     ├── repository/          # PricingRuleRepository, RevenueReportRepository
-    └── service/             # PricingCalculationService, AIShowtimeOptimizerService, RevenueAnalyticsService
+    └── service/             # PricingCalculationService, AIShowtimeOptimizerService, RevenueAnalyticsService, PromotionService
 ```
+
+UC17 crosses this bounded context with the read-only FastAPI service in `ML/serving/`.
+The backend calls it through `UC17_BASE_URL`, owns `ROLE_ADMIN` authorization and
+the transactional UC14 Apply operation, and optionally calls Gemini only for the
+proposal `explanation` field. The forecast service never writes showtimes.
 
 ---
 

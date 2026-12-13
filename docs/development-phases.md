@@ -15,16 +15,16 @@ The project adopts a **Hybrid RUP-Scrum** model (Rational Unified Process combin
   3. **Construction:** Sprint 4 & 5 (Weeks 7 – 10)
 * **Team Organization (5 members):**
   - **Phan Huu Danh (Lead/PM + Full-Stack Developer):** Project scheduling & management, Core Backend (Auth JWT/RBAC, Redis Distributed Seat-Locking, Booking transaction logic, QR check-in backend, GitHub Actions CI pipeline).
-  - **Phi Hoang Duc (Full-Stack Developer):** Customer Web Frontend (React 19 + Vite 8 + Tailwind CSS), Movie discovery, Interactive Seat-Map UI, Booking & Payment checkout, E-ticket view.
+  - **Phi Hoang Duc (Full-Stack Developer):** Customer Web Frontend (React 19 + Vite 8 + repository CSS), Movie discovery, Interactive Seat-Map UI, Booking & Payment checkout, E-ticket view.
   - **Nguyen Van Cuong (Full-Stack Developer):** Admin Dashboard layout & routing, Movie catalog CRUD, Screening Room & Seat layout designer, Showtime scheduling, Counter F&B POS, Revenue reporting.
   - **Dinh Sy Bao (AI Engineer):** Vector Database setup (PostgreSQL + pgvector), RAG pipeline development, Google Gemini API integration, CinemBot Chatbot, AI Review Summarization.
   - **Do Duc Duy Thang (AI Engineer):** Movie recommendation engine, Dynamic Pricing model, AI-driven showtime optimization.
 
 ---
 
-## 2. 18 Core Features & Use Cases Map
+## 2. 19 Core Features & Use Cases Map
 
-The CINEM system encompasses 18 core features grouped into two functional modules:
+The CINEM system encompasses 19 core features grouped into two functional modules:
 
 ### Module 1: Customer Web Booking (9 Use Cases)
 * **UC01: User Authentication & Registration** – Customer registration/login, stateless JWT token issuance, BCrypt password hashing, RBAC.
@@ -33,12 +33,12 @@ The CINEM system encompasses 18 core features grouped into two functional module
 * **UC04: Process Payment & F&B** – Concession F&B combo ordering, physical stock verification, VNPAY/MoMo Sandbox, VietQR, and Mock Payment fallback, HMAC-SHA256 digital ticket signature.
 * **UC05: View E-ticket & History** – Booking history ledger, dynamic encrypted QR code rendering, PDF pass export.
 * **UC06: Chat with CinemBot (RAG Chatbot)** – AI assistant powered by Google Gemini API and pgvector semantic search (strict anti-hallucination prompt).
-* **UC07: Read AI Review Summary** – Asynchronous batch LLM synthesis of verified customer reviews (Pros, Cons, Consensus) run via off-peak cron jobs (2:00 AM).
+* **UC07: Read AI Review Summary** – On-demand cached synthesis of verified customer reviews (Pros, Cons, Consensus), with Gemini enrichment and a local fallback.
 * **UC08: Group Booking** – Contiguous seat block allocation algorithm (parties of 3–6), atomic multi-seat reservation using Redis Lua scripts.
 * **UC09: Write Verified Review** – Post-screening customer rating and text reviews, strictly gated to verified ticket holders, automated profanity filter.
 * **UC10: Manage Membership & Points** – Loyalty tier tracking, point accrual and redemption for concession vouchers.
 
-### Module 2: Admin & Theater Operations (9 Use Cases)
+### Module 2: Admin & Theater Operations (10 Use Cases)
 * **UC11: Manage Movie Catalog** – Master movie repository, genre management, screening state lifecycle (Coming Soon, Now Showing, Ended), soft archive.
 * **UC12: Manage Rooms & Seats** – Auditorium setup (2D, 3D, IMAX Laser), interactive seat matrix editor (Standard, VIP, Couple, Blocked/Aisle), room maintenance toggling.
 * **UC13: Manage Flexible Pricing** – Base tariff configuration, dynamic surcharges (golden hours, weekends, holidays), customer discounts, real-time formula calculator.
@@ -47,6 +47,7 @@ The CINEM system encompasses 18 core features grouped into two functional module
 * **UC16: Manage F&B POS** – Counter point-of-sale interface for cinema staff, atomic inventory stock deduction, pickup verification for online pre-orders, order voiding with manager PIN.
 * **UC17: AI Showtime Optimization** – Machine learning demand prediction based on historical sales and occupancy to recommend optimal screening slots.
 * **UC18: View Dashboard & RBAC** – Real-time executive KPI metrics (gross revenue, occupancy %, top movies), user role administration, instant session eviction in Redis, immutable security audit logging.
+* **UC19: Manage Promotions & Discounts** – Admin campaign and voucher management with channel rules, schedules, atomic usage quota, and activation/deactivation audit logging.
 
 ---
 
@@ -71,7 +72,7 @@ gantt
 ### Phase 1: Inception Phase (Project Initiation & Scaffolding)
 * **Timeline:** Sprint 1 (03/10/2026 – 23/10/2026)
 * **Primary Focus:**
-  * Define project vision, system boundaries, cinema domain requirements, and baseline 18 features.
+  * Define project vision, system boundaries, cinema domain requirements, and the initial feature baseline.
   * Establish technical scaffolding: Monorepo layout, Docker Compose (PostgreSQL, pgvector, Redis), Spring Boot 4.1.1, and React 19 + Vite 8 blank projects.
   * Define team governance: CONTRIBUTING conventions, Git Flow, Jira sprint boards, Slack channels.
 * **Deliverables:**
@@ -116,7 +117,7 @@ This phase tackles primary technical risks: distributed locking, secure transact
   1. Production-ready Redis Seat-Locking service (concurrency tested with 100+ simulated users).
   2. End-to-end booking checkout: VNPAY / MoMo Sandbox integration + robust Mock Payment Fallback.
   3. Complete CinemBot RAG: > 80% accuracy on cinema QA test suite, verified zero hallucination.
-  4. Implement AI Review Summarization (asynchronous night-time cron generation).
+  4. Implement on-demand AI Review Summarization with cached results and a local fallback.
   5. Achieve backend unit test coverage: JaCoCo line coverage ≥ 80%.
 
 ---
@@ -139,7 +140,7 @@ Complete the remaining admin and operational modules, perform integration testin
   3. *Advanced AI Modules (Dinh Sy Bao, Do Duc Duy Thang):*
      - UC17: AI Showtime Optimization based on occupancy history and genre demand.
      - Dynamic Pricing model execution for peak hours and holiday surcharges.
-  4. *Code Freeze (05/12/2026):* All 18 features completed and interconnected.
+  4. *Code Freeze (05/12/2026):* The tracked feature set is completed and interconnected.
 
 #### Sprint 5 (06/12/2026 – 12/12/2026)
 * **Primary Focus:** Acceptance testing, bug fixing, deployment verification, user documentation, and final defense demo.
@@ -161,7 +162,7 @@ Complete the remaining admin and operational modules, perform integration testin
 |---|---|---|---|---|
 | **R0.1** *(Internal Alpha)* | Sprint 2 | 30/10/2026 | Internal Team | JWT Auth, Movie Catalog API, Redis Seat-Lock prototype, Customer UI skeleton. |
 | **R0.5** *(Beta)* | Sprint 3 | 13/11/2026 | Instructor / TA | End-to-end booking flow, VNPAY/Mock Payment, CinemBot RAG, AI Review Summary. |
-| **R0.9** *(Release Candidate)* | Sprint 4 | 27/11 – 05/12/2026 | Instructor + Testers | All 18 features functional (Admin, F&B POS, QR Check-in, Group Booking, AI Optimize). Code freeze. |
+| **R0.9** *(Release Candidate)* | Sprint 4 | 27/11 – 05/12/2026 | Instructor + Testers | Tracked features functional (Admin, F&B POS, QR Check-in, Group Booking, AI Optimize, promotions). Code freeze. |
 | **R1.0** *(Final Release)* | Sprint 5 | 12/12/2026 | All Stakeholders | E2E tested, Docker/Cloud deployment, User Manual, Final Closeout Report (PA5). |
 
 ---

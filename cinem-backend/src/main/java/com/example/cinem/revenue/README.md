@@ -104,7 +104,7 @@ Base path `/api/v1/admin/ai/schedule-optimization`, ADMIN only (`@PreAuthAdmin`)
 // ScheduleProposalDTO
 {
   "weekStart": "2026-12-14",
-  "modelVersion": "2026-12-08",
+  "modelVersion": "2026-12-05",
   "items": [{
     "showtimeId": null,
     "movieId": 1, "movieTitle": "…", "roomId": 2, "roomName": "…", "format": "2D",
@@ -127,7 +127,7 @@ Base path `/api/v1/admin/ai/schedule-optimization`, ADMIN only (`@PreAuthAdmin`)
 { "dayOfWeek": 6, "slot": "18:30", "avgOccupancy": 0.82, "samples": 24 }
 
 // ModelInfoDTO: when ready = false every other field is null
-{ "ready": true, "version": "2026-12-08", "trainedAt": "2026-12-08T10:00:00Z", "maeTest": 0.05, "maeBaseline": 0.12 }
+{ "ready": true, "version": "2026-12-05", "trainedAt": "2026-12-05T10:54:18Z", "maeTest": 0.0710226477026647, "maeBaseline": 0.16817439439203355 }
 ```
 
 * **Items:** `date` + `startTime` are Vietnam local time and are what `/apply` sends back; `startAt`/`endAt` are
@@ -136,6 +136,12 @@ Base path `/api/v1/admin/ai/schedule-optimization`, ADMIN only (`@PreAuthAdmin`)
   Totals and uplift cover the new (unlocked) items only; the baseline fills the same free slots round-robin.
 * **Candidates:** rooms `ACTIVE`; movies not `ARCHIVED`, released on or before the day, with the room's format.
   For the current week, slots that have already started are skipped.
+* **Daily movie cap:** Apply evaluates the final non-cancelled state per Vietnam-local
+  calendar day across all rooms. For each movie the cap is
+  `max(1, floor(final_showtimes_for_day / 2))`, including locked existing
+  showtimes and selected items; there is no single-movie exemption. Existing
+  over-cap locked showtimes are grandfathered and cannot receive another item
+  for that movie.
 * **Validation:** `weekStart` must be a Monday and not before the current week (Asia/Ho_Chi_Minh); `items` 1–200;
   `days` 7–120.
 
