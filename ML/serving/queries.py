@@ -159,8 +159,8 @@ JOIN screening_rooms r ON r.id = s.room_id
 JOIN active_capacity ac ON ac.room_id = s.room_id
 LEFT JOIN movie_genre_labels mgl ON mgl.movie_id = s.movie_id
 WHERE s.status <> 'CANCELLED'
-  AND s.start_time >= (%s::date AT TIME ZONE '{VIETNAM_ZONE}')
-  AND s.start_time < (%s::date AT TIME ZONE '{VIETNAM_ZONE}')
+  AND s.start_time >= (%s::timestamp AT TIME ZONE '{VIETNAM_ZONE}')
+  AND s.start_time < (%s::timestamp AT TIME ZONE '{VIETNAM_ZONE}')
 ORDER BY s.start_time, s.room_id, s.id
 """
 
