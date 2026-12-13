@@ -190,11 +190,7 @@ export function HomePage() {
 
         <OffersGrid onCopyCode={handleCopyCode} />
 
-        <MembershipSection
-          onRegisterSuccess={() =>
-            showToast('Chào mừng bạn đến với Cinem Privilege Club!')
-          }
-        />
+        <MembershipSection />
       </main>
 
       <Footer />
