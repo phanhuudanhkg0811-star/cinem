@@ -692,6 +692,65 @@
   margin-left: 2px;
 }
 
+.vouchers-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.vouchers-section-head .section-title-row {
+  margin-bottom: 0;
+  flex: 1 1 320px;
+}
+
+.vouchers-sort-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.vouchers-sort-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted, #94a3b8);
+  white-space: nowrap;
+}
+
+.vouchers-sort-select {
+  width: 225px;
+}
+
+.vouchers-sort-select .custom-select-trigger {
+  min-height: 40px;
+  height: 40px;
+  border-radius: 10px;
+  padding: 0 12px;
+  font-size: 0.86rem;
+}
+
+.voucher-expiry-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.voucher-expiring-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
 .member-vouchers-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -908,6 +967,16 @@
 
 :root[data-theme="light"] .voucher-ticket-badge {
   color: #047857;
+}
+
+:root[data-theme="light"] .voucher-expiring-pill {
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+  border-color: rgba(220, 38, 38, 0.28);
+}
+
+:root[data-theme="light"] .vouchers-sort-label {
+  color: var(--muted);
 }
 
 :root[data-theme="light"] .voucher-ticket-code,

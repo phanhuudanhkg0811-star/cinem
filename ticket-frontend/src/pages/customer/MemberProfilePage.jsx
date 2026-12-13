@@ -1,15 +1,73 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { loyaltyService } from '../../services/loyaltyService'
 import { fnbService } from '../../services/fnbService'
 import { useQuery } from '../../hooks/useQuery'
 import { CustomerLayout } from '../../components/layout/CustomerLayout'
+import { CustomSelect } from '../../components/common/CustomSelect'
 import { Toast } from '../../components/common/Toast'
 import { useToast } from '../../hooks/useToast'
 import { Icon } from '../../components/common/Icons'
 import { vnd } from '../../services/mockData'
 import '../../styles/member-profile.css'
+
+const VOUCHER_SORT_OPTIONS = [
+  { value: 'EXPIRING_SOON', label: 'Sắp hết hạn trước' },
+  { value: 'HIGHEST_DISCOUNT', label: 'Ưu đãi cao nhất' },
+  { value: 'LOWEST_MIN_ORDER', label: 'Đơn tối thiểu thấp nhất' },
+  { value: 'NEWEST', label: 'Mới nhất' }
+]
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+
+function getEffectiveSavings(coupon) {
+  if (!coupon) return 0
+  if (coupon.discountType === 'PERCENTAGE') {
+    if (coupon.maxDiscountAmount != null && coupon.maxDiscountAmount > 0) {
+      return coupon.maxDiscountAmount
+    }
+    const base = Math.max(coupon.minOrderAmount || 0, 150000)
+    return Math.round((base * (coupon.discountValue || 0)) / 100)
+  }
+  return coupon.discountValue || 0
+}
+
+function getExpiryTimestamp(coupon) {
+  if (!coupon?.expiresAt) return Number.POSITIVE_INFINITY
+  const parsed = Date.parse(coupon.expiresAt)
+  return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed
+}
+
+function sortVouchers(list, sortBy) {
+  if (!Array.isArray(list) || list.length <= 1 || sortBy === 'NEWEST') {
+    return list || []
+  }
+
+  return [...list].sort((a, b) => {
+    if (sortBy === 'EXPIRING_SOON') {
+      const diff = getExpiryTimestamp(a) - getExpiryTimestamp(b)
+      if (diff !== 0) return diff
+      return getEffectiveSavings(b) - getEffectiveSavings(a)
+    }
+
+    if (sortBy === 'HIGHEST_DISCOUNT') {
+      const savingsDiff = getEffectiveSavings(b) - getEffectiveSavings(a)
+      if (savingsDiff !== 0) return savingsDiff
+      const valueDiff = (b.discountValue || 0) - (a.discountValue || 0)
+      if (valueDiff !== 0) return valueDiff
+      return getExpiryTimestamp(a) - getExpiryTimestamp(b)
+    }
+
+    if (sortBy === 'LOWEST_MIN_ORDER') {
+      const minDiff = (a.minOrderAmount || 0) - (b.minOrderAmount || 0)
+      if (minDiff !== 0) return minDiff
+      return getEffectiveSavings(b) - getEffectiveSavings(a)
+    }
+
+    return 0
+  })
+}
 
 function formatTime(isoString) {
   if (!isoString) return ''
@@ -36,6 +94,8 @@ export function MemberProfilePage() {
 
   // Tab state: 'REWARDS' | 'MY_VOUCHERS' | 'HISTORY'
   const [activeTab, setActiveTab] = useState('REWARDS')
+  const [voucherSort, setVoucherSort] = useState('EXPIRING_SOON')
+  const [nowMs] = useState(() => Date.now())
 
   const userId = user?.id
   const userFullName = user?.fullName
@@ -56,9 +116,16 @@ export function MemberProfilePage() {
     }
   }, [profile, syncLoyalty])
 
-  const couponsFetcher = useCallback(() => fnbService.getCoupons(), [])
+  const couponsFetcher = useCallback(
+    () => (userId ? fnbService.getCoupons() : Promise.resolve([])),
+    [userId]
+  )
   const { data: couponsData, loading: loadingCoupons, reload: reloadCoupons } = useQuery(couponsFetcher)
-  const coupons = couponsData || []
+  const coupons = useMemo(() => couponsData || [], [couponsData])
+  const sortedCoupons = useMemo(
+    () => sortVouchers(coupons, voucherSort),
+    [coupons, voucherSort]
+  )
 
   const tier = (profile?.membershipTier || 'SILVER').toUpperCase()
   const points = profile?.currentPoints != null ? profile.currentPoints : 0
@@ -276,11 +343,30 @@ export function MemberProfilePage() {
             {/* TAB 2: My Vouchers / Active Coupons List */}
             {activeTab === 'MY_VOUCHERS' && (
               <section className="my-vouchers-section" aria-label="Danh sách voucher khả dụng">
-                <div className="section-title-row">
-                  <h2 className="section-h2">Kho Voucher Khả Dụng</h2>
-                  <p className="section-subhead">
-                    Các mã giảm giá và voucher quà tặng của bạn. Sao chép mã và nhập tại bước xác nhận thanh toán vé để nhận ưu đãi.
-                  </p>
+                <div className="vouchers-section-head">
+                  <div className="section-title-row">
+                    <h2 className="section-h2">Kho Voucher Khả Dụng</h2>
+                    <p className="section-subhead">
+                      Các mã giảm giá và voucher quà tặng của bạn. Sao chép mã và nhập tại bước xác nhận thanh toán vé để nhận ưu đãi.
+                    </p>
+                  </div>
+
+                  {coupons.length > 1 && (
+                    <div className="vouchers-sort-control">
+                      <span className="vouchers-sort-label" id="voucherSortLabel">
+                        Sắp xếp:
+                      </span>
+                      <div className="vouchers-sort-select">
+                        <CustomSelect
+                          id="voucherSortSelect"
+                          value={voucherSort}
+                          onChange={setVoucherSort}
+                          options={VOUCHER_SORT_OPTIONS}
+                          placeholder="Sắp xếp voucher"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {loadingCoupons ? (
@@ -288,7 +374,7 @@ export function MemberProfilePage() {
                     <div className="spinner-border text-gold" role="status" />
                     <p>Đang tải danh sách voucher...</p>
                   </div>
-                ) : coupons.length === 0 ? (
+                ) : sortedCoupons.length === 0 ? (
                   <div className="txns-history-card">
                     <div className="txns-empty-state">
                       Bạn chưa có voucher nào. Hãy đổi điểm thưởng tích lũy hoặc chờ các chương trình khuyến mãi từ Cinem nhé!
@@ -296,9 +382,14 @@ export function MemberProfilePage() {
                   </div>
                 ) : (
                   <div className="member-vouchers-grid">
-                    {coupons.map((c) => {
+                    {sortedCoupons.map((c) => {
                       const isPercentage = c.discountType === 'PERCENTAGE'
                       const discountBadge = isPercentage ? `GIẢM ${c.discountValue}%` : `GIẢM ${vnd(c.discountValue)}`
+                      const expiryMs = getExpiryTimestamp(c)
+                      const daysLeft = Number.isFinite(expiryMs)
+                        ? Math.ceil((expiryMs - nowMs) / MS_PER_DAY)
+                        : null
+                      const isExpiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7
 
                       return (
                         <div key={c.id || c.code} className="member-voucher-ticket">
@@ -309,11 +400,21 @@ export function MemberProfilePage() {
                             </div>
                             <p className="voucher-ticket-desc">{c.description || 'Ưu đãi dành cho thành viên Cinem Luxe'}</p>
                             <div className="voucher-ticket-meta">
+                              {isPercentage && c.maxDiscountAmount > 0 && (
+                                <span>&bull; Giảm tối đa: <strong>{vnd(c.maxDiscountAmount)}</strong></span>
+                              )}
                               {c.minOrderAmount > 0 && (
                                 <span>&bull; Đơn tối thiểu: <strong>{vnd(c.minOrderAmount)}</strong></span>
                               )}
                               {c.expiresAt && (
-                                <span>&bull; Hạn sử dụng: <strong>{formatTime(c.expiresAt)}</strong></span>
+                                <span className="voucher-expiry-line">
+                                  &bull; Hạn sử dụng: <strong>{formatTime(c.expiresAt)}</strong>
+                                  {isExpiringSoon && (
+                                    <span className="voucher-expiring-pill">
+                                      {daysLeft <= 1 ? 'Hết hạn hôm nay' : `Còn ${daysLeft} ngày`}
+                                    </span>
+                                  )}
+                                </span>
                               )}
                             </div>
                           </div>

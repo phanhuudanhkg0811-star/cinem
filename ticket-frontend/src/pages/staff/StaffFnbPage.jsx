@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Scanner } from '@yudiel/react-qr-scanner'
-import { Camera, CameraOff, Keyboard, Popcorn, ScanLine } from 'lucide-react'
+import { Camera, CameraOff, Home, Keyboard, LayoutDashboard, Popcorn, ScanLine } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { StaffNav } from '../../components/staff/StaffNav'
 import { FnbHandoverAction, FnbStatusBadge } from '../../components/staff/FnbHandoverStatus'
@@ -451,9 +451,18 @@ export function StaffFnbPage() {
         </div>
         <div className="staff-header-meta">
           <span className="staff-user">{user?.fullName || user?.email}</span>
-          <Link to="/" className="staff-link">
-            Về trang chủ
-          </Link>
+          <div className="staff-header-actions">
+            {user?.role === 'ROLE_ADMIN' && (
+              <Link to="/admin" className="staff-btn staff-btn-admin staff-nav-back">
+                <LayoutDashboard aria-hidden="true" />
+                Trang quản trị
+              </Link>
+            )}
+            <Link to="/" className="staff-btn staff-btn-ghost staff-nav-back">
+              <Home aria-hidden="true" />
+              Trang chủ
+            </Link>
+          </div>
         </div>
         <StaffNav />
       </header>

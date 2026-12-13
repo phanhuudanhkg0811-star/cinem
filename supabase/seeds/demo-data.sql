@@ -39,6 +39,8 @@ TRUNCATE TABLE
     movies,
     genres,
     fnb_items,
+    landing_hero_slides,
+    coupon_redemptions,
     coupons,
     pricing_rules,
     loyalty_transactions,
@@ -461,8 +463,8 @@ INSERT INTO fnb_items (id, item_name, item_type, unit_price, stock_quantity, is_
     (7, 'Nước Ngọt Coca-Cola Tươi 32oz', 'DRINK', 35000, 2000, TRUE, 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=400&q=80'),
     (8, 'Nước Ngọt Sprite Chanh Tươi 32oz', 'DRINK', 35000, 2000, TRUE, 'https://images.unsplash.com/photo-1625772299848-391b6a87d7b3?w=400&q=80'),
     (9, 'Nước Cam Ép Teppy Chai 327ml', 'DRINK', 28000, 500, TRUE, 'https://images.unsplash.com/photo-1613478223719-2ab802602423?w=400&q=80'),
-    (10, 'Nước Khoáng Tinh Khiết Dasani 500ml', 'DRINK', 20000, 1000, TRUE, 'https://images.unsplash.com/photo-1548839140-29a749e1bc4e?w=400&q=80'),
-    (11, 'Khoai Tây Chiên Lắc Phô Mai', 'POPCORN', 45000, 300, TRUE, 'https://images.unsplash.com/photo-1576107232684-1279f3908594?w=400&q=80'),
+    (10, 'Nước Khoáng Tinh Khiết Dasani 500ml', 'DRINK', 20000, 1000, TRUE, 'https://images.unsplash.com/photo-1523362628745-0c100150b504?w=400&q=80'),
+    (11, 'Khoai Tây Chiên Lắc Phô Mai', 'POPCORN', 45000, 300, TRUE, 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=400&q=80'),
     (12, 'Xúc Xích Nướng Phô Mai Đức', 'POPCORN', 40000, 300, TRUE, 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=400&q=80');
 
 SELECT setval('fnb_items_id_seq', (SELECT MAX(id) FROM fnb_items));
@@ -494,15 +496,28 @@ ON CONFLICT (room_type, seat_type) DO NOTHING;
 -- --------------------------------------------------------------------
 -- 11. COUPONS & PROMOTIONS (PointOfSale & RevenueOptimization)
 -- --------------------------------------------------------------------
-INSERT INTO coupons (id, code, description, discount_type, discount_value, min_order_amount, max_discount_amount, is_active, expires_at) VALUES
-    (1, 'CINEM20', 'Giảm trực tiếp 20.000đ cho đơn hàng từ 60.000đ', 'FIXED_AMOUNT', 20000, 60000, 20000, TRUE, NOW() + INTERVAL '30 days'),
-    (2, 'POPCORN10', 'Giảm 10% tối đa 30.000đ cho đơn bắp nước', 'PERCENTAGE', 10, 50000, 30000, TRUE, NOW() + INTERVAL '30 days'),
-    (3, 'MOMOFNB', 'Ưu đãi thanh toán MoMo giảm 15.000đ cho đơn từ 50.000đ', 'FIXED_AMOUNT', 15000, 50000, 15000, TRUE, NOW() + INTERVAL '60 days'),
-    (4, 'BFIMAX40', 'Giảm 40% vé phòng IMAX Laser trong dịp ưu đãi Black Friday', 'PERCENTAGE', 40, 100000, 60000, TRUE, NOW() + INTERVAL '45 days'),
-    (5, 'NOEL30', 'Combo Giáng Sinh giảm 30% khi đặt trước online', 'PERCENTAGE', 30, 80000, 50000, TRUE, NOW() + INTERVAL '60 days'),
-    (6, 'VIPMEMBER', 'Đặc quyền thành viên Cinem Gold giảm trực tiếp 25.000đ', 'FIXED_AMOUNT', 25000, 70000, 25000, TRUE, NOW() + INTERVAL '90 days');
+INSERT INTO coupons (id, campaign_name, code, description, discount_type, discount_value, min_order_amount, max_discount_amount, banner_url, is_featured_hero, display_order, is_active, expires_at) VALUES
+    (1, 'Ưu đãi thành viên mới', 'CINEM20', 'Giảm trực tiếp 20.000đ cho đơn hàng từ 60.000đ', 'FIXED_AMOUNT', 20000, 60000, 20000, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1200&q=80', FALSE, 4, TRUE, NOW() + INTERVAL '30 days'),
+    (2, 'Ưu đãi Bắp Nước Online', 'POPCORN10', 'Giảm 10% tối đa 30.000đ cho đơn bắp nước', 'PERCENTAGE', 10, 50000, 30000, 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=1200&q=80', FALSE, 5, TRUE, NOW() + INTERVAL '30 days'),
+    (3, 'Thanh toán MoMo giảm ngay', 'MOMOFNB', 'Ưu đãi thanh toán MoMo giảm 15.000đ cho đơn từ 50.000đ', 'FIXED_AMOUNT', 15000, 50000, 15000, 'https://images.unsplash.com/photo-1572177191856-3cde618dee1f?auto=format&fit=crop&w=1200&q=80', FALSE, 6, TRUE, NOW() + INTERVAL '60 days'),
+    (4, 'Black Friday IMAX Laser', 'BFIMAX40', 'Giảm 40% vé phòng IMAX Laser trong dịp ưu đãi Black Friday', 'PERCENTAGE', 40, 100000, 60000, 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1200&q=80', FALSE, 2, TRUE, NOW() + INTERVAL '45 days'),
+    (5, 'Giáng sinh ở rạp', 'NOEL30', 'Combo Giáng Sinh giảm 30% khi đặt trước online', 'PERCENTAGE', 30, 80000, 50000, 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=1200&q=80', FALSE, 1, TRUE, NOW() + INTERVAL '60 days'),
+    (6, 'Đặc quyền Cinem Gold', 'VIPMEMBER', 'Đặc quyền thành viên Cinem Gold giảm trực tiếp 25.000đ', 'FIXED_AMOUNT', 25000, 70000, 25000, 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80', FALSE, 3, TRUE, NOW() + INTERVAL '90 days');
 
 SELECT setval('coupons_id_seq', (SELECT MAX(id) FROM coupons));
+
+-- --------------------------------------------------------------------
+-- 11.1 LANDING PAGE HERO SLIDES (Synced with Movies & Promotions)
+-- --------------------------------------------------------------------
+INSERT INTO landing_hero_slides (id, kind, slide_type, movie_id, coupon_id, display_order, is_active) VALUES
+    (1, 'Phim hot nhất tuần', 'MOVIE', 1, NULL, 1, TRUE),
+    (2, 'Ưu đãi Black Friday', 'PROMOTION', NULL, 4, 2, TRUE),
+    (3, 'Đang chiếu', 'MOVIE', 3, NULL, 3, TRUE),
+    (4, 'Sắp chiếu', 'MOVIE', 6, NULL, 4, TRUE),
+    (5, 'Ưu đãi Giáng sinh', 'PROMOTION', NULL, 5, 5, TRUE),
+    (6, 'Đang chiếu', 'MOVIE', 4, NULL, 6, TRUE);
+
+SELECT setval('landing_hero_slides_id_seq', (SELECT MAX(id) FROM landing_hero_slides));
 
 -- --------------------------------------------------------------------
 -- 12. KNOWLEDGE BASE FOR CINEMBOT (CustomerEngagement RAG)

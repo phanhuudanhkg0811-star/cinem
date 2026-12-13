@@ -11,6 +11,14 @@ import { listPromotions, updatePromotion } from '../../services/promotionService
 import { searchMovies } from '../../services/catalogService'
 import '../../styles/admin.css'
 
+const PROMO_STATUS_LABELS = {
+  ACTIVE: 'Đang chạy',
+  SCHEDULED: 'Sắp diễn ra',
+  EXHAUSTED: 'Hết lượt',
+  EXPIRED: 'Hết hạn',
+  DEACTIVATED: 'Đã tạm ngưng'
+}
+
 export function AdminLandingPage() {
   const [activeTab, setActiveTab] = useState('hero') // 'hero' | 'offers'
   const [toastMessage, showToast] = useToast()
@@ -100,7 +108,7 @@ export function AdminLandingPage() {
     setBusy(true)
     try {
       await landingService.deleteHeroSlide(deletingSlide.id)
-      showToast('Đã xóa slide khỏi hero section.')
+      showToast('Đã xóa slide khỏi thanh trình chiếu.')
       setDeletingSlide(null)
       reloadSlides()
       setLocalSlides(null)
@@ -111,24 +119,22 @@ export function AdminLandingPage() {
     }
   }
 
-  // Quick toggle featured hero for promotion in tab 2
-  const handleTogglePromoHero = async (promo) => {
-    setBusy(true)
-    try {
-      const nextFeatured = !promo.isFeaturedHero
-      await updatePromotion(promo.id, {
-        ...promo,
-        isFeaturedHero: nextFeatured
-      })
-      showToast(`Đã ${nextFeatured ? 'ghim' : 'bỏ ghim'} ưu đãi lên Hero Section.`)
-      reloadPromotions()
-      reloadSlides()
-      setLocalSlides(null)
-    } catch (err) {
-      showToast(err.message || 'Lỗi khi cập nhật ghim ưu đãi.')
-    } finally {
-      setBusy(false)
+  // Map couponId -> Hero slide (single source of truth from landing_hero_slides)
+  const heroSlideByCouponId = slides.reduce((acc, s) => {
+    if (s.slideType === 'PROMOTION' && s.couponId != null && !acc[s.couponId]) {
+      acc[s.couponId] = s
     }
+    return acc
+  }, {})
+
+  const handlePromoteOfferToHero = (promo) => {
+    setEditingSlide({
+      slideType: 'PROMOTION',
+      couponId: promo.id,
+      kind: 'Ưu đãi đặc biệt',
+      displayOrder: slides.length + 1,
+      isActive: true
+    })
   }
 
   return (
@@ -377,7 +383,7 @@ export function AdminLandingPage() {
         <>
           <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-              Cấu hình các chương trình ưu đãi hiển thị trên trang chủ và ghim ưu đãi nổi bật lên thanh Hero.
+              Quản lý ảnh banner và thứ tự các chương trình ưu đãi hiển thị trên trang chủ. Để quảng bá ưu đãi lên thanh trình chiếu đầu trang, hãy đưa vào Hero Slider.
             </span>
           </div>
 
@@ -401,14 +407,16 @@ export function AdminLandingPage() {
                     <th style={{ width: 100 }}>Banner</th>
                     <th>Chiến dịch &amp; Mã</th>
                     <th>Mức giảm</th>
-                    <th>Ghim trên Hero</th>
+                    <th>Thanh trình chiếu</th>
                     <th>Thứ tự</th>
                     <th>Trạng thái</th>
                     <th style={{ textAlign: 'right' }}>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {promotions.map((p) => (
+                  {promotions.map((p) => {
+                    const linkedSlide = heroSlideByCouponId[p.id]
+                    return (
                     <tr key={p.id}>
                       <td>
                         <div
@@ -445,35 +453,42 @@ export function AdminLandingPage() {
                         </span>
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePromoHero(p)}
-                          disabled={busy}
-                          style={{
-                            border: 'none',
-                            background: p.isFeaturedHero ? 'rgba(229, 169, 60, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                            color: p.isFeaturedHero ? 'var(--gold)' : 'var(--muted)',
-                            padding: '4px 10px',
-                            borderRadius: 99,
-                            fontSize: 11,
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          {p.isFeaturedHero ? '★ Đang ghim' : 'Chưa ghim'}
-                        </button>
+                        {linkedSlide ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('hero')}
+                            title="Xem trong tab Hero Slider"
+                            style={{
+                              border: 'none',
+                              background: linkedSlide.isActive ? 'rgba(74, 222, 128, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+                              color: linkedSlide.isActive ? '#16a34a' : 'var(--muted)',
+                              padding: '4px 10px',
+                              borderRadius: 99,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {linkedSlide.isActive ? 'Đang trên Hero' : 'Đã ẩn trên Hero'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => handlePromoteOfferToHero(p)}
+                            disabled={busy}
+                            style={{ fontSize: 11, padding: '4px 10px' }}
+                          >
+                            + Đưa lên Hero
+                          </button>
+                        )}
                       </td>
                       <td>{p.displayOrder ?? 0}</td>
                       <td>
                         <span
-                          className="pill"
-                          style={{
-                            fontSize: 11,
-                            background: p.status === 'ACTIVE' ? 'rgba(74,222,128,0.15)' : 'rgba(255,255,255,0.08)',
-                            color: p.status === 'ACTIVE' ? '#4ade80' : 'var(--muted)'
-                          }}
+                          className={`role-badge promo-status-${p.status}`}
                         >
-                          {p.status}
+                          {PROMO_STATUS_LABELS[p.status] || p.status}
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
@@ -486,7 +501,8 @@ export function AdminLandingPage() {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -547,14 +563,20 @@ export function AdminLandingPage() {
 }
 
 const SLIDE_TYPE_OPTIONS = [
-  { value: 'MOVIE', label: 'Phim trong rạp (MOVIE)' },
-  { value: 'PROMOTION', label: 'Chiến dịch Khuyến mãi (PROMOTION)' },
-  { value: 'CUSTOM', label: 'Banner tùy chỉnh (CUSTOM)' }
+  { value: 'MOVIE', label: 'Phim trong rạp' },
+  { value: 'PROMOTION', label: 'Chiến dịch khuyến mãi' },
+  { value: 'CUSTOM', label: 'Banner tùy chỉnh' }
 ]
+
+const MOVIE_STATUS_LABELS = {
+  NOW_SHOWING: 'Đang chiếu',
+  COMING_SOON: 'Sắp chiếu',
+  ARCHIVED: 'Ngừng chiếu'
+}
 
 // Modal for Creating / Editing Hero Slide
 function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, onSuccess }) {
-  const isEditing = Boolean(slide)
+  const isEditing = Boolean(slide?.id)
   const [slideType, setSlideType] = useState(slide?.slideType || 'MOVIE')
   const [kind, setKind] = useState(slide?.kind || 'Phim hot nhất tuần')
   const [movieId, setMovieId] = useState(slide?.movieId ? String(slide.movieId) : '')
@@ -573,7 +595,7 @@ function SlideFormModal({ slide, availableMovies, availableCampaigns, onClose, o
   const movieOptions = availableMovies.map((m) => ({
     value: String(m.id),
     label: m.title,
-    sublabel: `${m.ageRating || 'P'} · ${m.durationMinutes || m.duration || '—'}p · ${m.status || ''}`
+    sublabel: `${m.ageRating || 'P'} · ${m.durationMinutes || m.duration || '—'} phút${m.status ? ` · ${MOVIE_STATUS_LABELS[m.status] || m.status}` : ''}`
   }))
 
   const couponOptions = availableCampaigns.map((c) => ({

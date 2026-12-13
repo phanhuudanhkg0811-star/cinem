@@ -8,7 +8,9 @@ import {
   CircleX,
   DoorOpen,
   History,
+  Home,
   Keyboard,
+  LayoutDashboard,
   Popcorn,
   ScanLine
 } from 'lucide-react'
@@ -268,9 +270,18 @@ export function StaffCheckinPage() {
             />
           </label>
           <span className="staff-user">{user?.fullName || user?.email}</span>
-          <Link to="/" className="staff-link">
-            Về trang chủ
-          </Link>
+          <div className="staff-header-actions">
+            {user?.role === 'ROLE_ADMIN' && (
+              <Link to="/admin" className="staff-btn staff-btn-admin staff-nav-back">
+                <LayoutDashboard aria-hidden="true" />
+                Trang quản trị
+              </Link>
+            )}
+            <Link to="/" className="staff-btn staff-btn-ghost staff-nav-back">
+              <Home aria-hidden="true" />
+              Trang chủ
+            </Link>
+          </div>
         </div>
         <StaffNav />
       </header>

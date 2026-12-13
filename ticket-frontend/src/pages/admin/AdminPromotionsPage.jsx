@@ -36,14 +36,14 @@ const STATUS_OPTIONS = [
 
 const CHANNEL_LABELS = {
   ALL: 'Tất cả kênh',
-  WEB_BOOKING: 'Web Đặt Vé',
-  CONCESSION_POS: 'Bắp Nước & POS'
+  WEB_BOOKING: 'Đặt vé trực tuyến',
+  CONCESSION_POS: 'Đơn bắp nước'
 }
 
 const CHANNEL_OPTIONS = [
   { value: '', label: 'Mọi kênh áp dụng' },
-  { value: 'WEB_BOOKING', label: 'Web Đặt Vé' },
-  { value: 'CONCESSION_POS', label: 'Bắp Nước & POS' }
+  { value: 'WEB_BOOKING', label: 'Đặt vé trực tuyến' },
+  { value: 'CONCESSION_POS', label: 'Đơn bắp nước' }
 ]
 
 function formatDateTime(iso) {
@@ -162,7 +162,7 @@ export function AdminPromotionsPage() {
         <div>
           <h1>Khuyến mãi &amp; Voucher</h1>
           <p className="admin-muted">
-            Quản lý chiến dịch giảm giá, hạn mức sử dụng và kênh áp dụng cho đặt vé &amp; bắp nước (UC19).
+            Quản lý chiến dịch giảm giá, hạn mức sử dụng và kênh áp dụng cho đặt vé &amp; bắp nước.
           </p>
         </div>
         <button type="button" className="btn btn-gold" onClick={openCreate}>
@@ -252,7 +252,7 @@ export function AdminPromotionsPage() {
                 <th>Lượt sử dụng</th>
                 <th>Thời gian hiệu lực</th>
                 <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <th className="col-actions">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -264,14 +264,7 @@ export function AdminPromotionsPage() {
                   <tr key={c.id}>
                     <td>
                       <div className="promo-name-cell">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <strong>{c.campaignName}</strong>
-                          {c.isFeaturedHero && (
-                            <span style={{ fontSize: 10, background: 'rgba(229, 169, 60, 0.2)', color: 'var(--gold)', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>
-                              ★ Hero
-                            </span>
-                          )}
-                        </div>
+                        <strong>{c.campaignName}</strong>
                         {c.description && <small className="admin-muted">{c.description}</small>}
                         {c.status === 'DEACTIVATED' && c.deactivationReason && (
                           <small className="promo-deactivate-note">
@@ -329,7 +322,7 @@ export function AdminPromotionsPage() {
                         {STATUS_LABELS[c.status] || c.status}
                       </span>
                     </td>
-                    <td>
+                    <td className="col-actions">
                       <div className="admin-row-actions">
                         <button
                           type="button"
