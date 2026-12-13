@@ -9,8 +9,9 @@ Môi trường đã kiểm tra trên máy này dùng **Python 3.13**.
 ## Cài đặt
 
 ```bash
-python3.13 -m venv RAG/.venv
-source RAG/.venv/bin/activate
+python -m venv RAG/.venv
+# PowerShell: RAG\.venv\Scripts\Activate.ps1
+# Bash:       source RAG/.venv/bin/activate
 python -m pip install -r RAG/requirements.txt
 ```
 
