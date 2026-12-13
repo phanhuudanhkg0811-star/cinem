@@ -8,6 +8,7 @@ import { MovieDetailPage } from '../pages/customer/MovieDetailPage'
 import { BookingHistoryPage } from '../pages/customer/BookingHistoryPage'
 import { MemberProfilePage } from '../pages/customer/MemberProfilePage'
 import { AdminRoute } from './AdminRoute'
+import { CustomerRoute } from './CustomerRoute'
 import { StaffRoute } from './StaffRoute'
 import { ScrollToTop } from './ScrollToTop'
 import { AdminLayout } from '../components/admin/AdminLayout'
@@ -54,7 +55,9 @@ export function AppRoutes() {
         <Route path="/movies/:id" element={<MovieDetailPage />} />
         <Route path="/my-tickets" element={<BookingHistoryPage />} />
         <Route path="/bookings" element={<Navigate to="/my-tickets" replace />} />
-        <Route path="/member" element={<MemberProfilePage />} />
+        <Route element={<CustomerRoute />}>
+          <Route path="/member" element={<MemberProfilePage />} />
+        </Route>
         <Route path="/profile" element={<Navigate to="/member" replace />} />
         <Route path="/auth/login" element={<LoginPage />} />
         <Route path="/auth/register" element={<RegisterPage />} />

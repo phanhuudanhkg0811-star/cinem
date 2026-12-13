@@ -98,16 +98,13 @@ export function MemberProfilePage() {
   const [nowMs] = useState(() => Date.now())
 
   const userId = user?.id
-  const userFullName = user?.fullName
-  const userEmail = user?.email
   const profileFetcher = useCallback(
-    () =>
-      loyaltyService.getMyProfile(
-        userId ? { id: userId, fullName: userFullName, email: userEmail } : null
-      ),
-    [userId, userFullName, userEmail]
+    () => loyaltyService.getMyProfile(),
+    []
   )
-  const { data: profile, loading, reload } = useQuery(profileFetcher)
+  const { data: profile, error: profileError, loading, reload } = useQuery(profileFetcher, {
+    enabled: Boolean(userId)
+  })
 
   // Keep Navbar / AuthContext loyalty badge in sync with freshly fetched profile
   useEffect(() => {
@@ -139,14 +136,14 @@ export function MemberProfilePage() {
 
     try {
       setRedeemingId(reward.id)
-      const res = await loyaltyService.redeemReward(reward.id, user)
+      const res = await loyaltyService.redeemReward(reward.id)
       setRedeemedCoupon(res)
       showToast('Đổi ưu đãi thành công!')
       reload()
       reloadCoupons()
       if (refreshLoyalty) refreshLoyalty()
     } catch (err) {
-      showToast(err.message || 'Không thể đổi ưu đãi. Vui lòng thử lại sau.')
+      showToast(err?.response?.data?.message || err?.message || 'Không thể đổi ưu đãi. Vui lòng thử lại sau.')
     } finally {
       setRedeemingId(null)
     }
@@ -179,6 +176,14 @@ export function MemberProfilePage() {
           <div className="state-box" aria-busy="true">
             <div className="spinner-border text-gold" role="status" />
             <p>Đang tải thông tin thành viên...</p>
+          </div>
+        ) : profileError && !profile ? (
+          <div className="state-box" role="alert">
+            <strong>Không tải được thông tin thành viên</strong>
+            <p>Vui lòng kiểm tra kết nối hoặc đăng nhập lại rồi thử lại.</p>
+            <button type="button" className="btn btn-gold" onClick={reload}>
+              Thử lại
+            </button>
           </div>
         ) : (
           <>
