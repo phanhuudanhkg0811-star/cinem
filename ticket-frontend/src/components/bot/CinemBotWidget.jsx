@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ArrowUpRight, Bot, SendHorizontal, Trash2, X } from 'lucide-react'
 import { BOT_QUICK_PROMPTS, useCinemBot } from '../../hooks/useCinemBot'
 import { BotMessageBubble } from './BotMessageBubble'
+import { CinemBotLauncher } from './CinemBotLauncher'
 import '../../styles/bot.css'
 
 export function CinemBotWidget() {
@@ -160,16 +161,7 @@ export function CinemBotWidget() {
         </section>
       )}
 
-      <button
-        type="button"
-        className={`bot-launcher${isOpen ? ' is-open' : ''}`}
-        onClick={toggleOpen}
-        aria-expanded={isOpen}
-        title={isOpen ? 'Thu gọn CinemBot' : 'Hỏi CinemBot AI'}
-        aria-label={isOpen ? 'Thu gọn CinemBot' : 'Mở trợ lý AI CinemBot'}
-      >
-        {isOpen ? <X size={20} /> : <Bot size={24} />}
-      </button>
+      <CinemBotLauncher isOpen={isOpen} onToggle={toggleOpen} />
     </div>
   )
 }
