@@ -528,23 +528,11 @@ export function FnbSelectionPage() {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 380px', gap: 32, alignItems: 'start' }}>
+            <div className="booking-fnb-layout">
               {/* Left Column: F&B Menu Catalog */}
-              <div>
+              <div style={{ minWidth: 0 }}>
                 {/* Informational Guidance Banner */}
-                <div
-                  style={{
-                    padding: '16px 20px',
-                    borderRadius: 16,
-                    background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.08) 0%, color-mix(in srgb, var(--surface) 60%, transparent) 100%)',
-                    border: '1px solid rgba(229, 169, 60, 0.25)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 16,
-                    marginBottom: 24
-                  }}
-                >
+                <div className="booking-fnb-banner">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                     <div
                       style={{
@@ -621,7 +609,7 @@ export function FnbSelectionPage() {
                     <div>Đang tải thực đơn bắp nước...</div>
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 18 }}>
+                  <div className="booking-fnb-grid">
                     {filteredItems.map((item) => {
                       const qty = cart[item.id] || 0
                       const isSelected = qty > 0
