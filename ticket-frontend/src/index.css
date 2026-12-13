@@ -792,8 +792,10 @@ section.block {
 .ticket {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 260px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   border-radius: 22px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .ticket::before {
@@ -815,27 +817,70 @@ section.block {
   position: relative;
   z-index: 1;
   padding: 28px 32px 30px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .ticket-stub {
   position: relative;
   z-index: 1;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.qb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.qb-cinema-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(229, 169, 60, 0.1);
+  border: 1px solid rgba(229, 169, 60, 0.3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold);
+  max-width: 100%;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.qb-cinema-pill svg {
+  flex-shrink: 0;
+}
+
+.qb-cinema-pill span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ticket-main h2 {
-  font: 900 40px/1 var(--display);
+  font: 900 clamp(28px, 5vw, 40px)/1 var(--display);
   text-transform: uppercase;
   margin-bottom: 22px;
 }
 
 .qb-steps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  min-width: 0;
 }
 
 .qb-field {
   position: relative;
+  min-width: 0;
 }
 
 .qb-field label {
@@ -968,6 +1013,8 @@ section.block {
 .ticket-stub .btn {
   justify-content: center;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .ticket-stub .btn:disabled {
@@ -1897,7 +1944,7 @@ footer {
   }
 
   .ticket {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ticket::before {
@@ -1916,7 +1963,14 @@ footer {
   }
 
   .qb-steps {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qb-cinema-pill {
+    border-radius: 14px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    align-items: flex-start;
   }
 
   .soon-row {
@@ -2261,7 +2315,9 @@ footer {
   border-radius: 16px;
   padding: 6px;
   list-style: none;
-  max-height: 260px;
+  max-height: min(260px, 45vh);
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
   box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
