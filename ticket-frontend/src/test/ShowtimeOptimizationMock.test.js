@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  enforceMovieCap,
   mockApplySchedule,
   mockGetScheduleProposal,
   resetMockScheduleState
@@ -67,6 +68,71 @@ describe('UC17 showtime optimization mock contract', () => {
     proposal.items.forEach((item) => {
       expect(movieFormats[item.movieId]).toBe(roomFormats[item.roomId])
       expect(item.format).toBe(movieFormats[item.movieId])
+    })
+  })
+
+  it('enforces the actual-showtime cap while preserving locked items', () => {
+    const result = enforceMovieCap([
+      { movieId: 101, locked: true },
+      { movieId: 101, locked: false },
+      { movieId: 101, locked: false },
+      { movieId: 104, locked: false }
+    ], new Set([101, 104]))
+
+    expect(result).toHaveLength(2)
+    expect(result.filter((item) => item.movieId === 101)).toHaveLength(1)
+    expect(result.filter((item) => item.movieId === 104)).toHaveLength(1)
+    expect(result[0].locked).toBe(true)
+  })
+
+  it('applies the final-state cap even when only one movie remains', () => {
+    const result = enforceMovieCap([
+      { movieId: 101, locked: false },
+      { movieId: 101, locked: false }
+    ])
+
+    expect(result).toHaveLength(1)
+    expect(result[0].movieId).toBe(101)
+  })
+
+  it('proposal items stay inside the target week and respect the daily cap', async () => {
+    const weekStart = futureWeekStart()
+    const proposal = await mockGetScheduleProposal(weekStart)
+    const dates = new Set(Array.from({ length: 7 }, (_, index) => shiftDate(weekStart, index)))
+    const byDate = new Map()
+
+    proposal.items.forEach((item) => {
+      expect(dates.has(item.date)).toBe(true)
+      expect(item.startTime >= '08:00').toBe(true)
+      const dayItems = byDate.get(item.date) || []
+      dayItems.push(item)
+      byDate.set(item.date, dayItems)
+    })
+
+    byDate.forEach((dayItems) => {
+      const cap = Math.max(1, Math.floor(dayItems.length * 0.5))
+      const counts = new Map()
+      dayItems.forEach((item) => counts.set(item.movieId, (counts.get(item.movieId) || 0) + 1))
+      counts.forEach((count) => expect(count).toBeLessThanOrEqual(cap))
+    })
+  })
+
+  it('rejects an Apply batch that exceeds the daily movie cap', async () => {
+    const proposal = await mockGetScheduleProposal(futureWeekStart())
+    const roomItems = proposal.items
+      .filter((item) => item.date === shiftDate(proposal.weekStart, 1)
+        && item.roomId === 1
+        && !item.locked)
+      .slice(0, 4)
+    const invalidItems = roomItems.map((item, index) => ({
+      ...item,
+      movieId: index === 3 ? 104 : 101,
+      movieTitle: index === 3 ? 'Đêm không ngủ' : 'Dải ngân hà cuối cùng',
+      format: '2D'
+    }))
+
+    await expect(mockApplySchedule(invalidItems)).rejects.toMatchObject({
+      status: 409
     })
   })
 

@@ -77,12 +77,58 @@ function scheduleItemFromProposal(item, showtimeId) {
   }
 }
 
+function enforceMovieCap(items) {
+  let result = items
+  let cap = null
+
+  while (true) {
+    const nextCap = Math.max(1, Math.floor(0.5 * result.length))
+    if (cap !== null && nextCap >= cap) return result
+    cap = nextCap
+
+    const counts = new Map()
+    result = result.filter((item) => {
+      if (item.locked) {
+        counts.set(item.movieId, (counts.get(item.movieId) || 0) + 1)
+        return true
+      }
+
+      const count = counts.get(item.movieId) || 0
+      if (count >= cap) return false
+      counts.set(item.movieId, count + 1)
+      return true
+    })
+  }
+}
+
+function validateDailyCap(items) {
+  const byDate = new Map()
+  items.forEach((item) => {
+    const dateItems = byDate.get(item.date) || []
+    dateItems.push(item)
+    byDate.set(item.date, dateItems)
+  })
+
+  for (const [date, dateItems] of byDate.entries()) {
+    const counts = new Map()
+    dateItems.forEach((item) => counts.set(item.movieId, (counts.get(item.movieId) || 0) + 1))
+    const cap = Math.max(1, Math.floor(0.5 * dateItems.length))
+    const violatingMovie = [...counts.entries()].find(([, count]) => count > cap)
+    if (violatingMovie) {
+      return `Ngày ${date}: phim ${violatingMovie[0]} vượt giới hạn ${cap} suất/ngày.`
+    }
+  }
+
+  return ''
+}
+
 function buildProposal(weekStart, now = Date.now()) {
   const items = []
   const isCurrentWeek = weekStart === getCurrentWeekStart()
 
   for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
     const date = addDays(weekStart, dayIndex)
+    const dayItems = []
     ROOMS.forEach((room, roomIndex) => {
       const compatibleMovies = MOVIES.filter((movie) => movie.format === room.format)
 
@@ -96,7 +142,6 @@ function buildProposal(weekStart, now = Date.now()) {
         const startAt = toUtcIso(date, startTime)
 
         if (isCurrentWeek && !locked && Date.parse(startAt) <= now) return
-
         const predictedOccupancy = Math.min(
           0.96,
           Math.max(0.22, movie.baseOccupancy + ((dayIndex + slotIndex) % 3) * 0.04)
@@ -104,7 +149,7 @@ function buildProposal(weekStart, now = Date.now()) {
         const endHour = Number(startTime.slice(0, 2)) + 2
         const endTime = `${String(endHour % 24).padStart(2, '0')}:${startTime.slice(3)}`
 
-        items.push({
+        dayItems.push({
           showtimeId: applied?.showtimeId ?? (seededLocked ? SEEDED_SHOWTIME_ID : null),
           movieId: movie.id,
           movieTitle: movie.title,
@@ -127,6 +172,7 @@ function buildProposal(weekStart, now = Date.now()) {
         })
       })
     })
+    items.push(...enforceMovieCap(dayItems))
   }
 
   return {
@@ -163,6 +209,8 @@ export async function mockGetScheduleProposal(weekStart, now = Date.now()) {
 export async function mockApplySchedule(items, now = Date.now()) {
   const validationError = validateApplyItems(items, now)
   if (validationError) throw badRequest(validationError)
+  const capError = validateDailyCap(items)
+  if (capError) throw Object.assign(new Error(capError), { status: 409 })
 
   return items.map((item) => {
     const key = showtimeKey(item.date, item.roomId, item.startTime)
@@ -193,3 +241,5 @@ export function mockGetModelInfo() {
     maeBaseline: 0.12
   })
 }
+
+export { enforceMovieCap }
