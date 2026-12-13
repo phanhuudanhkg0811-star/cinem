@@ -370,7 +370,7 @@ export function SeatSelectionPage() {
       </header>
 
       {/* Main Seat Map Area */}
-      <main style={{ flex: 1, padding: '36px 0 140px', overflowX: 'hidden' }}>
+      <main className="booking-seat-main">
         <div className="wrap" style={{ maxWidth: 960, margin: '0 auto', textAlign: 'center' }}>
           {isLoading ? (
             <div style={{ padding: '80px 0', color: 'var(--muted)', fontSize: 15 }}>
@@ -380,54 +380,20 @@ export function SeatSelectionPage() {
           ) : (
             <>
               {/* Group Booking Toolbar & Allocation Panel (UC08) */}
-              <div style={{ marginBottom: 28, display: 'flex', justifyContent: 'center' }}>
+              <div className="booking-group-wrap">
                 {!isGroupPanelOpen ? (
                   <button
                     type="button"
+                    className="booking-group-trigger"
                     onClick={() => setIsGroupPanelOpen(true)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '10px 22px',
-                      borderRadius: 30,
-                      background: 'rgba(229, 169, 60, 0.08)',
-                      border: '1.5px solid rgba(229, 169, 60, 0.4)',
-                      color: 'var(--gold)',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                      boxShadow: '0 4px 18px rgba(0, 0, 0, 0.25)'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'rgba(229, 169, 60, 0.16)'
-                      e.currentTarget.style.borderColor = 'var(--gold)'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'rgba(229, 169, 60, 0.08)'
-                      e.currentTarget.style.borderColor = 'rgba(229, 169, 60, 0.4)'
-                    }}
                   >
-                    <Icon name="users" style={{ width: 18, height: 18 }} />
+                    <Icon name="users" style={{ width: 18, height: 18, flexShrink: 0 }} />
                     <span>Đặt vé nhóm (2–8 người): Tự động tìm ghế liền kề</span>
                   </button>
                 ) : (
-                  <div
-                    style={{
-                      maxWidth: 720,
-                      width: '100%',
-                      background: 'linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%)',
-                      border: '1.5px solid rgba(229, 169, 60, 0.45)',
-                      borderRadius: 18,
-                      padding: '20px 24px',
-                      boxShadow: '0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(229, 169, 60, 0.12)',
-                      textAlign: 'left',
-                      position: 'relative'
-                    }}
-                  >
+                  <div className="booking-group-panel">
                     {/* Panel Header */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                    <div className="booking-group-panel-head">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div
                           style={{
@@ -476,13 +442,13 @@ export function SeatSelectionPage() {
                     </div>
 
                     {/* Controls Row */}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                    <div className="booking-group-controls">
                       {/* Group Size selector */}
                       <div>
                         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 8 }}>
                           Số lượng người / vé (2 – 8 ghế):
                         </div>
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                           {[2, 3, 4, 5, 6, 7, 8].map((size) => {
                             const isCurrent = groupSize === size
                             return (
@@ -515,7 +481,7 @@ export function SeatSelectionPage() {
                         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 8 }}>
                           Ưu tiên loại ghế:
                         </div>
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                           {[
                             { id: 'ANY', label: 'Tất cả (Đẹp nhất)' },
                             { id: 'VIP', label: 'VIP' },
@@ -548,7 +514,7 @@ export function SeatSelectionPage() {
                       </div>
 
                       {/* Action CTA Button */}
-                      <div>
+                      <div className="booking-group-cta">
                         <button
                           type="button"
                           onClick={handleAutoAllocate}
@@ -564,7 +530,9 @@ export function SeatSelectionPage() {
                             fontSize: 13,
                             display: 'flex',
                             alignItems: 'center',
+                            justifyContent: 'center',
                             gap: 8,
+                            width: '100%',
                             cursor: isAllocating ? 'not-allowed' : 'pointer',
                             boxShadow: '0 4px 16px rgba(229, 169, 60, 0.4)',
                             opacity: isAllocating ? 0.7 : 1
@@ -606,18 +574,8 @@ export function SeatSelectionPage() {
               </div>
 
               {/* Seat Matrix Grid */}
-              <div
-                style={{
-                  display: 'inline-flex',
-                  flexDirection: 'column',
-                  gap: 12,
-                  padding: '24px 28px',
-                  background: 'color-mix(in srgb, var(--text) 2%, transparent)',
-                  borderRadius: 20,
-                  border: '1px solid var(--line)',
-                  boxShadow: '0 20px 48px rgba(0, 0, 0, 0.4)'
-                }}
-              >
+              <div className="seat-map-scroll">
+                <div className="seat-map-card">
                 {sortedRows.map((rowName) => {
                   const rowSeats = seatsByRow[rowName] || []
                   return (
@@ -731,21 +689,12 @@ export function SeatSelectionPage() {
                     </div>
                   )
                 })}
+                </div>
               </div>
+              <p className="seat-map-scroll-hint">Vuốt ngang để xem toàn bộ sơ đồ ghế</p>
 
               {/* Seat Legend */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexWrap: 'wrap',
-                  gap: 22,
-                  marginTop: 34,
-                  fontSize: 13,
-                  color: 'var(--muted)'
-                }}
-              >
+              <div className="seat-legend-bar">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ width: 18, height: 18, borderRadius: 4, background: 'color-mix(in srgb, var(--text) 5%, transparent)', border: '1px solid color-mix(in srgb, var(--text) 16%, transparent)' }} />
                   <span>Ghế thường</span>
@@ -786,36 +735,25 @@ export function SeatSelectionPage() {
       </main>
 
       {/* Floating Bottom Booking Summary Bar */}
-      <footer
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          background: 'color-mix(in srgb, var(--bg) 94%, transparent)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderTop: '1px solid var(--line)',
-          boxShadow: '0 -12px 36px rgba(0, 0, 0, 0.5)',
-          padding: '14px 0',
-          zIndex: 100
-        }}
-      >
-        <div className="wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
+      <footer className="booking-footer">
+        <div className="wrap booking-footer-wrap">
           {/* Selected seats info */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div className="booking-footer-seats">
             {seatMap?.moviePoster && (
               <img
                 src={seatMap.moviePoster}
                 alt=""
-                style={{ width: 44, height: 58, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--line)' }}
+                className="booking-footer-poster"
               />
             )}
-            <div>
-              <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-                Ghế đã chọn ({selectedSeats.length}/{MAX_SEATS}):
+            <div className="booking-footer-seats-meta">
+              <div className="booking-footer-label">
+                Ghế đã chọn ({selectedSeats.length}/{MAX_SEATS})
               </div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: selectedSeats.length > 0 ? 'var(--gold)' : 'var(--muted)', marginTop: 2 }}>
+              <div
+                className="booking-footer-seat-list"
+                style={{ color: selectedSeats.length > 0 ? 'var(--gold)' : 'var(--muted)' }}
+              >
                 {selectedSeats.length > 0
                   ? selectedSeats.map((s) => s.seatCode).join(', ')
                   : 'Vui lòng chọn ghế trên sơ đồ'}
@@ -823,43 +761,38 @@ export function SeatSelectionPage() {
             </div>
           </div>
 
-          {/* Price & Action button & Timer */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+          {/* Price & Timer */}
+          <div className="booking-footer-meta">
             {selectedSeats.length > 0 && (
-              <div style={{ textAlign: 'right', marginRight: 8 }}>
-                <div style={{ fontSize: 11, color: isWarningTime ? 'var(--ink-red)' : 'var(--muted)' }}>Thời gian giữ ghế:</div>
+              <div className="booking-footer-timer">
+                <div style={{ fontSize: 11, color: isWarningTime ? 'var(--ink-red)' : 'var(--muted)' }}>
+                  Thời gian giữ ghế:
+                </div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: isWarningTime ? 'var(--ink-red)' : 'var(--gold)' }}>
                   {formatTimer(remainingSeconds)}
                 </div>
               </div>
             )}
 
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>Tổng tạm tính vé:</div>
-              <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--gold)', fontFeatureSettings: "'tnum' on" }}>
-                {vnd(totalSeatAmount)}
-              </div>
+            <div className="booking-footer-price">
+              <div className="booking-footer-label">Tổng tạm tính vé</div>
+              <div className="booking-footer-total">{vnd(totalSeatAmount)}</div>
             </div>
-
-            <button
-              type="button"
-              className="btn btn-gold"
-              onClick={handleProceedToFnb}
-              disabled={selectedSeats.length === 0}
-              style={{
-                padding: '0 24px',
-                height: 48,
-                fontSize: 15,
-                fontWeight: 700,
-                borderRadius: 12,
-                boxShadow: selectedSeats.length > 0 ? '0 4px 20px rgba(229, 169, 60, 0.35)' : 'none',
-                gap: 8
-              }}
-            >
-              <span>Tiếp tục: Chọn bắp nước</span>
-              <Icon name="arrow-right" />
-            </button>
           </div>
+
+          {/* Action CTA */}
+          <button
+            type="button"
+            className="btn btn-gold booking-footer-cta"
+            onClick={handleProceedToFnb}
+            disabled={selectedSeats.length === 0}
+            style={{
+              boxShadow: selectedSeats.length > 0 ? '0 4px 20px rgba(229, 169, 60, 0.35)' : 'none'
+            }}
+          >
+            <span>Tiếp tục: Chọn bắp nước</span>
+            <Icon name="arrow-right" />
+          </button>
         </div>
       </footer>
 
