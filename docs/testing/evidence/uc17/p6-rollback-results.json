@@ -1,0 +1,66 @@
+{
+  "databaseBeforeFailureChecks": { "showtimeCount": 1640 },
+  "cases": [
+    {
+      "id": "P5-CONFLICT-99002",
+      "request": { "movieId": 1, "roomId": 9902, "date": "2026-12-23", "startTime": "18:30" },
+      "httpStatus": 409,
+      "createdRowsAfter": 0,
+      "result": "PASS"
+    },
+    {
+      "id": "P5-MAINTENANCE-9901",
+      "request": { "movieId": 2, "roomId": 9901, "date": "2026-12-24", "startTime": "10:00" },
+      "httpStatus": 400,
+      "createdRowsAfter": 0,
+      "result": "PASS"
+    },
+    {
+      "id": "P5-ARCHIVED-9001",
+      "request": { "movieId": 9001, "roomId": 2, "date": "2026-12-27", "startTime": "08:00" },
+      "httpStatus": 400,
+      "createdRowsAfter": 0,
+      "result": "PASS"
+    },
+    {
+      "id": "P5-FORECAST-DOWN",
+      "request": { "weekStart": "2027-01-04" },
+      "httpStatus": 503,
+      "message": "Dịch vụ dự báo lịch chiếu UC17 chưa sẵn sàng.",
+      "serviceRestored": true,
+      "result": "PASS"
+    },
+    {
+      "id": "P5-MODEL-NOT-READY",
+      "request": { "weekStart": "2027-01-04" },
+      "modelEndpoint": { "ready": false },
+      "httpStatus": 503,
+      "serviceRestored": true,
+      "result": "PASS"
+    },
+    {
+      "id": "P5-GEMINI-UNAVAILABLE",
+      "request": { "weekStart": "2027-01-04" },
+      "httpStatus": 200,
+      "itemCount": 112,
+      "explanation": null,
+      "result": "PASS"
+    },
+    {
+      "id": "P5-BATCH-ROLLBACK",
+      "request": {
+        "items": [
+          { "movieId": 1, "roomId": 9902, "date": "2027-01-04", "startTime": "10:00" },
+          { "movieId": 2, "roomId": 9902, "date": "2027-01-04", "startTime": "14:00" }
+        ]
+      },
+      "httpStatus": 400,
+      "errorItem": "2/2; movie 2 has no IMAX format",
+      "validItemCreatedAfter": 0,
+      "invalidItemCreatedAfter": 0,
+      "showtimeCountAfter": 1640,
+      "result": "PASS"
+    }
+  ],
+  "databaseAfterFailureChecks": { "showtimeCount": 1640, "countUnchanged": true }
+}

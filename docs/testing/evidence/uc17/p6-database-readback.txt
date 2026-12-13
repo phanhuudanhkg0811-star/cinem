@@ -1,0 +1,26 @@
+UC17 P6 database readback
+Database: cinem_db / PostgreSQL 16
+Timezone used for assertions: Asia/Ho_Chi_Minh
+
+Applied P4 rows were identified by created_at between
+2026-12-12 23:24:00+07 and 2026-12-12 23:25:00+07.
+
+SQL result:
+total_showtimes|1640|99002
+applied|98|3014|3111|2026-12-21 10:00:00|2026-12-27 21:35:00|98|0|0|0
+applied_status|SCHEDULED|98
+fixtures|99001|SCHEDULED
+fixtures|99002|SCHEDULED
+batch_valid_row|0
+batch_invalid_row|0
+
+Column interpretation:
+
+- `applied`: count, minimum ID, maximum ID, minimum local start, maximum local
+  start, SCHEDULED count, non-SCHEDULED count, outside-week count, before-08:00
+  count.
+- P4 therefore created 98 SCHEDULED rows, all within 2026-12-21 through
+  2026-12-27, with no row before 08:00.
+- `99001` and `99002` are the dedicated locked/conflict fixtures and remained
+  SCHEDULED.
+- Both batch probe rows are absent after the invalid second item failed.

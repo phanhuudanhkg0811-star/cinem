@@ -1,0 +1,55 @@
+{
+  "capturedAt": "2026-12-13",
+  "mode": "production API path; VITE_MOCK_UC17=false",
+  "auth": {
+    "request": { "email": "admin@cinem.vn" },
+    "response": { "status": 200, "role": "ROLE_ADMIN", "active": true }
+  },
+  "health": {
+    "forecast": { "status": "ok", "modelReady": true },
+    "compose": {
+      "postgres": "healthy",
+      "redis": "healthy",
+      "uc17-forecast": "healthy",
+      "backend": "up",
+      "frontend": "up"
+    }
+  },
+  "model": {
+    "request": "GET /api/v1/admin/ai/schedule-optimization/model",
+    "status": 200,
+    "ready": true,
+    "version": "2026-12-05",
+    "trainedAt": "2026-12-05T10:54:18Z",
+    "maeTest": 0.0710226477026647,
+    "maeBaseline": 0.16817439439203355
+  },
+  "propose": {
+    "request": { "weekStart": "2026-12-21" },
+    "status": 200,
+    "postApplyResponse": {
+      "weekStart": "2026-12-21",
+      "itemCount": 119,
+      "newCount": 19,
+      "lockedCount": 100,
+      "fixtureLockedIds": [99001, 99002]
+    },
+    "initialP4Ui": {
+      "itemCount": 102,
+      "newCount": 100,
+      "lockedCount": 2
+    },
+    "warnings": [
+      "Spider-Man has no slot on 2026-12-26",
+      "Spider-Man has no slot on 2026-12-27",
+      "Spider-Man has no movie history; genre forecast used",
+      "Godzilla x Kong has no movie history; genre forecast used"
+    ]
+  },
+  "apply": {
+    "selectedNewItems": 98,
+    "lockedItemsSent": 0,
+    "status": 200,
+    "message": "Đã áp dụng 98 suất chiếu. Các suất này đã được lưu qua UC14."
+  }
+}
