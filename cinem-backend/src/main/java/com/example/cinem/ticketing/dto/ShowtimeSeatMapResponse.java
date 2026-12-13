@@ -19,5 +19,6 @@ public record ShowtimeSeatMapResponse(
     int totalSeats,
     int availableSeats,
     int bookedSeats,
+    Instant lockExpiresAt,
     List<SeatDTO> seats
 ) {}

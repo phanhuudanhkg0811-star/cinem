@@ -1,10 +1,17 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
 import { ticketingService } from '../../services/ticketingService'
 import { CINEMAS, vnd, fmtDate } from '../../services/mockData'
 import { getClientToken } from '../../utils/sessionToken'
+
+const SEAT_MAP_ERROR = 'Không tải được sơ đồ ghế. Kiểm tra kết nối rồi thử lại.'
+
+function parseExpiry(value) {
+  const epochMs = typeof value === 'number' ? value : Date.parse(value)
+  return Number.isFinite(epochMs) && epochMs > 0 ? epochMs : null
+}
 
 export function SeatSelectionPage() {
   const { showtimeId } = useParams()
@@ -15,10 +22,13 @@ export function SeatSelectionPage() {
 
   const [seatMap, setSeatMap] = useState(location.state?.seatMap || null)
   const [selectedSeats, setSelectedSeats] = useState(location.state?.selectedSeats || [])
-  const [lockExpiresAt, setLockExpiresAt] = useState(location.state?.lockExpiresAt || null)
-  const [remainingSeconds, setRemainingSeconds] = useState(300)
+  const [lockExpiresAt, setLockExpiresAt] = useState(() => parseExpiry(location.state?.lockExpiresAt))
+  const [remainingSeconds, setRemainingSeconds] = useState(null)
   const [isTimeoutModalOpen, setIsTimeoutModalOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(!location.state?.seatMap)
+  const [isLoading, setIsLoading] = useState(true)
+  const [seatMapError, setSeatMapError] = useState('')
+  const mapRequestId = useRef({ id: 0 })
+  const seatMutation = useRef(false)
   const [lockingSeatId, setLockingSeatId] = useState(null)
   const [toastMessage, setToastMessage] = useState('')
 
@@ -36,59 +46,55 @@ export function SeatSelectionPage() {
     setTimeout(() => setToastMessage(''), 3500)
   }
 
-  // Initial load and background polling every 10 seconds
+  // The same server snapshot is used on mount, retry and polling. Drop a
+  // stale read after a newer request or a seat operation has started.
+  const refreshSeatMap = useCallback(async (showSpinner = false) => {
+    if (seatMutation.current) return
+    const requestId = ++mapRequestId.current.id
+    if (showSpinner) setIsLoading(true)
+    try {
+      const data = await ticketingService.getShowtimeSeatMap(showtimeId, clientToken)
+      if (requestId !== mapRequestId.current.id) return
+      const owned = data.seats.filter((seat) => seat.status === 'SELECTED')
+      setSeatMap(data)
+      setSelectedSeats(owned)
+      setLockExpiresAt(owned.length > 0 ? parseExpiry(data.lockExpiresAt) : null)
+      setSeatMapError('')
+    } catch (err) {
+      if (requestId === mapRequestId.current.id) {
+        setSeatMapError(err?.response?.status === 404
+          ? 'Không tìm thấy suất chiếu. Vui lòng quay lại và chọn suất khác.'
+          : SEAT_MAP_ERROR)
+      }
+    } finally {
+      if (requestId === mapRequestId.current.id) setIsLoading(false)
+    }
+  }, [showtimeId, clientToken])
+
   useEffect(() => {
     if (!showtimeId) {
       navigate('/')
       return
     }
-
-    let isMounted = true
-    ticketingService
-      .getShowtimeSeatMap(showtimeId, clientToken)
-      .then((data) => {
-        if (!isMounted) return
-        setSeatMap(data)
-        setIsLoading(false)
-        if (data?.seats) {
-          const serverHeldByMe = data.seats.filter((s) => s.status === 'SELECTED')
-          if (serverHeldByMe.length > 0) {
-            setSelectedSeats(serverHeldByMe)
-          }
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to load seat map:', err)
-        if (isMounted) setIsLoading(false)
-      })
-
-    const interval = setInterval(() => {
-      ticketingService
-        .getShowtimeSeatMap(showtimeId, clientToken)
-        .then((data) => {
-          if (isMounted) setSeatMap(data)
-        })
-        .catch(() => { })
-    }, 10000)
-
+    const requestState = mapRequestId.current
+    const initialLoad = setTimeout(() => refreshSeatMap(true), 0)
+    const interval = setInterval(refreshSeatMap, 10000)
     return () => {
-      isMounted = false
+      requestState.id++
+      clearTimeout(initialLoad)
       clearInterval(interval)
     }
-  }, [showtimeId, clientToken, navigate])
+  }, [showtimeId, navigate, refreshSeatMap])
 
   // Countdown timer logic based on lockExpiresAt
   useEffect(() => {
-    if (!lockExpiresAt || selectedSeats.length === 0) {
-      return
-    }
+    if (!lockExpiresAt || selectedSeats.length === 0) return
 
     const updateTimer = () => {
-      const now = Date.now()
-      const diffSeconds = Math.max(0, Math.floor((lockExpiresAt - now) / 1000))
-      setRemainingSeconds(diffSeconds)
+      const millisecondsLeft = lockExpiresAt - Date.now()
+      setRemainingSeconds(Math.max(0, Math.ceil(millisecondsLeft / 1000)))
 
-      if (diffSeconds <= 0) {
+      if (millisecondsLeft <= 0) {
         setIsTimeoutModalOpen(true)
       }
     }
@@ -99,73 +105,79 @@ export function SeatSelectionPage() {
     return () => clearInterval(timerInterval)
   }, [lockExpiresAt, selectedSeats.length])
 
-  // Toggle seat selection with Redis Lock API
+  // Toggle seat selection with Redis Lock API.
   const handleToggleSeat = async (seat) => {
-    if (seat.status === 'BOOKED' || seat.status === 'BLOCKED') return
-    if (seat.status === 'HELD') {
-      showToast(`Ghế ${seat.seatCode} đang có khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.`)
+    if (seatMutation.current || seatMapError || seat.status === 'BOOKED' || seat.status === 'BLOCKED' || seat.status === 'HELD') return
+    const isAlreadySelected = selectedSeats.some((item) => item.id === seat.id)
+    if (!isAlreadySelected && selectedSeats.length >= MAX_SEATS) {
+      showToast('Bạn chỉ có thể chọn tối đa 8 ghế trong một lần đặt.')
       return
     }
 
-    const isAlreadySelected = selectedSeats.some((s) => s.id === seat.id)
+    seatMutation.current = true
+    mapRequestId.current.id++
+    setLockingSeatId(seat.id)
+    let refreshAfterwards = false
 
-    if (isAlreadySelected) {
-      // Bỏ chọn ghế -> Gọi Unlock API
-      setSelectedSeats((prev) => prev.filter((s) => s.id !== seat.id))
-      try {
+    try {
+      if (isAlreadySelected) {
         await ticketingService.unlockSeats(showtimeId, [seat.id], clientToken)
-        if (selectedSeats.length === 1) {
-          setLockExpiresAt(null)
-        }
-      } catch (err) {
-        console.warn('Unlock API warning:', err.message)
-      }
-    } else {
-      // Chọn ghế mới -> Gọi Lock API
-      if (selectedSeats.length >= MAX_SEATS) {
-        showToast(`Bạn chỉ có thể chọn tối đa ${MAX_SEATS} ghế trong một lần đặt.`)
-        return
-      }
-
-      setLockingSeatId(seat.id)
-      try {
-        const lockRes = await ticketingService.lockSeats(showtimeId, [seat.id], clientToken)
+        setSelectedSeats((prev) => prev.filter((item) => item.id !== seat.id))
+        setSeatMap((prev) => prev && ({
+          ...prev, seats: prev.seats.map((item) => item.id === seat.id ? { ...item, status: 'AVAILABLE' } : item)
+        }))
+        // If we removed the first seat to expire, the next deadline can change.
+        setLockExpiresAt(null)
+        refreshAfterwards = selectedSeats.length > 1
+      } else {
+        const response = await ticketingService.lockSeats(showtimeId, [seat.id], clientToken)
+        const expiry = parseExpiry(response.expiresAt)
         setSelectedSeats((prev) => [...prev, seat])
-
-        const expireTime = lockRes.expiresAt ? new Date(lockRes.expiresAt).getTime() : null
-        if (expireTime) {
-          setLockExpiresAt(expireTime)
+        if (selectedSeats.length === 0) {
+          setLockExpiresAt(expiry)
+        } else if (expiry && lockExpiresAt) {
+          // Existing seats were not extended by locking just this seat.
+          setLockExpiresAt(Math.min(lockExpiresAt, expiry))
+        } else {
+          setLockExpiresAt(null)
+          refreshAfterwards = true
         }
-        setRemainingSeconds(lockRes.remainingSeconds || 300)
-      } catch (err) {
-        const errorMsg =
-          err.response?.data?.message || `Ghế ${seat.seatCode} đang được người khác giữ chỗ. Vui lòng chọn ghế khác.`
-        showToast(errorMsg)
-        // Cập nhật trạng thái ghế trên giao diện thành HELD
-        setSeatMap((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            seats: prev.seats.map((s) => (s.id === seat.id ? { ...s, status: 'HELD' } : s))
-          }
-        })
-      } finally {
-        setLockingSeatId(null)
+        if (!expiry) refreshAfterwards = true
       }
+    } catch (err) {
+      if (!isAlreadySelected && err?.response?.status === 409) {
+        showToast(err.response.data?.message || 'Ghế vừa không còn khả dụng. Vui lòng chọn ghế khác.')
+        // Mark a confirmed conflict while waiting for the next server snapshot.
+        setSeatMap((prev) => prev && ({
+          ...prev, seats: prev.seats.map((item) => item.id === seat.id ? { ...item, status: 'HELD' } : item)
+        }))
+      } else {
+        showToast(isAlreadySelected
+          ? 'Chưa thể bỏ giữ ghế. Vui lòng kiểm tra kết nối rồi thử lại.'
+          : 'Chưa thể giữ ghế. Vui lòng kiểm tra kết nối rồi thử lại.')
+      }
+    } finally {
+      seatMutation.current = false
+      setLockingSeatId(null)
+      if (refreshAfterwards) void refreshSeatMap()
     }
   }
 
-  // Handle timeout modal confirmation
   const handleResetAfterTimeout = async () => {
-    setIsTimeoutModalOpen(false)
-    setSelectedSeats([])
-    setLockExpiresAt(null)
-    setRemainingSeconds(300)
+    if (seatMutation.current) return
+    seatMutation.current = true
+    mapRequestId.current.id++
     try {
-      const data = await ticketingService.getShowtimeSeatMap(showtimeId, clientToken)
-      setSeatMap(data)
-    } catch (e) {
-      console.warn(e)
+      await ticketingService.unlockSeats(showtimeId, null, clientToken)
+      setSelectedSeats([])
+      setLockExpiresAt(null)
+      setRemainingSeconds(null)
+    } catch {
+      showToast('Chưa thể xác nhận trạng thái ghế. Vui lòng thử lại.')
+    } finally {
+      seatMutation.current = false
+      setIsTimeoutModalOpen(false)
+      void refreshSeatMap(true)
     }
   }
 
@@ -204,7 +216,9 @@ export function SeatSelectionPage() {
 
   // Auto-allocate contiguous seats for group (UC08)
   const handleAutoAllocate = async () => {
-    if (isAllocating) return
+    if (seatMutation.current || seatMapError) return
+    seatMutation.current = true
+    mapRequestId.current.id++
     setIsAllocating(true)
     try {
       const res = await ticketingService.autoAllocateSeats(showtimeId, {
@@ -258,19 +272,19 @@ export function SeatSelectionPage() {
       console.error('Group allocation error:', err)
       const errorMsg =
         err.response?.data?.message ||
-        err.message ||
         `Không thể tìm thấy ${groupSize} ghế liền kề phù hợp. Vui lòng thử chọn số lượng khác hoặc đổi loại ghế.`
       showToast(errorMsg)
     } finally {
+      seatMutation.current = false
       setIsAllocating(false)
     }
   }
 
+  const canProceed = selectedSeats.length > 0 && selectedSeats.length <= MAX_SEATS && lockExpiresAt && remainingSeconds > 0
+    && !isLoading && !seatMapError && !lockingSeatId && !isAllocating
+
   const handleProceedToFnb = () => {
-    if (selectedSeats.length === 0) {
-      showToast('Vui lòng chọn ít nhất 1 ghế để tiếp tục.')
-      return
-    }
+    if (!canProceed) return
 
     navigate(`/booking/${showtimeId}/fnb`, {
       state: {
@@ -284,7 +298,8 @@ export function SeatSelectionPage() {
     })
   }
 
-  const isWarningTime = remainingSeconds <= 60 && selectedSeats.length > 0
+  const isWarningTime = remainingSeconds != null && remainingSeconds <= 60 && selectedSeats.length > 0
+  const timerLabel = lockExpiresAt && remainingSeconds != null ? formatTimer(remainingSeconds) : '—'
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg, #0b0d13)', color: 'var(--text)', display: 'flex', flexDirection: 'column' }}>
@@ -333,7 +348,7 @@ export function SeatSelectionPage() {
                 <Icon name="clock" style={{ width: 15, height: 15 }} />
                 <span>
                   <span className="booking-timer-label">Giữ chỗ: </span>
-                  <strong>{formatTimer(remainingSeconds)}</strong>
+                  <strong>{timerLabel}</strong>
                 </span>
               </div>
             )}
@@ -375,10 +390,24 @@ export function SeatSelectionPage() {
           {isLoading ? (
             <div style={{ padding: '80px 0', color: 'var(--muted)', fontSize: 15 }}>
               <Icon name="clock" style={{ width: 28, height: 28, marginBottom: 12, animation: 'spin 2s linear infinite' }} />
-              <div>Đang tải sơ đồ phòng chiếu & ma trận ghế thời gian thực từ Redis...</div>
+              <div>Đang tải sơ đồ ghế…</div>
+            </div>
+          ) : seatMapError ? (
+            <div className="state-box" role="alert">
+              <strong>{seatMapError}</strong>
+              <button className="btn btn-gold" type="button" onClick={() => refreshSeatMap(true)}>Thử lại</button>
             </div>
           ) : (
             <>
+              {selectedSeats.length > MAX_SEATS && (
+                <div className="state-box" role="alert">Vui lòng bỏ chọn bớt ghế để tiếp tục (tối đa {MAX_SEATS} ghế).</div>
+              )}
+              {selectedSeats.length > 0 && !lockExpiresAt && (
+                <div className="state-box" role="alert">
+                  <strong>Chưa xác nhận được thời hạn giữ ghế.</strong>
+                  <button className="btn btn-ghost" type="button" onClick={() => refreshSeatMap(true)}>Kiểm tra lại</button>
+                </div>
+              )}
               {/* Group Booking Toolbar & Allocation Panel (UC08) */}
               <div className="booking-group-wrap">
                 {!isGroupPanelOpen ? (
@@ -644,7 +673,7 @@ export function SeatSelectionPage() {
                               key={seat.id}
                               type="button"
                               onClick={() => handleToggleSeat(seat)}
-                              disabled={isBooked || isHeld || isLocking}
+                              disabled={isBooked || isHeld || isLocking || isAllocating}
                               title={titleText}
                               aria-label={`Ghế ${seat.seatCode}, loại ${seat.seatType}, giá ${seat.price} đồng`}
                               style={{
@@ -768,7 +797,7 @@ export function SeatSelectionPage() {
                   Thời gian giữ ghế:
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: isWarningTime ? 'var(--ink-red)' : 'var(--gold)' }}>
-                  {formatTimer(remainingSeconds)}
+                  {timerLabel}
                 </div>
               </div>
             )}
@@ -784,7 +813,7 @@ export function SeatSelectionPage() {
             type="button"
             className="btn btn-gold booking-footer-cta"
             onClick={handleProceedToFnb}
-            disabled={selectedSeats.length === 0}
+            disabled={!canProceed}
             style={{
               boxShadow: selectedSeats.length > 0 ? '0 4px 20px rgba(229, 169, 60, 0.35)' : 'none'
             }}

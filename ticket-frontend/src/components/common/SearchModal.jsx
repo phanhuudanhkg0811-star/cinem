@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from './Icons'
 import { CINEMAS } from '../../services/mockData'
@@ -13,16 +13,39 @@ const norm = (s) =>
     .replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd')
 
+const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]'
+
+function dialogTabStops(dialog) {
+  return Array.from(dialog.querySelectorAll(TABBABLE)).filter(
+    (element) => element.tabIndex >= 0 && !element.matches(':disabled') &&
+      !element.closest('[hidden], [inert], [aria-hidden="true"]')
+  )
+}
+
 export function SearchModal({ isOpen, onClose, onSelectCinema }) {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
   const [kbIdx, setKbIdx] = useState(-1)
   const inputRef = useRef(null)
+  const dialogRef = useRef(null)
 
-  useEffect(() => {
-    if (isOpen) {
-      inputRef.current?.focus()
+  useLayoutEffect(() => {
+    if (!isOpen || !dialogRef.current) return
+    const dialog = dialogRef.current
+    const activeElement = document.activeElement
+    const opener = activeElement instanceof HTMLElement && activeElement !== document.body
+      ? activeElement
+      : document.querySelector('button.search-trigger')
+    inputRef.current?.focus()
+
+    const keepFocusInDialog = (event) => {
+      if (!dialog.contains(event.target)) inputRef.current?.focus()
+    }
+    document.addEventListener('focusin', keepFocusInDialog)
+    return () => {
+      document.removeEventListener('focusin', keepFocusInDialog)
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
   }, [isOpen])
 
@@ -81,12 +104,36 @@ export function SearchModal({ isOpen, onClose, onSelectCinema }) {
     }
   }
 
+  const handleDialogKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      handleClose()
+    }
+    if (event.key !== 'Tab') return
+    const tabStops = dialogTabStops(event.currentTarget)
+    if (!tabStops.length) {
+      event.preventDefault()
+      return
+    }
+    const first = tabStops[0]
+    const last = tabStops[tabStops.length - 1]
+    const active = document.activeElement
+    if (!tabStops.includes(active) || (event.shiftKey ? active === first : active === last)) {
+      event.preventDefault()
+      const destination = event.shiftKey ? last : first
+      destination.focus()
+    }
+  }
+
   return (
     <div
+      ref={dialogRef}
       className="overlay open"
       role="dialog"
       aria-modal="true"
       aria-label="Tìm kiếm phim"
+      onKeyDown={handleDialogKeyDown}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose()
       }}
@@ -96,6 +143,7 @@ export function SearchModal({ isOpen, onClose, onSelectCinema }) {
           <Icon name="search" />
           <input
             ref={inputRef}
+            aria-label="Tìm phim hoặc địa điểm rạp"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)

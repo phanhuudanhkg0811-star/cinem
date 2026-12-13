@@ -1,4 +1,12 @@
+import { Link } from 'react-router-dom'
 import { CINEMAS } from '../../services/mockData'
+
+// Scroll even when a catalog link only changes filters on the current pathname.
+function scrollOnPrimaryNavigation(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+      event.ctrlKey || event.shiftKey || event.altKey) return
+  window.scrollTo(0, 0)
+}
 
 export function Footer() {
   const currentCinema = CINEMAS[0]
@@ -8,10 +16,10 @@ export function Footer() {
       <div className="wrap">
         <div className="foot-grid">
           <div className="foot-brand">
-            <a href="#top" className="logo">
+            <Link to="/" className="logo" onClick={scrollOnPrimaryNavigation}>
               <span className="logo-mark" aria-hidden="true" />
               Cinem
-            </a>
+            </Link>
             <p>
               Đặt vé, chọn ghế và mua bắp nước trong một lần. Vé điện tử quét mã QR tại cửa phòng chiếu.
             </p>
@@ -21,10 +29,10 @@ export function Footer() {
           <div>
             <h4>Khám phá</h4>
             <ul>
-              <li><a href="#dang-chieu">Phim đang chiếu</a></li>
-              <li><a href="#sap-chieu">Phim sắp chiếu</a></li>
-              <li><a href="#uu-dai">Ưu đãi</a></li>
-              <li><a href="#thanh-vien">Thành viên</a></li>
+              <li><Link to="/movies?status=NOW_SHOWING" onClick={scrollOnPrimaryNavigation}>Phim đang chiếu</Link></li>
+              <li><Link to="/movies?status=COMING_SOON" onClick={scrollOnPrimaryNavigation}>Phim sắp chiếu</Link></li>
+              <li><Link to="/#uu-dai">Ưu đãi</Link></li>
+              <li><Link to="/member" onClick={scrollOnPrimaryNavigation}>Thành viên</Link></li>
             </ul>
           </div>
 
@@ -42,10 +50,8 @@ export function Footer() {
           <div>
             <h4>Hỗ trợ</h4>
             <ul>
-              <li><a href="#">Chính sách đổi suất và hoàn vé</a></li>
-              <li><a href="#">Quy định độ tuổi xem phim</a></li>
-              <li><a href="#">Câu hỏi thường gặp</a></li>
-              <li><a href="#">Liên hệ</a></li>
+              <li>Vui lòng hỏi tại quầy rạp về việc đổi suất, hoàn vé và giới hạn độ tuổi.</li>
+              <li><a href="#footCinemas">Xem địa chỉ rạp</a></li>
             </ul>
           </div>
         </div>

@@ -10,6 +10,7 @@ import com.example.cinem.identity.entity.Gender;
 import com.example.cinem.identity.entity.Role;
 import com.example.cinem.identity.entity.UserStatus;
 import com.example.cinem.identity.service.AuthenticationService;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
@@ -141,6 +143,37 @@ class AuthControllerTest {
                 .andExpect(header().string("Set-Cookie", containsString("refreshToken=jwt-refresh-456")))
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.accessToken").value("jwt-access-123"));
+    }
+
+    @Test
+    void loginRememberMe_setsCookieLifetimeAccordingToChoice() throws Exception {
+        when(authenticationService.login(any(LoginRequest.class))).thenReturn(sampleAuthResponse());
+
+        for (boolean rememberMe : new boolean[] {false, true}) {
+            String json = """
+                    {"email": "customer@cinem.vn", "password": "Password@123", "rememberMe": %s}
+                    """.formatted(rememberMe);
+            mockMvc.perform(post("/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(json))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+                    .andExpect(header().string("Set-Cookie", containsString("SameSite=Lax")))
+                    .andExpect(header().string("Set-Cookie",
+                            rememberMe ? containsString("Max-Age=604800") : not(containsString("Max-Age"))));
+        }
+    }
+
+    @Test
+    void rotation_retainsCookieLifetimeWithoutReadingAnotherClientChoice() throws Exception {
+        for (boolean rememberMe : new boolean[] {false, true}) {
+            when(authenticationService.refreshToken(any(RefreshTokenRequest.class)))
+                    .thenReturn(JwtTokenPair.of("new-access", "new-refresh", 900, rememberMe));
+            mockMvc.perform(post("/v1/auth/refresh").cookie(new Cookie("refreshToken", "old-refresh")))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Set-Cookie", containsString("refreshToken=new-refresh")))
+                    .andExpect(header().string("Set-Cookie",
+                            rememberMe ? containsString("Max-Age=604800") : not(containsString("Max-Age"))))
+                    .andExpect(jsonPath("$.data.rememberMe").doesNotExist());
+        }
     }
 
     @Test

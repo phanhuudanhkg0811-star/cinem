@@ -37,11 +37,11 @@ const StaffFnbPage = lazy(() =>
   import('../pages/staff/StaffFnbPage').then((m) => ({ default: m.StaffFnbPage }))
 )
 
-const HIDDEN_BOT_PREFIXES = ['/admin', '/staff', '/auth', '/payment']
+const HIDDEN_BOT_PREFIXES = ['/admin', '/staff', '/auth', '/payment', '/booking']
 
 export function AppRoutes() {
   const { pathname } = useLocation()
-  const showCinemBot = !HIDDEN_BOT_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  const showCinemBot = !HIDDEN_BOT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'))
 
   return (
     <>

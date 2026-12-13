@@ -11,7 +11,7 @@ import com.example.cinem.common.exception.ConflictException;
 import com.example.cinem.common.exception.ForbiddenException;
 import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.repository.UserRepository;
-import com.example.cinem.notification.service.EmailService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.example.cinem.pos.entity.Coupon;
 import com.example.cinem.pos.entity.CouponRedemption;
 import com.example.cinem.pos.entity.FnbItem;
@@ -63,7 +63,7 @@ class BookingCouponFlowTest {
     private final CouponRedemptionRepository couponRedemptionRepository = mock(CouponRedemptionRepository.class);
     private final PricingCalculationService pricing = mock(PricingCalculationService.class);
     private final LoyaltyService loyaltyService = mock(LoyaltyService.class);
-    private final EmailService emailService = mock(EmailService.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PaymentTransactionRepository paymentTransactionRepository = mock(PaymentTransactionRepository.class);
 
     private BookingServiceImpl service;
@@ -87,7 +87,7 @@ class BookingCouponFlowTest {
                 couponRepository,
                 couponRedemptionRepository,
                 pricing,
-                emailService,
+                events,
                 paymentTransactionRepository
         );
 
@@ -385,7 +385,7 @@ class BookingCouponFlowTest {
         assertThat(res.status()).isEqualTo("PAID");
         verify(paymentTransactionRepository, never()).save(any());
         verify(loyaltyService, never()).accumulatePoints(any(), any(), any(), anyInt());
-        verify(emailService, never()).sendBookingTicketEmail(any(), any());
+        verify(events, never()).publishEvent(any(Object.class));
     }
 
     @Test

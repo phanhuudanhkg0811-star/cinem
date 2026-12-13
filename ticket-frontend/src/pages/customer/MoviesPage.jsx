@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { CustomerLayout } from '../../components/layout/CustomerLayout'
 import { Toast } from '../../components/common/Toast'
@@ -13,49 +13,61 @@ import { FORMATS } from '../../utils/movie'
 import '../../styles/catalog.css'
 
 const PAGE_SIZE = 12
-const STATUS_TABS = [
+const STATUS_FILTERS = [
   { value: '', label: 'Tất cả' },
   { value: 'NOW_SHOWING', label: 'Đang chiếu' },
   { value: 'COMING_SOON', label: 'Sắp chiếu' }
 ]
 
+function setKeyword(params, keyword) {
+  if (keyword) params.set('q', keyword)
+  else params.delete('q')
+  params.delete('page')
+}
+
 export function MoviesPage() {
+  const { key: locationKey } = useLocation()
   const [params, setParams] = useSearchParams()
   const [toastMessage, showToast] = useToast()
 
-  const status = STATUS_TABS.some((t) => t.value === params.get('status')) ? params.get('status') : ''
+  const status = STATUS_FILTERS.some((t) => t.value === params.get('status')) ? params.get('status') : ''
   const q = params.get('q') || ''
   const genreId = params.get('genreId') || ''
   const format = FORMATS.includes(params.get('format')) ? params.get('format') : ''
   const page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1)
 
-  // Keyword input is local so typing is instant; the URL is updated after a debounce.
-  const [text, setText] = useState(q)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setParams(
-        (prev) => {
-          if ((prev.get('q') || '') === text.trim()) return prev
-          const next = new URLSearchParams(prev)
-          if (text.trim()) next.set('q', text.trim())
-          else next.delete('q')
-          next.delete('page')
-          return next
-        },
-        { replace: true }
-      )
+  // A draft belongs only to the navigation entry it was typed in. POP must not
+  // revive it and overwrite the URL restored by browser back/forward.
+  const [draft, setDraft] = useState({ key: locationKey, text: null })
+  if (draft.key !== locationKey) {
+    // Discard an uncommitted draft even if Forward later revisits that entry.
+    setDraft({ key: locationKey, text: null })
+  }
+  const text = draft.key === locationKey ? draft.text ?? q : q
+  const queryTimer = useRef(null)
+
+  useLayoutEffect(() => {
+    const keyword = text.trim()
+    if (draft.key !== locationKey || keyword === q) return
+
+    const timer = window.setTimeout(() => {
+      const next = new URLSearchParams(params)
+      setKeyword(next, keyword)
+      setParams(next, { replace: true })
     }, 400)
-    return () => clearTimeout(timer)
-  }, [text, setParams])
+    queryTimer.current = timer
+    return () => window.clearTimeout(timer)
+  }, [draft, locationKey, params, q, setParams, text])
 
   const setFilter = (key, value) => {
-    setParams((prev) => {
-      const next = new URLSearchParams(prev)
-      if (value) next.set(key, value)
-      else next.delete(key)
-      if (key !== 'page') next.delete('page')
-      return next
-    })
+    window.clearTimeout(queryTimer.current)
+    const next = new URLSearchParams(params)
+    const keyword = text.trim()
+    if (value) next.set(key, value)
+    else next.delete(key)
+    if (key !== 'page') next.delete('page')
+    if (keyword !== q) setKeyword(next, keyword)
+    if (next.toString() !== params.toString()) setParams(next)
   }
 
   const fetcher = useCallback(
@@ -87,20 +99,19 @@ export function MoviesPage() {
             <input
               type="search"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => setDraft({ key: locationKey, text: e.target.value })}
               placeholder="Nhập tên phim..."
               aria-label="Tìm theo tên phim"
               autoComplete="off"
             />
           </div>
 
-          <div className="chip-row" role="tablist" aria-label="Trạng thái phim">
-            {STATUS_TABS.map((t) => (
+          <div className="chip-row" role="group" aria-label="Lọc theo trạng thái phim">
+            {STATUS_FILTERS.map((t) => (
               <button
                 key={t.value || 'all'}
                 type="button"
-                role="tab"
-                aria-selected={status === t.value}
+                aria-pressed={status === t.value}
                 className={`chip ${status === t.value ? 'active' : ''}`}
                 onClick={() => setFilter('status', t.value)}
               >

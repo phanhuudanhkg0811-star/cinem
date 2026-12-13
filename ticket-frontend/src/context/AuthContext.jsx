@@ -110,8 +110,8 @@ export function AuthProvider({ children }) {
   }, [attachLoyalty])
 
   const login = useCallback(
-    async (email, password) => {
-      const data = await authService.login({ email, password })
+    async (email, password, rememberMe) => {
+      const data = await authService.login({ email, password, rememberMe })
       if (data?.user) {
         const enriched = await attachLoyalty(data.user)
         setUser(enriched)

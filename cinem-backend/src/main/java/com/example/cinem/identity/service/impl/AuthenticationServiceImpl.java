@@ -89,7 +89,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
 
         log.info("User {} logged in successfully via Local authentication", user.getEmail());
-        return createAuthResponse(user);
+        return createAuthResponse(user, request.shouldRemember());
     }
 
     @Override
@@ -175,9 +175,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         String newAccessToken = tokenProvider.generateAccessToken(principal);
         String rawNewRefreshToken = tokenProvider.generateRawRefreshToken();
 
-        saveRefreshToken(user, rawNewRefreshToken);
+        saveRefreshToken(user, rawNewRefreshToken, token.isRememberMe());
 
-        return JwtTokenPair.of(newAccessToken, rawNewRefreshToken, tokenProvider.getAccessTokenExpirationSeconds());
+        return JwtTokenPair.of(newAccessToken, rawNewRefreshToken, tokenProvider.getAccessTokenExpirationSeconds(), token.isRememberMe());
     }
 
     @Override
@@ -227,11 +227,15 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     private AuthResponse createAuthResponse(User user) {
+        return createAuthResponse(user, true);
+    }
+
+    private AuthResponse createAuthResponse(User user, boolean rememberMe) {
         UserPrincipal principal = UserPrincipal.create(user);
         String accessToken = tokenProvider.generateAccessToken(principal);
         String rawRefreshToken = tokenProvider.generateRawRefreshToken();
 
-        saveRefreshToken(user, rawRefreshToken);
+        saveRefreshToken(user, rawRefreshToken, rememberMe);
 
         return AuthResponse.of(
                 accessToken,
@@ -241,11 +245,11 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         );
     }
 
-    private void saveRefreshToken(User user, String rawRefreshToken) {
+    private void saveRefreshToken(User user, String rawRefreshToken, boolean rememberMe) {
         String tokenHash = hashToken(rawRefreshToken);
         Instant expiresAt = Instant.now().plusMillis(tokenProvider.getRefreshTokenExpirationMs());
 
-        RefreshToken refreshToken = new RefreshToken(user, tokenHash, expiresAt);
+        RefreshToken refreshToken = new RefreshToken(user, tokenHash, expiresAt, rememberMe);
         refreshTokenRepository.save(refreshToken);
     }
 
