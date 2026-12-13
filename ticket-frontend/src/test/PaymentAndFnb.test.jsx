@@ -129,6 +129,38 @@ describe('UC04 & UC19 - FnbSelectionPage Checkout Coupon & PaymentCallbackPage U
     expect(await screen.findByText('Mã giảm giá đã hết lượt sử dụng.')).toBeInTheDocument()
   })
 
+  it('requires login in checkout modal before guests can apply vouchers', async () => {
+    useAuth.mockReturnValue({ user: null })
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/booking/101/fnb',
+            state: {
+              seatMap: sampleSeatMap,
+              selectedSeats: sampleSelectedSeats,
+              totalSeatAmount: 90000,
+              lockExpiresAt: Date.now() + 300000,
+            },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/booking/:showtimeId/fnb" element={<FnbSelectionPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục thanh toán vé/ }))
+
+    expect(await screen.findByText(/đăng nhập tài khoản thành viên/i)).toBeInTheDocument()
+    expect(
+      screen.queryByPlaceholderText('Nhập mã voucher (VD: CINEM20, VIPMEMBER...)')
+    ).not.toBeInTheDocument()
+    expect(fnbService.validateCoupon).not.toHaveBeenCalled()
+  })
+
   it('renders failed cancellation state when payment callback has mockSuccess=false', async () => {
     render(
       <MemoryRouter

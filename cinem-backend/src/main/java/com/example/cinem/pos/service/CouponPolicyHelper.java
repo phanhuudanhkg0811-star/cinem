@@ -22,7 +22,14 @@ public final class CouponPolicyHelper {
     public static final String STATUS_EXPIRED = "EXPIRED";
     public static final String STATUS_DEACTIVATED = "DEACTIVATED";
 
+    public static final String MSG_LOGIN_REQUIRED =
+            "Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.";
+
     private CouponPolicyHelper() {
+    }
+
+    public static String alreadyRedeemedMessage(String code) {
+        return "Bạn đã sử dụng mã ưu đãi '" + code + "' rồi. Mỗi tài khoản chỉ được áp dụng 1 lần.";
     }
 
     public static String computeEffectiveStatus(Coupon coupon, Instant now) {
@@ -71,6 +78,10 @@ public final class CouponPolicyHelper {
             String channel,
             Long userId,
             Instant now) {
+        if (userId == null) {
+            throw new BadRequestException(MSG_LOGIN_REQUIRED);
+        }
+
         String code = coupon.getCode();
         String effectiveStatus = computeEffectiveStatus(coupon, now);
 
@@ -87,7 +98,7 @@ public final class CouponPolicyHelper {
             }
         }
 
-        if (coupon.getUserId() != null && (userId == null || !coupon.getUserId().equals(userId))) {
+        if (coupon.getUserId() != null && !coupon.getUserId().equals(userId)) {
             throw new BadRequestException("Mã ưu đãi cá nhân '" + code + "' không thuộc về tài khoản của bạn.");
         }
 

@@ -8,7 +8,7 @@ public interface FnbService {
 
     List<FnbItemResponse> getAvailableItems();
 
-    ApplyCouponResponse validateCoupon(ApplyCouponRequest request);
+    ApplyCouponResponse validateCoupon(ApplyCouponRequest request, Long userId);
 
     List<CouponResponse> getAvailableCoupons(Long userId);
 

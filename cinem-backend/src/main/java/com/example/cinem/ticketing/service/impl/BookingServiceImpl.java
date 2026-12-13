@@ -16,9 +16,11 @@ import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.notification.service.EmailService;
 import com.example.cinem.pos.entity.Coupon;
+import com.example.cinem.pos.entity.CouponRedemption;
 import com.example.cinem.pos.entity.FnbItem;
 import com.example.cinem.pos.entity.FnbOrder;
 import com.example.cinem.pos.entity.FnbOrderLine;
+import com.example.cinem.pos.repository.CouponRedemptionRepository;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
@@ -40,6 +42,7 @@ import com.example.cinem.ticketing.service.SeatLockService;
 import com.example.cinem.ticketing.service.TicketSecurityService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -68,6 +71,7 @@ public class BookingServiceImpl implements BookingService {
     private final TicketSecurityService ticketSecurityService;
     private final LoyaltyService loyaltyService;
     private final CouponRepository couponRepository;
+    private final CouponRedemptionRepository couponRedemptionRepository;
     private final PricingCalculationService pricingCalculationService;
     private final EmailService emailService;
     private final PaymentTransactionRepository paymentTransactionRepository;
@@ -201,12 +205,20 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
+        // 5. Generate unique Order Code
+        String dateStr = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        String orderCode = "CNM-" + dateStr + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+
         int subtotal = seatSubtotal + fnbSubtotal;
         int discountAmount = 0;
         String appliedCouponCode = null;
 
-        // Apply coupon code if provided
+        // Apply coupon code if provided (requires authenticated account & 1 redemption per user)
         if (request.couponCode() != null && !request.couponCode().isBlank()) {
+            if (userId == null) {
+                throw new BadRequestException(CouponPolicyHelper.MSG_LOGIN_REQUIRED);
+            }
+
             String couponCode = request.couponCode().trim().toUpperCase();
             Coupon coupon = couponRepository.findByCodeIgnoreCase(couponCode)
                     .or(() -> couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(couponCode))
@@ -221,19 +233,30 @@ public class BookingServiceImpl implements BookingService {
                     Instant.now());
 
             if (coupon.getId() != null) {
+                if (couponRedemptionRepository.existsByCouponIdAndUserId(coupon.getId(), userId)) {
+                    throw new ConflictException(CouponPolicyHelper.alreadyRedeemedMessage(coupon.getCode()));
+                }
+
                 int updated = couponRepository.incrementUsedCountAtomically(coupon.getId());
                 if (updated == 0 && coupon.getUsageLimit() != null) {
                     throw new ConflictException("Mã khuyến mãi '" + couponCode + "' đã hết lượt sử dụng.");
+                }
+
+                try {
+                    couponRedemptionRepository.saveAndFlush(CouponRedemption.builder()
+                            .couponId(coupon.getId())
+                            .userId(userId)
+                            .orderType(CouponRedemption.ORDER_TYPE_BOOKING)
+                            .orderCode(orderCode)
+                            .build());
+                } catch (DataIntegrityViolationException ex) {
+                    throw new ConflictException(CouponPolicyHelper.alreadyRedeemedMessage(coupon.getCode()));
                 }
             }
             appliedCouponCode = coupon.getCode();
         }
 
         int totalAmount = Math.max(0, subtotal - discountAmount);
-
-        // 5. Generate unique Order Code
-        String dateStr = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
-        String orderCode = "CNM-" + dateStr + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
         // 6. Save BookingOrder with initial status
         BookingOrder bookingOrder = BookingOrder.builder()
@@ -454,6 +477,7 @@ public class BookingServiceImpl implements BookingService {
 
         if (bookingOrder.getCouponCode() != null && !bookingOrder.getCouponCode().isBlank()) {
             couponRepository.releaseUsedCountAtomically(bookingOrder.getCouponCode());
+            couponRedemptionRepository.deleteByOrderCode(bookingOrder.getOrderCode());
         }
 
         if (transactionId != null && !transactionId.isBlank()) {

@@ -77,17 +77,22 @@ export function FnbSelectionPage() {
     }
   }, [showtimeId, seatMap, navigate])
 
-  // Load available active coupons for selection
+  // Load available active coupons for logged-in members
   useEffect(() => {
+    if (!user) return
+    let active = true
     fnbService
       .getCoupons()
       .then((data) => {
-        if (data && Array.isArray(data)) {
+        if (active && data && Array.isArray(data)) {
           setAvailableCoupons(data)
         }
       })
       .catch((err) => console.warn('Could not load coupons:', err))
-  }, [])
+    return () => {
+      active = false
+    }
+  }, [user])
 
   // Countdown timer based on Redis lock expiration
   useEffect(() => {
@@ -223,7 +228,7 @@ export function FnbSelectionPage() {
   }, 0)
 
   const subtotal = totalSeatAmount + totalFnbAmount
-  const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0
+  const discountAmount = user && appliedCoupon ? appliedCoupon.discountAmount : 0
   const grandTotal = Math.max(0, subtotal - discountAmount)
 
   // Navigation back to seat selection
@@ -252,6 +257,10 @@ export function FnbSelectionPage() {
   // Apply coupon / voucher code
   const handleApplyCoupon = async (e) => {
     if (e) e.preventDefault()
+    if (!user) {
+      setCouponError('Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.')
+      return
+    }
     const cleanCode = couponCodeInput.trim().toUpperCase()
     if (!cleanCode) {
       setCouponError('Vui lòng nhập mã giảm giá')
@@ -276,6 +285,10 @@ export function FnbSelectionPage() {
 
   // Apply directly from voucher list tab
   const handleApplyDirectly = async (code) => {
+    if (!user) {
+      setCouponError('Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.')
+      return
+    }
     setCouponCodeInput(code)
     setIsApplyingCoupon(true)
     setCouponError('')
@@ -334,7 +347,7 @@ export function FnbSelectionPage() {
       guestPhone: !user ? guestForm.phoneNumber.trim() : null,
       guestEmail: !user ? guestForm.email.trim() : null,
       fnbItems: fnbPayload,
-      couponCode: appliedCoupon ? appliedCoupon.code : null
+      couponCode: user && appliedCoupon ? appliedCoupon.code : null
     }
 
     try {
@@ -1301,7 +1314,43 @@ export function FnbSelectionPage() {
                     )}
                   </label>
 
-                  {!appliedCoupon ? (
+                  {!user ? (
+                    <div
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        background: 'rgba(229, 169, 60, 0.08)',
+                        border: '1px dashed rgba(229, 169, 60, 0.45)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12
+                      }}
+                    >
+                      <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.45 }}>
+                        Vui lòng <strong style={{ color: 'var(--text)' }}>đăng nhập tài khoản thành viên</strong> để áp dụng mã ưu đãi (mỗi mã dùng tối đa 1 lần/tài khoản).
+                      </div>
+                      <Link
+                        to="/auth/login"
+                        className="btn btn-ghost btn-sm"
+                        style={{
+                          height: 32,
+                          padding: '0 12px',
+                          borderRadius: 8,
+                          border: '1px solid var(--gold)',
+                          color: 'var(--gold)',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        Đăng nhập
+                      </Link>
+                    </div>
+                  ) : !appliedCoupon ? (
                     <div>
                       {/* Voucher Mode Tabs */}
                       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>

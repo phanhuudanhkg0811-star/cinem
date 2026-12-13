@@ -32,11 +32,11 @@ class CouponPolicyHelperTest {
                 .build();
 
         int discount = CouponPolicyHelper.validateAndComputeDiscount(
-                coupon, 300000, CouponPolicyHelper.CHANNEL_WEB_BOOKING, null, now);
+                coupon, 300000, CouponPolicyHelper.CHANNEL_WEB_BOOKING, 42L, now);
         assertThat(discount).isEqualTo(50000); // 20% of 300k = 60k -> capped at 50k
 
         assertThatThrownBy(() -> CouponPolicyHelper.validateAndComputeDiscount(
-                coupon, 300000, CouponPolicyHelper.CHANNEL_CONCESSION_POS, null, now))
+                coupon, 300000, CouponPolicyHelper.CHANNEL_CONCESSION_POS, 42L, now))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("không áp dụng cho kênh");
     }
@@ -54,7 +54,7 @@ class CouponPolicyHelperTest {
                 .build();
 
         assertThat(CouponPolicyHelper.computeEffectiveStatus(scheduled, now)).isEqualTo("SCHEDULED");
-        assertThatThrownBy(() -> CouponPolicyHelper.validateAndComputeDiscount(scheduled, 100000, "ALL", null, now))
+        assertThatThrownBy(() -> CouponPolicyHelper.validateAndComputeDiscount(scheduled, 100000, "ALL", 42L, now))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("chưa đến thời gian bắt đầu");
 
@@ -70,7 +70,7 @@ class CouponPolicyHelperTest {
                 .build();
 
         assertThat(CouponPolicyHelper.computeEffectiveStatus(exhausted, now)).isEqualTo("EXHAUSTED");
-        assertThatThrownBy(() -> CouponPolicyHelper.validateAndComputeDiscount(exhausted, 100000, "ALL", null, now))
+        assertThatThrownBy(() -> CouponPolicyHelper.validateAndComputeDiscount(exhausted, 100000, "ALL", 42L, now))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("hết lượt sử dụng");
     }
@@ -93,6 +93,25 @@ class CouponPolicyHelperTest {
         assertThatThrownBy(() -> CouponPolicyHelper.validateAndComputeDiscount(personal, 100000, "WEB_BOOKING", 99L, now))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("không thuộc về tài khoản");
+    }
+
+    @Test
+    void publicCampaignCouponRequiresAuthenticatedUser() {
+        Coupon campaign = Coupon.builder()
+                .code("NOEL30")
+                .discountType("PERCENTAGE")
+                .discountValue(30)
+                .minOrderAmount(80000)
+                .maxDiscountAmount(50000)
+                .expiresAt(now.plus(10, ChronoUnit.DAYS))
+                .status("ACTIVE")
+                .isActive(true)
+                .build();
+
+        assertThatThrownBy(() -> CouponPolicyHelper.validateAndComputeDiscount(
+                campaign, 200000, CouponPolicyHelper.CHANNEL_WEB_BOOKING, null, now))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Vui lòng đăng nhập");
     }
 }
 

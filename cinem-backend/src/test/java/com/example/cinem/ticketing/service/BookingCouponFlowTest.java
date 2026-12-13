@@ -13,9 +13,11 @@ import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.notification.service.EmailService;
 import com.example.cinem.pos.entity.Coupon;
+import com.example.cinem.pos.entity.CouponRedemption;
 import com.example.cinem.pos.entity.FnbItem;
 import com.example.cinem.pos.entity.FnbOrder;
 import com.example.cinem.pos.entity.FnbOrderLine;
+import com.example.cinem.pos.repository.CouponRedemptionRepository;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
@@ -34,6 +36,7 @@ import com.example.cinem.ticketing.service.impl.BookingServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -57,6 +60,7 @@ class BookingCouponFlowTest {
     private final FnbOrderRepository fnbOrderRepository = mock(FnbOrderRepository.class);
     private final SeatLockService seatLockService = mock(SeatLockService.class);
     private final CouponRepository couponRepository = mock(CouponRepository.class);
+    private final CouponRedemptionRepository couponRedemptionRepository = mock(CouponRedemptionRepository.class);
     private final PricingCalculationService pricing = mock(PricingCalculationService.class);
     private final LoyaltyService loyaltyService = mock(LoyaltyService.class);
     private final EmailService emailService = mock(EmailService.class);
@@ -81,6 +85,7 @@ class BookingCouponFlowTest {
                 new TicketSecurityService("test-secret-key-1234567890-test-key"),
                 loyaltyService,
                 couponRepository,
+                couponRedemptionRepository,
                 pricing,
                 emailService,
                 paymentTransactionRepository
@@ -142,6 +147,7 @@ class BookingCouponFlowTest {
                 .isActive(true)
                 .build();
         when(couponRepository.findByCodeIgnoreCase("CINEM30K")).thenReturn(Optional.of(coupon));
+        when(couponRedemptionRepository.existsByCouponIdAndUserId(9L, 42L)).thenReturn(false);
         when(couponRepository.incrementUsedCountAtomically(9L)).thenReturn(1);
 
         CreateBookingRequest request = new CreateBookingRequest(
@@ -156,7 +162,7 @@ class BookingCouponFlowTest {
                 "cinem30k"
         );
 
-        BookingOrderResponse res = service.createBooking(request, null);
+        BookingOrderResponse res = service.createBooking(request, 42L);
 
         assertThat(res.seatSubtotal()).isEqualTo(100000);
         assertThat(res.fnbSubtotal()).isEqualTo(80000);
@@ -168,7 +174,92 @@ class BookingCouponFlowTest {
         verify(fnbItemRepository, times(1)).saveAndFlush(combo);
         assertThat(combo.getStockQuantity()).isEqualTo(9);
         verify(couponRepository).incrementUsedCountAtomically(9L);
+        verify(couponRedemptionRepository).saveAndFlush(argThat(r ->
+                r.getCouponId().equals(9L)
+                        && r.getUserId().equals(42L)
+                        && CouponRedemption.ORDER_TYPE_BOOKING.equals(r.getOrderType())));
         verify(seatLockService).releaseLocksForBooking(10L, List.of(1L));
+    }
+
+    @Test
+    @DisplayName("UC04/UC19: createBooking rejects unauthenticated guest trying to apply coupon")
+    void createBooking_guestWithCoupon_throwsBadRequest() {
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "tok-user-1"));
+
+        CreateBookingRequest request = new CreateBookingRequest(
+                10L, List.of(1L), "tok-user-1", "MOCK_FALLBACK",
+                "Khach A", "a@cinem.vn", "0900000000", null, "NOEL30"
+        );
+
+        assertThatThrownBy(() -> service.createBooking(request, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Vui lòng đăng nhập");
+        verify(couponRepository, never()).incrementUsedCountAtomically(any());
+        verify(couponRedemptionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("UC04/UC19: createBooking rejects reusing a coupon already redeemed by same user")
+    void createBooking_duplicateCouponBySameUser_throwsConflict() {
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "tok-user-1"));
+
+        Coupon coupon = Coupon.builder()
+                .id(5L)
+                .code("NOEL30")
+                .discountType("PERCENTAGE")
+                .discountValue(30)
+                .minOrderAmount(80000)
+                .maxDiscountAmount(50000)
+                .applicableChannels("ALL")
+                .expiresAt(Instant.now().plus(5, ChronoUnit.DAYS))
+                .status("ACTIVE")
+                .isActive(true)
+                .build();
+        when(couponRepository.findByCodeIgnoreCase("NOEL30")).thenReturn(Optional.of(coupon));
+        when(couponRedemptionRepository.existsByCouponIdAndUserId(5L, 42L)).thenReturn(true);
+
+        CreateBookingRequest request = new CreateBookingRequest(
+                10L, List.of(1L), "tok-user-1", "MOCK_FALLBACK",
+                "Khach A", "a@cinem.vn", "0900000000", null, "NOEL30"
+        );
+
+        assertThatThrownBy(() -> service.createBooking(request, 42L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("đã sử dụng mã ưu đãi 'NOEL30'");
+        verify(couponRepository, never()).incrementUsedCountAtomically(any());
+    }
+
+    @Test
+    @DisplayName("UC04/UC19: createBooking translates concurrent unique violation on coupon_redemptions to ConflictException")
+    void createBooking_concurrentDuplicateCouponRace_throwsConflict() {
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "tok-user-1"));
+
+        Coupon coupon = Coupon.builder()
+                .id(5L)
+                .code("NOEL30")
+                .discountType("PERCENTAGE")
+                .discountValue(30)
+                .minOrderAmount(80000)
+                .maxDiscountAmount(50000)
+                .applicableChannels("ALL")
+                .expiresAt(Instant.now().plus(5, ChronoUnit.DAYS))
+                .status("ACTIVE")
+                .isActive(true)
+                .build();
+        when(couponRepository.findByCodeIgnoreCase("NOEL30")).thenReturn(Optional.of(coupon));
+        when(couponRedemptionRepository.existsByCouponIdAndUserId(5L, 42L)).thenReturn(false);
+        when(couponRepository.incrementUsedCountAtomically(5L)).thenReturn(1);
+        when(couponRedemptionRepository.saveAndFlush(any(CouponRedemption.class)))
+                .thenThrow(new DataIntegrityViolationException("uq_coupon_redemptions_coupon_user"));
+
+        CreateBookingRequest request = new CreateBookingRequest(
+                10L, List.of(1L), "tok-user-1", "MOCK_FALLBACK",
+                "Khach A", "a@cinem.vn", "0900000000", null, "NOEL30"
+        );
+
+        assertThatThrownBy(() -> service.createBooking(request, 42L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("đã sử dụng mã ưu đãi 'NOEL30'");
     }
 
     @Test
@@ -183,7 +274,7 @@ class BookingCouponFlowTest {
                 "Khach A", "a@cinem.vn", "0900000000", null, "INVALID"
         );
 
-        assertThatThrownBy(() -> service.createBooking(request, null))
+        assertThatThrownBy(() -> service.createBooking(request, 42L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("không tồn tại hoặc đã hết hiệu lực");
     }
@@ -207,6 +298,7 @@ class BookingCouponFlowTest {
                 .isActive(true)
                 .build();
         when(couponRepository.findByCodeIgnoreCase("LASTONE")).thenReturn(Optional.of(coupon));
+        when(couponRedemptionRepository.existsByCouponIdAndUserId(9L, 42L)).thenReturn(false);
         when(couponRepository.incrementUsedCountAtomically(9L)).thenReturn(0);
 
         CreateBookingRequest request = new CreateBookingRequest(
@@ -214,7 +306,7 @@ class BookingCouponFlowTest {
                 "Khach A", "a@cinem.vn", "0900000000", null, "LASTONE"
         );
 
-        assertThatThrownBy(() -> service.createBooking(request, null))
+        assertThatThrownBy(() -> service.createBooking(request, 42L))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("đã hết lượt sử dụng");
     }
@@ -265,7 +357,7 @@ class BookingCouponFlowTest {
         fnbOrder.getOrderLines().add(FnbOrderLine.builder().fnbOrder(fnbOrder).fnbItem(combo).quantity(2).subtotalPrice(130000).build());
 
         BookingOrder pending = BookingOrder.builder()
-                .id(50L).orderCode("CNM-FAIL-1").showtime(showtime).status("PENDING_PAYMENT").totalAmount(230000).build();
+                .id(50L).orderCode("CNM-FAIL-1").couponCode("NOEL30").showtime(showtime).status("PENDING_PAYMENT").totalAmount(230000).build();
         when(bookingOrderRepository.findByOrderCodeForUpdate("CNM-FAIL-1")).thenReturn(Optional.of(pending));
         when(ticketRepository.findByBookingOrderId(50L)).thenReturn(List.of());
         when(fnbOrderRepository.findByBookingOrderId(50L)).thenReturn(Optional.of(fnbOrder));
@@ -274,6 +366,8 @@ class BookingCouponFlowTest {
 
         assertThat(fnbOrder.getFulfillmentStatus()).isEqualTo("CANCELLED");
         verify(fnbItemRepository).restoreStockAtomically(7L, 2);
+        verify(couponRepository).releaseUsedCountAtomically("NOEL30");
+        verify(couponRedemptionRepository).deleteByOrderCode("CNM-FAIL-1");
     }
 
     @Test
