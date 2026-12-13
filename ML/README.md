@@ -28,7 +28,7 @@ ML/
 ├── serving/                         # FastAPI forecast service (T3.6)
 │   ├── app.py                        # /health, /model, /heatmap, /propose
 │   ├── candidates.py                 # Candidate generation and feature join
-│   ├── optimizer.py                  # Deterministic greedy schedule optimizer
+│   ├── optimizer.py                  # CP-SAT assignment optimizer with greedy fallback
 │   ├── predictor.py                  # Model loading, prediction and factors
 │   └── queries.py                    # Read-only PostgreSQL queries
 ├── uc17/features.py                # Shared Python feature contract (T2.3)
@@ -101,6 +101,19 @@ from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and
 $env:UC17_DATABASE_URL = "postgresql://cinem_user:your_password@localhost:5433/cinem_db"
 ML\.venv\Scripts\python.exe -m uvicorn ML.serving.app:app --host 127.0.0.1 --port 8002
 ```
+
+The proposal optimizer uses OR-Tools CP-SAT by default. The solver is bounded
+by a two-second per-day limit and can be controlled without changing code:
+
+```powershell
+$env:UC17_GLOBAL_OPTIMIZER_ENABLED = "true"
+$env:UC17_GLOBAL_SOLVER_TIME_LIMIT_SECONDS = "2.0"
+```
+
+If CP-SAT is disabled, unavailable, infeasible or cannot produce a valid
+proposal, the deterministic greedy scheduler is used. The round-robin baseline
+remains a safety comparator and is selected whenever it has higher revenue on
+the same number of feasible slots.
 
 The internal service endpoints are:
 
@@ -193,9 +206,15 @@ movie is limited to `max(1, floor(N / 2))`; there is no single-movie exemption.
 The Java Apply path repeats this check against current PostgreSQL state so a
 stale proposal cannot bypass the rule.
 
-The optimizer is deterministic and greedy: it prioritizes feasible candidates by
-expected revenue and repairs movie coverage under the UC14/UC17 constraints. It
-does not claim a globally optimal schedule.
+The optimizer uses greedy only to establish the per-day slot budget. CP-SAT
+then chooses both the room/slot positions and the movie assignments from all
+valid candidates, while preserving that budget and the UC14/UC17 constraints.
+Expected revenue is the primary objective; movie coverage is a tie-break, so a
+lower-revenue movie is not forced into the schedule just to cover a movie. If
+the solver is unavailable, times out without a usable result, or produces a
+lower-revenue result, the system falls back to greedy or the round-robin safety
+comparator. This makes “global” mean global optimization over the available
+candidate positions under the greedy slot-count budget.
 
 * The local history comes from `supabase/seeds/analytics-history.sql` and is
   simulated/demo data. It validates SQL, feature construction and end-to-end

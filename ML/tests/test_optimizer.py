@@ -1,5 +1,7 @@
 from datetime import date, datetime, timedelta
+import os
 import unittest
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from ML.serving.optimizer import optimize_schedule
@@ -369,7 +371,8 @@ class Uc17OptimizerTest(unittest.TestCase):
             for movie_id, revenue in ((1, 100), (2, 90), (3, 80))
         ]
 
-        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        with patch.dict(os.environ, {"UC17_GLOBAL_OPTIMIZER_ENABLED": "false"}):
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
         movie_ids = [item["movieId"] for item in proposal["items"]]
 
         self.assertEqual(set(movie_ids), {1, 2, 3})
@@ -384,13 +387,14 @@ class Uc17OptimizerTest(unittest.TestCase):
             for movie_id, revenue in ((1, 100), (2, 90), (3, 80))
         ]
 
-        proposal = optimize_schedule(
-            WEEK_START,
-            [room(1), room(2)],
-            candidates,
-            [],
-            now=NOW,
-        )
+        with patch.dict(os.environ, {"UC17_GLOBAL_OPTIMIZER_ENABLED": "false"}):
+            proposal = optimize_schedule(
+                WEEK_START,
+                [room(1), room(2)],
+                candidates,
+                [],
+                now=NOW,
+            )
         movie_three_items = [
             item for item in proposal["items"] if item["movieId"] == 3
         ]
@@ -416,7 +420,8 @@ class Uc17OptimizerTest(unittest.TestCase):
             for movie_id in range(1, 5)
         ]
 
-        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        with patch.dict(os.environ, {"UC17_GLOBAL_OPTIMIZER_ENABLED": "false"}):
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
         day_items = [item for item in proposal["items"] if item["date"] == "2027-01-04"]
 
         self.assertEqual(
@@ -424,6 +429,95 @@ class Uc17OptimizerTest(unittest.TestCase):
             [("10:00", 1), ("14:00", 3), ("18:30", 2), ("21:30", 4)],
         )
         self.assertEqual(proposal["warnings"], [])
+
+    def test_global_optimizer_improves_repair_with_same_slots(self):
+        revenues = {
+            "10:00": {1: 100, 2: 0, 3: 0},
+            "14:00": {1: 100, 2: 0, 3: 0},
+            "18:30": {1: 0, 2: 100, 3: 99},
+            "21:30": {1: 0, 2: 50, 3: 0},
+        }
+        candidates = [
+            candidate(movie_id, slot, revenues[slot][movie_id])
+            for slot in revenues
+            for movie_id in range(1, 4)
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+
+        self.assertEqual(
+            [(item["startTime"], item["movieId"]) for item in new_items],
+            [("10:00", 1), ("14:00", 1), ("18:30", 2), ("21:30", 2)],
+        )
+        self.assertEqual(len(new_items), 4)
+        self.assertEqual(proposal["totalExpectedRevenue"], 350)
+        self.assertGreater(proposal["totalExpectedRevenue"], proposal["baselineExpectedRevenue"])
+
+    def test_global_optimizer_can_replace_greedy_slot_skeleton(self):
+        candidates = [
+            candidate(1, "10:00", 100),
+            candidate(3, "10:00", 0),
+            candidate(1, "14:00", 200),
+            candidate(3, "14:00", 0),
+            candidate(1, "18:30", 0),
+            candidate(3, "18:30", 50),
+        ]
+        existing = {
+            "showtime_id": 903,
+            "movie_id": 2,
+            "movie_title": "Locked movie",
+            "duration_minutes": 360,
+            "room_id": 1,
+            "room_name": "Room 1",
+            "room_type": "ROOM_2D",
+            "format": "2D",
+            "active_seats": 30,
+            "base_price": 90000,
+            "start_time_local": datetime(2027, 1, 4, 10, 0, tzinfo=VIETNAM_ZONE),
+            "end_time_local": datetime(2027, 1, 4, 16, 0, tzinfo=VIETNAM_ZONE),
+            "predicted_occupancy": 0.4,
+            "status": "SCHEDULED",
+        }
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room()],
+            candidates,
+            [existing],
+            now=NOW,
+        )
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+
+        self.assertEqual(len(new_items), 2)
+        self.assertEqual(
+            [(item["startTime"], item["expectedRevenue"]) for item in new_items],
+            [("16:15", 200), ("18:30", 50)],
+        )
+        self.assertEqual(proposal["totalExpectedRevenue"], 250)
+
+    def test_global_optimizer_disabled_falls_back_to_greedy(self):
+        revenues = {
+            "10:00": {1: 100, 2: 0, 3: 0},
+            "14:00": {1: 100, 2: 0, 3: 0},
+            "18:30": {1: 0, 2: 100, 3: 99},
+            "21:30": {1: 0, 2: 50, 3: 0},
+        }
+        candidates = [
+            candidate(movie_id, slot, revenues[slot][movie_id])
+            for slot in revenues
+            for movie_id in range(1, 4)
+        ]
+
+        with patch.dict(os.environ, {"UC17_GLOBAL_OPTIMIZER_ENABLED": "false"}):
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+        self.assertEqual(
+            [(item["startTime"], item["movieId"]) for item in new_items],
+            [("10:00", 1), ("14:00", 1), ("18:30", 2), ("21:30", 3)],
+        )
+        self.assertEqual(proposal["totalExpectedRevenue"], 300)
 
 
 if __name__ == "__main__":

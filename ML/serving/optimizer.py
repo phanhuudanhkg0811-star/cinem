@@ -5,10 +5,16 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 import math
+import os
 from typing import Any, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+
+try:
+    from ortools.sat.python import cp_model
+except ImportError:  # pragma: no cover - production installs requirements-serve.txt
+    cp_model = None
 
 from ML.uc17.features import TIME_SLOTS, build_features, slot_for_clock
 
@@ -77,6 +83,16 @@ def _closing_datetime(show_date: date) -> datetime:
     return datetime.combine(
         show_date + timedelta(days=1), CLOSING, tzinfo=VIETNAM_ZONE
     )
+
+
+def _minutes_from_day_start(show_date: date, value: datetime) -> int:
+    day_start = datetime.combine(show_date, time(0, 0), tzinfo=VIETNAM_ZONE)
+    return int((value - day_start).total_seconds() // 60)
+
+
+def _local_from_day_minutes(show_date: date, minutes: int) -> datetime:
+    day_start = datetime.combine(show_date, time(0, 0), tzinfo=VIETNAM_ZONE)
+    return day_start + timedelta(minutes=minutes)
 
 
 def _iso_z(value: datetime) -> str:
@@ -694,6 +710,235 @@ def _baseline_schedule(
     return baseline_records
 
 
+def _global_schedule_day(
+    show_date: date,
+    candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
+    valid_movies: Mapping[date, set[int]],
+    existing: Sequence[Mapping[str, Any]],
+    target_count: int,
+) -> tuple[list[dict[str, Any]] | None, str]:
+    """Choose both slots and movies for one day under a fixed slot budget."""
+
+    if cp_model is None:
+        return None, "solver_unavailable"
+    if target_count == 0:
+        return [], "OPTIMAL"
+
+    fixed_by_room_day = _fixed_by_room_day(existing)
+    existing_day = [
+        item for item in existing if item["start_local"].date() == show_date
+    ]
+    existing_movie_counts = defaultdict(int)
+    for item in existing_day:
+        existing_movie_counts[item["movie_id"]] += 1
+    cap = _final_state_cap(len(existing_day), target_count)
+
+    model = cp_model.CpModel()
+    variables_by_position: dict[tuple[date, int, str], list[Any]] = defaultdict(list)
+    variables_by_movie: dict[int, list[Any]] = defaultdict(list)
+    variables_by_room: dict[
+        int,
+        list[Any],
+    ] = defaultdict(list)
+    rows: list[tuple[Any, Mapping[str, Any], tuple[date, int, str], Any]] = []
+
+    opening_minutes = _minutes_from_day_start(
+        show_date,
+        datetime.combine(show_date, OPENING, tzinfo=VIETNAM_ZONE),
+    )
+    closing_minutes = _minutes_from_day_start(
+        show_date, _closing_datetime(show_date)
+    )
+
+    for position_key, pool in sorted(candidate_index.items()):
+        if position_key[0] != show_date:
+            continue
+        room_id = int(position_key[1])
+        if not pool:
+            continue
+        for candidate in pool:
+            if candidate["movie_id"] not in valid_movies.get(show_date, set()):
+                continue
+            anchor = datetime.combine(
+                show_date,
+                _slot_time(str(position_key[2])),
+                tzinfo=VIETNAM_ZONE,
+            )
+            anchor_minutes = _minutes_from_day_start(show_date, anchor)
+            if anchor_minutes < opening_minutes:
+                continue
+
+            duration = int(candidate["duration_minutes"])
+            max_start = closing_minutes - duration - int(BUFFER.total_seconds() // 60)
+            if max_start < opening_minutes:
+                continue
+
+            chosen = model.NewBoolVar(
+                f"position_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}"
+            )
+            start = model.NewIntVar(
+                opening_minutes,
+                max_start,
+                f"start_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}",
+            )
+            model.Add(start >= anchor_minutes).OnlyEnforceIf(chosen)
+            model.AddModuloEquality(0, start, 5)
+            occupancy_end = model.NewIntVar(
+                opening_minutes,
+                closing_minutes,
+                f"occupied_end_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}",
+            )
+            interval = model.NewOptionalIntervalVar(
+                start,
+                duration + int(BUFFER.total_seconds() // 60),
+                occupancy_end,
+                chosen,
+                f"interval_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}",
+            )
+            rows.append((chosen, candidate, position_key, start))
+            variables_by_position[position_key].append(chosen)
+            variables_by_movie[int(candidate["movie_id"])].append(chosen)
+            variables_by_room[room_id].append(interval)
+
+    if not rows:
+        return None, "infeasible"
+    for variables in variables_by_position.values():
+        model.Add(sum(variables) <= 1)
+    model.Add(sum(row[0] for row in rows) == target_count)
+
+    for room_id, intervals in variables_by_room.items():
+        fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
+        for block_index, block in enumerate(fixed_blocks):
+            fixed_start = _minutes_from_day_start(show_date, block["start_local"])
+            fixed_duration = _minutes_from_day_start(
+                show_date, block["end_local"]
+            ) - fixed_start
+            intervals.append(
+                model.NewIntervalVar(
+                    fixed_start,
+                    fixed_duration + int(BUFFER.total_seconds() // 60),
+                    fixed_start
+                    + fixed_duration
+                    + int(BUFFER.total_seconds() // 60),
+                    f"fixed_{room_id}_{block_index}",
+                )
+            )
+        model.AddNoOverlap(intervals)
+
+    coverage_variables: list[Any] = []
+    existing_movie_ids = set(existing_movie_counts)
+    for movie_id, variables in variables_by_movie.items():
+        remaining = max(0, cap - existing_movie_counts[movie_id])
+        model.Add(sum(variables) <= remaining)
+        if movie_id not in existing_movie_ids:
+            covered = model.NewBoolVar(f"covered_movie_{movie_id}")
+            for variable in variables:
+                model.Add(variable <= covered)
+            model.Add(covered <= sum(variables))
+            coverage_variables.append(covered)
+
+    # Revenue is primary. Coverage is only a tie-break, so a lower-revenue
+    # movie is never forced into the schedule merely because it is uncovered.
+    max_coverage = len(coverage_variables)
+    max_tie = max(1, target_count * len(rows))
+    coverage_weight = max_tie + 1
+    revenue_weight = max_coverage * coverage_weight + max_tie + 1
+    model.Maximize(
+        sum(
+            (
+                int(candidate["expected_revenue"]) * revenue_weight
+                + len(rows)
+                - row_index
+            )
+            * variable
+            for row_index, (variable, candidate, _position_key, _start)
+            in enumerate(rows)
+        )
+        + coverage_weight * sum(coverage_variables)
+    )
+
+    solver = cp_model.CpSolver()
+    try:
+        time_limit = float(
+            os.getenv("UC17_GLOBAL_SOLVER_TIME_LIMIT_SECONDS", "2.0")
+        )
+    except ValueError:
+        time_limit = 2.0
+    solver.parameters.max_time_in_seconds = max(0.1, time_limit)
+    solver.parameters.num_search_workers = 1
+    solver.parameters.random_seed = 0
+    status = solver.Solve(model)
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return None, "infeasible"
+
+    selected_records: list[dict[str, Any]] = []
+    for variable, candidate, position_key, start in rows:
+        if solver.Value(variable):
+            start_local = _local_from_day_minutes(show_date, solver.Value(start))
+            selected_records.append(
+                _make_new_record(
+                    candidate,
+                    start_local,
+                    start_local + timedelta(minutes=int(candidate["duration_minutes"])),
+                    position_key,
+                )
+            )
+
+    if len(selected_records) != target_count:
+        return None, "infeasible"
+    selected_records.sort(
+        key=lambda record: (
+            record["start_local"],
+            int(record["candidate"]["room_id"]),
+            int(record["candidate"]["movie_id"]),
+        )
+    )
+    return selected_records, "OPTIMAL" if status == cp_model.OPTIMAL else "FEASIBLE"
+
+
+def _global_schedule(
+    candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
+    valid_movies: Mapping[date, set[int]],
+    existing: Sequence[Mapping[str, Any]],
+    greedy_records: Sequence[Mapping[str, Any]],
+) -> tuple[list[dict[str, Any]] | None, str]:
+    """Solve slot and movie selection under the greedy slot-count budget."""
+
+    if os.getenv("UC17_GLOBAL_OPTIMIZER_ENABLED", "true").lower() in {
+        "0",
+        "false",
+        "no",
+    }:
+        return None, "disabled"
+    if cp_model is None:
+        return None, "solver_unavailable"
+
+    records: list[dict[str, Any]] = []
+    statuses: list[str] = []
+    target_counts: dict[date, int] = defaultdict(int)
+    for record in greedy_records:
+        target_counts[record["start_local"].date()] += 1
+    try:
+        for show_date in sorted(target_counts):
+            solved, status = _global_schedule_day(
+                show_date,
+                candidate_index,
+                valid_movies,
+                existing,
+                target_counts[show_date],
+            )
+            if solved is None:
+                return None, status
+            records.extend(solved)
+            statuses.append(status)
+    except Exception:
+        return None, "solver_error"
+
+    if not statuses or all(status == "OPTIMAL" for status in statuses):
+        return records, "OPTIMAL"
+    return records, "FEASIBLE"
+
+
 def _warning_no_history(candidates: Sequence[Mapping[str, Any]]) -> list[str]:
     by_movie: dict[int, list[Mapping[str, Any]]] = defaultdict(list)
     for candidate in candidates:
@@ -719,6 +964,10 @@ def _sort_output(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             int(item["movieId"]),
         ),
     )
+
+
+def _records_revenue(records: Sequence[Mapping[str, Any]]) -> int:
+    return sum(int(record["candidate"]["expected_revenue"]) for record in records)
 
 
 def _validate_new_records(
@@ -779,7 +1028,13 @@ def optimize_schedule(
     predictor: DemandPredictor | None = None,
     history_rows: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Return the greedy proposal, repaired coverage and round-robin baseline."""
+    """Return the best safe proposal, with global slot/movie optimization.
+
+    Greedy supplies only the per-day slot budget. CP-SAT chooses both the
+    positions and movies from all valid candidates within that budget. The
+    round-robin baseline is evaluated on the selected positions as a safety
+    comparator.
+    """
 
     week_start = _as_date(week_start)
     local_now = _now_local(now)
@@ -832,18 +1087,55 @@ def optimize_schedule(
         current_week,
     )
     _validate_new_records(week_start, greedy_records, existing, local_now)
-    baseline_records = _baseline_schedule(
+
+    global_records, _global_status = _global_schedule(
         candidate_index,
         valid_movies,
         existing,
         greedy_records,
     )
+    if global_records is not None:
+        try:
+            _validate_new_records(week_start, global_records, existing, local_now)
+        except RuntimeError:
+            global_records = None
+
+    global_usable = (
+        global_records is not None
+        and len(global_records) == len(greedy_records)
+    )
+    selected_records = global_records if global_usable else greedy_records
+    selected_revenue = _records_revenue(selected_records)
+    baseline_records = _baseline_schedule(
+        candidate_index,
+        valid_movies,
+        existing,
+        selected_records,
+    )
+    baseline_revenue = _records_revenue(baseline_records)
+    baseline_comparable = len(baseline_records) == len(selected_records)
+
+    # A valid global result should dominate greedy, but keep the explicit
+    # fallback check so a model or solver regression cannot lower revenue.
+    if _records_revenue(greedy_records) > selected_revenue:
+        selected_records = greedy_records
+        selected_revenue = _records_revenue(greedy_records)
+        baseline_records = _baseline_schedule(
+            candidate_index,
+            valid_movies,
+            existing,
+            selected_records,
+        )
+        baseline_revenue = _records_revenue(baseline_records)
+        baseline_comparable = len(baseline_records) == len(selected_records)
+    if baseline_comparable and baseline_revenue > selected_revenue:
+        selected_records = baseline_records
+        selected_revenue = baseline_revenue
 
     locked_items = [_locked_item(item) for item in existing]
-    greedy_items = [_new_item(record) for record in greedy_records]
-    baseline_items = [_new_item(record) for record in baseline_records]
-    total_expected = sum(int(item["expectedRevenue"]) for item in greedy_items)
-    baseline_expected = sum(int(item["expectedRevenue"]) for item in baseline_items)
+    selected_items = [_new_item(record) for record in selected_records]
+    baseline_expected = baseline_revenue
+    total_expected = selected_revenue
     uplift = (
         0.0
         if baseline_expected == 0
@@ -855,7 +1147,7 @@ def optimize_schedule(
     return {
         "weekStart": week_start.isoformat(),
         "modelVersion": model_version,
-        "items": _sort_output(locked_items + greedy_items),
+        "items": _sort_output(locked_items + selected_items),
         "totalExpectedRevenue": total_expected,
         "baselineExpectedRevenue": baseline_expected,
         "upliftPercent": uplift,
