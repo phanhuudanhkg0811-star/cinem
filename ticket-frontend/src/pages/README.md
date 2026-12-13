@@ -1,44 +1,41 @@
-# 📄 Route Pages (`src/pages/`)
+# Route pages (`src/pages`)
 
-Contains route-level container components bound to application URLs.
-
----
-
-## 📂 Subdirectory Architecture:
+Pages are route-level components. They are split by user journey and match the
+routes declared in `src/routes/AppRoutes.jsx`.
 
 ```
 src/pages/
-├── customer/            # Customer web portal screens
-├── admin/               # Theater administration and backoffice screens
-├── pos/                 # Counter point-of-sale & Gate check-in screens
-└── auth/                # Identity and credentials screens
+├── auth/
+├── customer/
+├── admin/
+└── staff/
 ```
 
----
+## Customer pages
 
-### 1. `customer/` (Customer Experience)
-* `HomePage.jsx`: Hero Banner Carousel, Film Strip date selector, Now Showing / Coming Soon movie catalogs.
-* `MovieDetailPage.jsx`: Full movie synopsis, age rating badge, trailer modal, and AI Review Summary card.
-* `BookingSeatPage.jsx`: 2D interactive curved seat matrix with real-time selection and countdown timer.
-* `CheckoutPage.jsx`: Concession F&B add-ons, member discount vouchers, payment gateway selector (VNPAY, MoMo, VietQR, Mock).
-* `PaymentCallbackPage.jsx`: Return URL handling gateway redirect responses and verifying transaction state.
-* `ETicketPage.jsx`: Confirmed booking pass displaying encrypted HMAC-SHA256 signed QR code and PDF download button.
-* `BookingHistoryPage.jsx`: Customer booking ledger ordered from newest to oldest.
-* `LoyaltyMemberPage.jsx`: Membership tier badge (Silver, Gold, Platinum), accrued points, and concession voucher redemption.
+- `HomePage.jsx`, `MoviesPage.jsx`, and `MovieDetailPage.jsx`: discovery and
+  movie details.
+- `SeatSelectionPage.jsx`: showtime seat map and seat-lock flow.
+- `FnbSelectionPage.jsx`: concession selection after seats are selected.
+- `PaymentCallbackPage.jsx` and `MockPaymentPage.jsx`: payment return and local
+  mock-payment flows.
+- `BookingHistoryPage.jsx` and `MemberProfilePage.jsx`: ticket history and
+  membership profile.
 
-### 2. `admin/` (Theater Operations & Executive)
-* `DashboardPage.jsx`: KPI metric cards (gross revenue, tickets sold, average occupancy) and AI operational insights.
-* `MovieManagePage.jsx`: Movie catalog table, creation/editing modals, genre tags, and screening status lifecycle.
-* `RoomManagePage.jsx`: Auditorium manager (2D, 3D, IMAX) with interactive seat layout designer.
-* `ShowtimeSchedulePage.jsx`: Room-by-room calendar scheduler with automated collision detection (< 300ms) and 15m turnaround buffer.
-* `PricingRulePage.jsx`: Flexible price matrix editor (base tariffs, peak hours, weekends, holidays, member discounts).
-* `UserManagePage.jsx`: User account administration, role assignment (RBAC), and session eviction.
+## Admin pages
 
-### 3. `pos/` (On-Site Staff Portals)
-* `CounterPosPage.jsx`: Fast touch-screen POS interface for walk-in counter F&B sales and online pre-order pickups.
-* `GateCheckinPage.jsx`: Camera-based QR ticket scanner verifying cryptographic signatures in under 1 second.
+`AdminDashboardPage`, `AdminMoviesPage`, `AdminGenresPage`, `AdminRoomsPage`,
+`AdminShowtimesPage`, `AdminPricingRulesPage`, `AdminPromotionsPage`,
+`AdminLandingPage`, and `AdminUsersPage` cover analytics, catalog, rooms,
+showtimes, pricing, promotions, landing content, and RBAC user management.
+`AdminShowtimesPage` contains the UC17 optimization panel.
 
-### 4. `auth/` (Authentication)
-* `LoginPage.jsx`: Sign-in portal supporting Customer, Staff, and Administrator credentials.
-* `RegisterPage.jsx`: Customer account onboarding with client-side validation.
-* `ForgotPasswordPage.jsx`: Password recovery workflow using email OTP verification.
+## Staff and auth pages
+
+- `StaffCheckinPage.jsx` handles QR ticket check-in.
+- `StaffFnbPage.jsx` handles staff F&B lookup and fulfillment.
+- `LoginPage.jsx`, `RegisterPage.jsx`, and `ForgotPasswordPage.jsx` implement
+  customer authentication; `AdminLoginPage.jsx` is the admin entry page.
+
+There is no `pos/` page directory in the current frontend. POS behavior is
+represented by the `staff/` pages and the corresponding backend POS module.
