@@ -72,6 +72,7 @@ function deferred() {
 describe('ShowtimeOptimizationPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
     getModelInfo.mockResolvedValue({ ready: true, version: '2026-12-08', maeTest: 0.05, maeBaseline: 0.1 })
     getHeatmap.mockResolvedValue({ cells: [] })
     getScheduleProposal.mockResolvedValue(proposal)
@@ -89,6 +90,18 @@ describe('ShowtimeOptimizationPanel', () => {
     expect(screen.getByText('Suất đề xuất')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /Chọn Suất đề xuất/ })).toBeChecked()
     expect(screen.queryByRole('checkbox', { name: /Chọn Suất đã có/ })).not.toBeInTheDocument()
+  })
+
+  it('restores a proposal after remounting the panel', async () => {
+    const firstRender = render(<ShowtimeOptimizationPanel />)
+    fireEvent.click(screen.getByRole('button'))
+    await waitFor(() => expect(screen.getAllByRole('heading').length).toBeGreaterThan(1))
+    firstRender.unmount()
+
+    render(<ShowtimeOptimizationPanel />)
+
+    await waitFor(() => expect(screen.getAllByRole('heading').length).toBeGreaterThan(1))
+    expect(getScheduleProposal).toHaveBeenCalledTimes(1)
   })
 
   it('rejects a proposal response for a different week', async () => {
