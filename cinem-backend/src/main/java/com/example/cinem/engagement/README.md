@@ -1,38 +1,32 @@
-# 🤖 Customer Engagement & AI Bounded Context (`com.example.cinem.engagement`)
+# Customer engagement bounded context
 
-Covers **UC06: Chat with CinemBot (RAG Chatbot)**, **UC07: Read AI Review Summary**, **UC09: Write Verified Review**, and **UC10: Manage Membership & Points**.
+Package `com.example.cinem.engagement` implements reviews, AI review-summary
+support, and loyalty/membership behavior for UC07, UC09, and UC10. CinemBot
+transport is deliberately kept in the separate top-level `bot` package; its
+retrieval implementation lives in `RAG/`.
 
----
+## Controllers and paths
 
-## 📂 Subpackages & Core Classes:
+- `MovieReviewController` -> `/api/v1/movies/{movieId}/reviews`: paged review
+  reads, review eligibility, AI summary, and verified review submission.
+- `LoyaltyController` -> `/api/v1/loyalty`: current profile and reward
+  redemption.
 
-* **`controller/`**:
-  * `BotController.java`: Mapped under `/api/v1/bot`:
-    * `POST /chat`: Dispatches a prompt to the RAG service and returns the normalized answer payload.
-  * `MovieReviewController.java`: Mapped under `/api/v1/movies/{movieId}/reviews`:
-    * `GET /`: Verified customer reviews with pagination.
-    * `GET /eligibility`: Returns whether the signed-in customer may review the movie.
-    * `GET /ai-summary`: Spoiler-free AI summary (pros, cons, consensus).
-    * `POST /`: Submits review gated by ticket ownership verification.
-  * `LoyaltyPointController.java`: Mapped under `/api/v1/loyalty`:
-    * `GET /me`: Current points balance and tier (Silver, Gold, Platinum).
-    * `POST /redeem`: Redeems points for concession vouchers.
-* **`service/`** & **`service/impl/`**:
-  * `CinemBotRagService.java`: Relays the question to the Python RAG service, which creates the query embedding, searches the PostgreSQL pgvector HNSW store, and returns a grounded Google Gemini answer (`temperature = 0.2`).
-  * `GeminiClientService.java`: Google Gemini REST client / SDK integration.
-  * `MovieReviewService.java`: Manages reviews and profanity filtering.
-  * `ReviewAiSummaryService.java`: Generates or reads the cached review summary on demand; Gemini is optional and the local aggregation fallback keeps the endpoint usable.
-  * `LoyaltyPointService.java`: Accrues 5% transaction points and handles atomic redemption ledgers.
-* **`repository/`**:
-  * `KnowledgeDocumentRepository.java`, `KnowledgeEmbeddingRepository.java`.
-  * `ChatSessionRepository.java`, `ChatMessageRepository.java`.
-  * `MovieReviewRepository.java`, `ReviewAiSummaryRepository.java`.
-  * `LoyaltyAccountRepository.java`, `LoyaltyTransactionRepository.java`.
-* **`entity/`**:
-  * `KnowledgeDocument.java`, `KnowledgeEmbedding.java`.
-  * `ChatSession.java`, `ChatMessage.java`.
-  * `MovieReview.java`, `ReviewAiSummary.java`.
-  * `LoyaltyAccount.java`, `LoyaltyTransaction.java`.
-* **`dto/`** (Java 21 Records):
-  * `BotChatRequest.java`, `BotChatResponse.java`, `CreateReviewRequest.java`, `ReviewAiSummaryDTO.java`, `LoyaltyProfileResponseDTO.java`, `RedeemRewardRequestDTO.java`.
+`com.example.cinem.bot.controller.BotController` exposes UC06 at
+`/api/v1/bot/chat` and delegates to the RAG service; it is documented in the
+backend module README rather than being claimed as an engagement controller.
 
+## Implementation structure
+
+- `MovieReviewService` owns ticket-ownership eligibility, review persistence,
+  and profanity filtering.
+- `ReviewAiSummaryService` serves cached/generated summaries and has a local
+  aggregation fallback when Gemini is unavailable.
+- `LoyaltyService` owns points, tiers, transaction ledgers, and reward
+  redemption.
+- Repositories and entities cover reviews, summaries, loyalty accounts, and
+  loyalty transactions. DTOs include `MovieReviewsResponseDTO`,
+  `ReviewAiSummaryDTO`, `LoyaltyProfileResponseDTO`, and the reward request/
+  response records.
+
+The frontend counterparts are `reviewService.js` and `loyaltyService.js`.

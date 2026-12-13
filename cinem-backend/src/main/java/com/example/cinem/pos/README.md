@@ -1,23 +1,27 @@
-# 🍿 Point of Sale Bounded Context (`com.example.cinem.pos`)
+# Point-of-sale bounded context
 
-Covers **UC16: Manage F&B POS** (Concession counter operations and inventory management).
+Package `com.example.cinem.pos` implements UC16 customer F&B ordering and staff
+F&B pickup/fulfillment. The current implementation is an order and handover
+workflow; it is not a separate cash-register inventory application.
 
----
+## Controllers and paths
 
-## 📂 Subpackages & Core Classes:
+- `FnbController` -> `/api/v1/fnb`: available items, coupons, coupon
+  validation, customer/guest order creation and lookup, and the signed-in
+  customer's order history.
+- `StaffFnbController` -> `/api/v1/staff/fnb` (staff role): order lookup,
+  fulfillment, and paged handover history.
 
-* **`controller/`**:
-  * `FnbPosController.java`: Mapped under `/api/v1/pos/fnb`:
-    * `GET /menu`: Active concession menu (popcorn, soft drinks, combo packages).
-    * `POST /orders`: Direct counter point-of-sale checkout (cash or card) for walk-in patrons.
-    * `PATCH /items/{id}/stock`: Inventory stock adjustments and audit updates.
-* **`service/`** & **`service/impl/`**:
-  * `FnbPosService.java`: Counter order processing, stock deduction, and receipt generation.
-  * `InventoryService.java`: Concession inventory tracking with optimistic locking (`@Version`) and low-stock threshold alerting.
-* **`repository/`**:
-  * `FnbItemRepository.java`, `FnbOrderRepository.java`, `FnbOrderLineRepository.java`.
-* **`entity/`**:
-  * `FnbItem.java`, `FnbOrder.java`, `FnbOrderLine.java`.
-* **`dto/`** (Java 21 Records):
-  * `FnbItemDTO.java`, `PosOrderRequest.java`, `PosOrderResponseDTO.java`.
+## Implementation structure
 
+- `FnbService`/`FnbServiceImpl` owns customer order validation and persistence.
+- `StaffFnbService`/`StaffFnbServiceImpl` owns staff lookup and fulfillment.
+- `FnbItem`, `FnbOrder`, and `FnbOrderLine` are the persistence entities;
+  `FnbItemRepository`, `FnbOrderRepository`, and `FnbOrderLineRepository` are
+  their repositories.
+- DTOs include `FnbItemResponse`, `FnbOrderResponse`, `CouponResponse`,
+  `FnbPickupDTO`, and the request records used by the controllers.
+
+The frontend counterparts are `fnbService.js` and `staffFnbService.js`; the
+pages are under `ticket-frontend/src/pages/customer` and `.../staff`, not a
+frontend `pos/` directory.

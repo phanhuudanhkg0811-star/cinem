@@ -1,7 +1,8 @@
 # 📈 Revenue Optimization & Analytics Bounded Context (`com.example.cinem.revenue`)
 
-Covers **UC13: Manage Flexible Pricing**, **UC17 (AI Showtime Optimization)** and
-**UC18 (Dashboard): Executive Analytics Dashboard**. The UC17 Phase 3
+Covers **UC13: Manage Flexible Pricing**, **UC17 (AI Showtime Optimization)**,
+**UC18 (Dashboard): Executive Analytics Dashboard**, and **UC19: Manage
+Promotions**. The UC17 Phase 3
 implementation is split between the Spring Boot backend and a separate FastAPI
 forecast service; its public contract is documented below.
 
@@ -18,6 +19,10 @@ forecast service; its public contract is documented below.
     * `POST /estimate`: Real-time ticket tariff preview calculator.
   * `AnalyticsDashboardController.java`: Mapped under `/api/v1/admin/analytics` (ADMIN only, `@PreAuthAdmin`):
     * `GET /dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD`: Revenue dashboard (see contract below).
+  * `PromotionController.java`: Mapped under `/api/v1/admin/promotions` for
+    promotion listing, creation, updates, activation, and deactivation (UC19).
+  * `PublicPromotionController.java` and `PublicPricingController.java`: Public
+    landing-promotion and price-quote reads used by customer flows.
 * **`service/`** & **`service/impl/`**:
   * `PricingCalculationService.java`: Computes final seat price:  
     $$\text{Price} = \text{round}_{1000}\big(\text{ShowtimeBase} + (\text{SeatPrice}_{\text{table}} - \text{StandardPrice}_{\text{table}}) + \sum\text{Surcharges} - \text{Discount}\big)$$
