@@ -8,7 +8,7 @@ export default function PaymentCallbackPage() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [status, setStatus] = useState('verifying') // 'verifying' | 'success' | 'failed'
+  const [status, setStatus] = useState('verifying') // 'verifying' | 'success' | 'failed' | 'unknown'
   const [result, setResult] = useState(null)
   const [booking, setBooking] = useState(null)
   const [errorMessage, setErrorMessage] = useState('')
@@ -35,11 +35,11 @@ export default function PaymentCallbackPage() {
             setStatus('failed')
             setErrorMessage(res.message || 'Giao dịch không thành công hoặc đã bị hủy.')
           }
-        } catch (err) {
+        } catch {
           if (!isMounted) return
-          console.error('Failed to verify VNPAY callback:', err)
-          setStatus('failed')
-          setErrorMessage(err.response?.data?.message || err.message || 'Lỗi xác thực giao dịch từ cổng thanh toán.')
+          setStatus('unknown')
+          setResult({ orderCode: searchParams.get('vnp_TxnRef') })
+          setErrorMessage('Chưa tải được trạng thái giao dịch. Hãy tra cứu đơn trước khi đặt lại.')
         }
         return
       }
@@ -52,7 +52,7 @@ export default function PaymentCallbackPage() {
 
       if (mockSuccess === 'true' && orderCode) {
         const stateBooking = location.state?.booking || null
-        if (stateBooking) {
+        if (stateBooking?.orderCode === orderCode && stateBooking.status === 'PAID') {
           setBooking(stateBooking)
           setResult({
             orderCode,
@@ -69,28 +69,28 @@ export default function PaymentCallbackPage() {
         try {
           const bookingData = await ticketingService.getBookingByCode(orderCode)
           if (!isMounted) return
+          if (bookingData?.status !== 'PAID') {
+            const failed = ['PAYMENT_FAILED', 'CANCELLED'].includes(bookingData?.status)
+            setResult({ orderCode })
+            setStatus(failed ? 'failed' : 'unknown')
+            setErrorMessage(failed ? 'Đơn đã hủy hoặc thanh toán không thành công.' : 'Đơn chưa được xác nhận thanh toán.')
+            return
+          }
           setBooking(bookingData)
           setResult({
             orderCode,
             success: true,
             paymentChannel: channelLabel,
-            amount: bookingData?.totalAmount || 0,
+            amount: bookingData.totalAmount || 0,
             transactionId: `${channelParam}-SANDBOX`
           })
           setStatus('success')
           window.dispatchEvent(new Event('cinem:loyalty_updated'))
-        } catch (err) {
+        } catch {
           if (!isMounted) return
-          console.warn('Could not fetch booking record for mock:', err)
-          setResult({
-            orderCode,
-            success: true,
-            paymentChannel: channelLabel,
-            amount: 0,
-            transactionId: `${channelParam}-SANDBOX`
-          })
-          setStatus('success')
-          window.dispatchEvent(new Event('cinem:loyalty_updated'))
+          setResult({ orderCode })
+          setStatus('unknown')
+          setErrorMessage('Chưa tải được trạng thái đơn. Khách vãng lai có thể tra cứu bằng mã đơn và thông tin liên hệ đã nhập.')
         }
         return
       }
@@ -207,7 +207,7 @@ export default function PaymentCallbackPage() {
                   Thanh toán thành công!
                 </h2>
                 <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, margin: 0 }}>
-                  Giao dịch đã được ghi nhận. Vé điện tử đã sẵn sàng trong tài khoản và email của bạn.
+                  Giao dịch đã được ghi nhận. Bạn có thể xem vé điện tử bên dưới hoặc tra cứu lại bằng mã đơn.
                 </p>
               </div>
 
@@ -260,7 +260,7 @@ export default function PaymentCallbackPage() {
                     <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px dashed rgba(229, 169, 60, 0.2)', fontSize: 13 }}>
                       <div>Phim: <strong>{booking.movieTitle}</strong></div>
                       <div style={{ marginTop: 2, color: 'var(--muted, #8b8d99)' }}>
-                        Phòng: <strong>{booking.roomName}</strong> &bull; Suất: <strong>{new Date(booking.showtimeStart).toLocaleString('vi-VN')}</strong>
+                        Phòng: <strong>{booking.roomName}</strong> &bull; Suất: <strong>{(booking.startTime || booking.showtimeStart) ? new Date(booking.startTime || booking.showtimeStart).toLocaleString('vi-VN') : 'Chưa có giờ chiếu'}</strong>
                       </div>
                       {booking.tickets && booking.tickets.length > 0 && (
                         <div style={{ marginTop: 4 }}>
@@ -372,6 +372,15 @@ export default function PaymentCallbackPage() {
                   </button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {status === 'unknown' && (
+            <div role="status" style={{ padding: '28px 24px', textAlign: 'left' }}>
+              <h2>Chưa xác nhận được thanh toán</h2>
+              <p>{errorMessage}</p>
+              {result?.orderCode && <p>Mã đơn hàng: <strong>{result.orderCode}</strong></p>}
+              <Link to="/my-tickets" className="btn btn-gold">Tra cứu trạng thái đơn</Link>
             </div>
           )}
 

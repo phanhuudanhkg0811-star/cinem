@@ -1,10 +1,9 @@
 package com.example.cinem.notification.service.impl;
 
+import com.example.cinem.notification.dto.BookingTicketEmail;
 import com.example.cinem.notification.service.EmailService;
 import com.example.cinem.pos.entity.FnbOrder;
 import com.example.cinem.pos.entity.FnbOrderLine;
-import com.example.cinem.ticketing.entity.BookingOrder;
-import com.example.cinem.ticketing.entity.Ticket;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +18,6 @@ import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -34,7 +32,9 @@ public class EmailServiceImpl implements EmailService {
     @Value("${cinem.mail.sender-name:Cinem Luxe Cinema}")
     private String senderName;
 
-    private static final NumberFormat CURRENCY_FORMAT = NumberFormat.getInstance(new Locale("vi", "VN"));
+    private static String formatCurrency(Integer amount) {
+        return NumberFormat.getInstance(Locale.forLanguageTag("vi-VN")).format(amount == null ? 0 : amount);
+    }
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
@@ -72,24 +72,12 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
-    @Async
-    public void sendBookingTicketEmail(BookingOrder order, List<Ticket> tickets) {
-        if (order == null) return;
-
-        String recipientEmail = order.getGuestEmail();
-        if (recipientEmail == null || recipientEmail.isBlank()) {
-            log.info("No recipient email found for BookingOrder #{}, skipping email dispatch", order.getOrderCode());
+    public void sendBookingTicketEmail(BookingTicketEmail email) {
+        if (email.recipient() == null || email.recipient().isBlank()) {
             return;
         }
-
-        String movieTitle = order.getShowtime() != null && order.getShowtime().getMovie() != null
-                ? order.getShowtime().getMovie().getTitle()
-                : "Phim Chiếu Rạp";
-
-        String subject = "[Cinem Luxe] Vé xem phim điện tử #" + order.getOrderCode() + " - " + movieTitle;
-        String htmlContent = buildBookingTicketHtml(order, tickets, movieTitle);
-
-        dispatchEmail(recipientEmail, subject, htmlContent, "BookingOrder #" + order.getOrderCode());
+        String subject = "[Cinem Luxe] Vé xem phim điện tử #" + email.orderCode() + " - " + email.movieTitle();
+        dispatchEmail(email.recipient(), subject, buildBookingTicketHtml(email), "BookingOrder #" + email.orderCode());
     }
 
     private void dispatchEmail(String recipient, String subject, String htmlContent, String reference) {
@@ -134,7 +122,7 @@ public class EmailServiceImpl implements EmailService {
                         <td style="padding: 12px 0; color: #9ca3af; text-align: center; font-size: 14px;">x%d</td>
                         <td style="padding: 12px 0; color: #f59e0b; text-align: right; font-size: 14px; font-weight: 600;">%s đ</td>
                     </tr>
-                    """, escapeHtml(itemName), qty, CURRENCY_FORMAT.format(subtotal)));
+                    """, escapeHtml(itemName), qty, formatCurrency(subtotal)));
             }
         }
 
@@ -145,10 +133,10 @@ public class EmailServiceImpl implements EmailService {
                     <td colspan="2" style="padding: 8px 0; color: #10b981; font-size: 14px;">Giảm giá voucher:</td>
                     <td style="padding: 8px 0; color: #10b981; text-align: right; font-size: 14px; font-weight: 600;">-%s đ</td>
                 </tr>
-                """, CURRENCY_FORMAT.format(order.getDiscountAmount()));
+                """, formatCurrency(order.getDiscountAmount()));
         }
 
-        String totalVnd = CURRENCY_FORMAT.format(order.getTotalAmount() != null ? order.getTotalAmount() : 0);
+        String totalVnd = formatCurrency(order.getTotalAmount() != null ? order.getTotalAmount() : 0);
         String createdAtStr = TIME_FORMATTER.format(order.getCreatedAt() != null ? order.getCreatedAt() : Instant.now());
 
         return String.format("""
@@ -226,24 +214,18 @@ public class EmailServiceImpl implements EmailService {
         );
     }
 
-    private String buildBookingTicketHtml(BookingOrder order, List<Ticket> tickets, String movieTitle) {
-        String roomName = order.getShowtime() != null && order.getShowtime().getRoom() != null
-                ? order.getShowtime().getRoom().getName()
-                : "Phòng Chiếu Tiêu Chuẩn";
-        String roomType = order.getShowtime() != null && order.getShowtime().getRoom() != null
-                ? order.getShowtime().getRoom().getRoomType()
-                : "2D";
-        String startTimeStr = order.getShowtime() != null && order.getShowtime().getStartTime() != null
-                ? TIME_FORMATTER.format(order.getShowtime().getStartTime())
-                : TIME_FORMATTER.format(Instant.now());
+    private String buildBookingTicketHtml(BookingTicketEmail email) {
+        String startTimeStr = email.showtimeStart() != null
+                ? TIME_FORMATTER.format(email.showtimeStart())
+                : "Chưa có giờ chiếu";
 
         StringBuilder seatCodes = new StringBuilder();
         StringBuilder ticketsList = new StringBuilder();
 
-        if (tickets != null && !tickets.isEmpty()) {
-            for (Ticket t : tickets) {
+        if (!email.tickets().isEmpty()) {
+            for (BookingTicketEmail.SeatTicket t : email.tickets()) {
                 if (!seatCodes.isEmpty()) seatCodes.append(", ");
-                seatCodes.append(t.getSeatCode());
+                seatCodes.append(t.seatCode());
 
                 ticketsList.append(String.format("""
                     <div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #232d42; font-size: 14px;">
@@ -254,14 +236,14 @@ public class EmailServiceImpl implements EmailService {
                         <span style="color: #f3f4f6; font-weight: 600;">%s đ</span>
                     </div>
                     """,
-                    escapeHtml(t.getSeatCode()),
-                    escapeHtml(t.getTicketCode()),
-                    CURRENCY_FORMAT.format(t.getUnitPrice() != null ? t.getUnitPrice() : 0)
+                    escapeHtml(t.seatCode()),
+                    escapeHtml(t.ticketCode()),
+                    formatCurrency(t.unitPrice())
                 ));
             }
         }
 
-        String totalVnd = CURRENCY_FORMAT.format(order.getTotalAmount() != null ? order.getTotalAmount() : 0);
+        String totalVnd = formatCurrency(email.totalAmount());
 
         return String.format("""
             <!DOCTYPE html>
@@ -328,14 +310,14 @@ public class EmailServiceImpl implements EmailService {
             </body>
             </html>
             """,
-            escapeHtml(roomType),
-            escapeHtml(movieTitle),
-            escapeHtml(roomType),
-            escapeHtml(roomName),
+            escapeHtml(email.roomType()),
+            escapeHtml(email.movieTitle()),
+            escapeHtml(email.roomType()),
+            escapeHtml(email.roomName()),
             startTimeStr,
-            tickets != null ? tickets.size() : 0,
+            email.tickets().size(),
             escapeHtml(seatCodes.toString()),
-            order.getOrderCode(),
+            escapeHtml(email.orderCode()),
             ticketsList,
             totalVnd
         );

@@ -25,6 +25,8 @@ export function FnbSelectionPage() {
   const lockExpiresAt = location.state?.lockExpiresAt || null
 
   const [seatMap, setSeatMap] = useState(initialSeatMap)
+  const [seatMapError, setSeatMapError] = useState(false)
+  const [seatMapRetry, setSeatMapRetry] = useState(0)
   const [fnbItems, setFnbItems] = useState([])
   const [cart, setCart] = useState({}) // { [itemId]: qty }
   const [selectedCategory, setSelectedCategory] = useState('ALL') // 'ALL' | 'COMBO' | 'POPCORN' | 'DRINK'
@@ -69,13 +71,22 @@ export function FnbSelectionPage() {
       return
     }
 
-    if (!seatMap) {
-      ticketingService
-        .getShowtimeSeatMap(showtimeId)
-        .then((data) => setSeatMap(data))
-        .catch((err) => console.error('Failed to load showtime info:', err))
-    }
-  }, [showtimeId, seatMap, navigate])
+    if (seatMap) return
+
+    let active = true
+    ticketingService
+      .getShowtimeSeatMap(showtimeId)
+      .then((data) => {
+        if (active) {
+          setSeatMap(data)
+          setSeatMapError(false)
+        }
+      })
+      .catch(() => {
+        if (active) setSeatMapError(true)
+      })
+    return () => { active = false }
+  }, [showtimeId, seatMap, navigate, seatMapRetry])
 
   // Load available active coupons for logged-in members
   useEffect(() => {
@@ -486,6 +497,15 @@ export function FnbSelectionPage() {
       <main style={{ flex: 1, padding: '32px 0 100px' }}>
         <div className="wrap" style={{ maxWidth: 1200, margin: '0 auto' }}>
           {/* Check if user navigated without selecting seats */}
+          {seatMapError && (
+            <div className="state-box" role="alert">
+              <strong>Không tải được thông tin suất chiếu</strong>
+              <p>Kiểm tra kết nối rồi thử lại.</p>
+              <button className="btn btn-ghost" type="button" onClick={() => setSeatMapRetry((value) => value + 1)}>
+                Thử lại
+              </button>
+            </div>
+          )}
           {selectedSeats.length === 0 ? (
             <div
               style={{

@@ -1,33 +1,23 @@
 import { apiClient, setAccessToken, clearAuthTokens } from '../api/client'
+import { clearStoredAdminSession, writeAdminSession } from './adminSessionStorage'
 
 export const authService = {
   /**
    * Log in with Email and Password
    * Backend sets HttpOnly cookie for refreshToken
-   * @param {{ email: string, password: string }} credentials
+   * @param {{ email: string, password: string, rememberMe?: boolean }} credentials
    */
-  async login({ email, password }) {
+  async login({ email, password, rememberMe = true }) {
     const response = await apiClient.post('/v1/auth/login', {
       email: email.trim().toLowerCase(),
-      password
+      password,
+      rememberMe
     })
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (data.user?.role === 'ROLE_ADMIN') {
-        try {
-          localStorage.setItem(
-            'cinem_admin_session',
-            JSON.stringify({
-              accessToken: data.accessToken,
-              refreshToken: data.refreshToken,
-              user: data.user
-            })
-          )
-        } catch {
-          // ignore
-        }
-      }
+      if (data.user?.role === 'ROLE_ADMIN') writeAdminSession(data, rememberMe)
+      else clearStoredAdminSession()
     }
     return data
   },
@@ -52,20 +42,8 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (data.user?.role === 'ROLE_ADMIN') {
-        try {
-          localStorage.setItem(
-            'cinem_admin_session',
-            JSON.stringify({
-              accessToken: data.accessToken,
-              refreshToken: data.refreshToken,
-              user: data.user
-            })
-          )
-        } catch {
-          // ignore
-        }
-      }
+      if (data.user?.role === 'ROLE_ADMIN') writeAdminSession(data)
+      else clearStoredAdminSession()
     }
     return data
   },
@@ -80,20 +58,8 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (data.user?.role === 'ROLE_ADMIN') {
-        try {
-          localStorage.setItem(
-            'cinem_admin_session',
-            JSON.stringify({
-              accessToken: data.accessToken,
-              refreshToken: data.refreshToken,
-              user: data.user
-            })
-          )
-        } catch {
-          // ignore
-        }
-      }
+      if (data.user?.role === 'ROLE_ADMIN') writeAdminSession(data)
+      else clearStoredAdminSession()
     }
     return data
   },
@@ -123,20 +89,6 @@ export const authService = {
     const data = response.data?.data
     if (data?.accessToken) {
       setAccessToken(data.accessToken)
-      if (data.user?.role === 'ROLE_ADMIN') {
-        try {
-          localStorage.setItem(
-            'cinem_admin_session',
-            JSON.stringify({
-              accessToken: data.accessToken,
-              refreshToken: data.refreshToken,
-              user: data.user
-            })
-          )
-        } catch {
-          // ignore
-        }
-      }
     }
     return data
   },
@@ -151,11 +103,7 @@ export const authService = {
       console.warn('Lỗi khi gọi logout server, tiếp tục xóa client:', err)
     } finally {
       clearAuthTokens()
-      try {
-        localStorage.removeItem('cinem_admin_session')
-      } catch {
-        // ignore
-      }
+      clearStoredAdminSession()
     }
   }
 }

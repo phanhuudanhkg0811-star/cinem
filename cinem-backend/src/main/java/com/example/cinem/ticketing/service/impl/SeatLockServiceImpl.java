@@ -27,6 +27,25 @@ import java.util.stream.Collectors;
 @Slf4j
 public class SeatLockServiceImpl implements SeatLockService {
 
+    // Ownership and the exact expiry are read atomically, so an expired lock that
+    // another client has just acquired never contributes its deadline.
+    private static final DefaultRedisScript<Long> OWNED_LOCK_EXPIRY_SCRIPT = new DefaultRedisScript<>("""
+            local earliest = nil
+            for i = 1, #KEYS do
+                if redis.call('GET', KEYS[i]) ~= ARGV[1] then
+                    return 0
+                end
+                local expiry = redis.call('PEXPIRETIME', KEYS[i])
+                if expiry <= 0 then
+                    return 0
+                end
+                if not earliest or expiry < earliest then
+                    earliest = expiry
+                end
+            end
+            return earliest or 0
+            """, Long.class);
+
     private final StringRedisTemplate stringRedisTemplate;
     private final ShowtimeRepository showtimeRepository;
     private final PhysicalSeatRepository physicalSeatRepository;
@@ -202,6 +221,16 @@ public class SeatLockServiceImpl implements SeatLockService {
         }
 
         return activeLocks;
+    }
+
+    @Override
+    public Instant getOwnedLockExpiry(Long showtimeId, List<Long> seatIds, String clientToken) {
+        if (clientToken == null || clientToken.isBlank() || seatIds == null || seatIds.isEmpty()) {
+            return null;
+        }
+        List<String> keys = seatIds.stream().map(seatId -> buildSeatLockKey(showtimeId, seatId)).toList();
+        Long expiry = stringRedisTemplate.execute(OWNED_LOCK_EXPIRY_SCRIPT, keys, clientToken);
+        return expiry != null && expiry > 0 ? Instant.ofEpochMilli(expiry) : null;
     }
 
     @Override

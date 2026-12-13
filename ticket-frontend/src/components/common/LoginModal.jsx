@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icons'
 import { useAuth } from '../../hooks/useAuth'
+import { authErrorMessage, isAuthEmail } from '../../utils/authForm'
 
 export function LoginModal({ isOpen, onClose, onSuccess }) {
   const { login } = useAuth()
@@ -19,6 +20,11 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
       return
     }
 
+    if (!isAuthEmail(email)) {
+      setErrorMsg('Email không đúng định dạng.')
+      return
+    }
+
     setIsLoading(true)
     setErrorMsg('')
 
@@ -27,8 +33,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
       if (onSuccess) onSuccess()
       onClose()
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Email hoặc mật khẩu không chính xác.'
-      setErrorMsg(msg)
+      setErrorMsg(authErrorMessage(err, 'Email hoặc mật khẩu không chính xác.'))
     } finally {
       setIsLoading(false)
     }
@@ -51,7 +56,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
         <h3>Đăng nhập</h3>
 
         {errorMsg && (
-          <div
+          <div role="alert"
             style={{
               padding: '8px 12px',
               borderRadius: 8,
@@ -66,7 +71,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
           </div>
         )}
 
-        <form className="form" onSubmit={handleSubmit}>
+        <form className="form" onSubmit={handleSubmit} noValidate>
           <label className="sr" htmlFor="liEmail">
             Email
           </label>

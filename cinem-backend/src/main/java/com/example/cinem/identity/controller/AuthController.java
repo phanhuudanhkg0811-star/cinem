@@ -50,7 +50,7 @@ public class AuthController {
             HttpServletRequest httpRequest) {
         rateLimiterService.checkLoginLimit(httpRequest);
         AuthResponse response = authenticationService.login(request);
-        ResponseCookie cookie = createRefreshTokenCookie(response.refreshToken());
+        ResponseCookie cookie = createRefreshTokenCookie(response.refreshToken(), request.shouldRemember());
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
@@ -81,7 +81,7 @@ public class AuthController {
         }
 
         JwtTokenPair tokenPair = authenticationService.refreshToken(new RefreshTokenRequest(token));
-        ResponseCookie cookie = createRefreshTokenCookie(tokenPair.refreshToken());
+        ResponseCookie cookie = createRefreshTokenCookie(tokenPair.refreshToken(), tokenPair.rememberMe());
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
@@ -126,11 +126,15 @@ public class AuthController {
     }
 
     private ResponseCookie createRefreshTokenCookie(String refreshToken) {
+        return createRefreshTokenCookie(refreshToken, true);
+    }
+
+    private ResponseCookie createRefreshTokenCookie(String refreshToken, boolean rememberMe) {
         return ResponseCookie.from(REFRESH_TOKEN_COOKIE_NAME, refreshToken)
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .path("/api/v1/auth")
-                .maxAge(refreshTokenExpirationMs / 1000)
+                .maxAge(rememberMe ? refreshTokenExpirationMs / 1000 : -1)
                 .sameSite("Lax")
                 .build();
     }

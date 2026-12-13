@@ -75,6 +75,23 @@ describe('UC04 & UC19 - FnbSelectionPage Checkout Coupon & PaymentCallbackPage U
     expect(await screen.findByText('Bạn chưa chọn ghế xem phim')).toBeInTheDocument()
   })
 
+  it('lets a direct visitor retry showtime loading without presenting fabricated order data', async () => {
+    ticketingService.getShowtimeSeatMap
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockResolvedValueOnce(sampleSeatMap)
+    render(
+      <MemoryRouter initialEntries={['/booking/101/fnb']}>
+        <Routes><Route path="/booking/:showtimeId/fnb" element={<FnbSelectionPage />} /></Routes>
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Không tải được thông tin suất chiếu')).toBeInTheDocument()
+    expect(screen.getByText('Bạn chưa chọn ghế xem phim')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tiếp tục thanh toán/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByRole('heading', { name: 'Interstellar' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Không tải được thông tin suất chiếu')).not.toBeInTheDocument())
+  })
+
   it('applies valid voucher in checkout modal and displays inline error on invalid coupon', async () => {
     fnbService.validateCoupon
       .mockResolvedValueOnce({

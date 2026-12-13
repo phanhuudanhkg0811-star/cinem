@@ -6,6 +6,8 @@ import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.identity.dto.AuthResponse;
 import com.example.cinem.identity.dto.LoginRequest;
 import com.example.cinem.identity.dto.RegisterRequest;
+import com.example.cinem.identity.dto.RefreshTokenRequest;
+import com.example.cinem.identity.entity.RefreshToken;
 import com.example.cinem.identity.entity.AuthProvider;
 import com.example.cinem.identity.entity.Role;
 import com.example.cinem.identity.entity.User;
@@ -17,12 +19,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -131,6 +135,33 @@ class AuthenticationServiceTest {
         assertNotNull(response);
         assertEquals("mock-access-token", response.accessToken());
         assertEquals("user@example.com", response.user().email());
+    }
+
+    @Test
+    void uncheckedRememberMe_isStoredAndSurvivesRefreshRotation() {
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(sampleUser));
+        when(passwordEncoder.matches("Password@123", "hashedPassword123")).thenReturn(true);
+        when(tokenProvider.generateAccessToken(any(UserPrincipal.class))).thenReturn("access", "new-access");
+        when(tokenProvider.generateRawRefreshToken()).thenReturn("original", "rotated");
+        when(tokenProvider.getRefreshTokenExpirationMs()).thenReturn(604800000L);
+
+        authenticationService.login(new LoginRequest("user@example.com", "Password@123", false));
+
+        ArgumentCaptor<RefreshToken> initial = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(initial.capture());
+        RefreshToken sessionOnly = initial.getValue();
+        assertFalse(sessionOnly.isRememberMe());
+        assertTrue(sessionOnly.getExpiresAt().isAfter(Instant.now()));
+        when(refreshTokenRepository.findByTokenHash(sessionOnly.getTokenHash())).thenReturn(Optional.of(sessionOnly));
+
+        var response = authenticationService.refreshToken(new RefreshTokenRequest("original"));
+
+        assertEquals("rotated", response.refreshToken());
+        assertFalse(response.rememberMe());
+        ArgumentCaptor<RefreshToken> all = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository, times(3)).save(all.capture());
+        assertFalse(all.getValue().isRememberMe());
+        assertTrue(sessionOnly.isRevoked());
     }
 
     @Test

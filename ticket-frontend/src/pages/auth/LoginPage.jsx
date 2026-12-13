@@ -1,5 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { GoogleAuthButton } from '../../components/common/GoogleAuthButton'
+import { authErrorMessage, isAuthEmail } from '../../utils/authForm'
 import { Icon } from '../../components/common/Icons'
 import { useAuth } from '../../hooks/useAuth'
 import { STAFF_HOME } from '../../utils/staff'
@@ -7,70 +9,41 @@ import { STAFF_HOME } from '../../utils/staff'
 export function LoginPage() {
   const navigate = useNavigate()
   const { login, loginWithGoogle } = useAuth()
-  const googleBtnRef = useRef(null)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(true)
+  const [rememberMe, setRememberMe] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [invalidEmail, setInvalidEmail] = useState(false)
 
-  // Initialize Google Identity Services SDK if Client ID is configured
-  useEffect(() => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (!clientId) return
-
-    const initGsi = () => {
-      if (window.google?.accounts?.id) {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (response) => {
-            if (response.credential) {
-              setIsLoading(true)
-              setErrorMsg('')
-              try {
-                await loginWithGoogle(response.credential)
-                navigate('/')
-              } catch (err) {
-                const msg = err.response?.data?.message || err.message || 'Đăng nhập Google thất bại.'
-                setErrorMsg(msg)
-              } finally {
-                setIsLoading(false)
-              }
-            }
-          }
-        })
-
-        if (googleBtnRef.current) {
-          window.google.accounts.id.renderButton(googleBtnRef.current, {
-            theme: 'filled_black',
-            size: 'large',
-            width: 380,
-            text: 'continue_with',
-            shape: 'pill'
-          })
-        }
-      }
-    }
-
-    if (!document.getElementById('google-jssdk')) {
-      const script = document.createElement('script')
-      script.id = 'google-jssdk'
-      script.src = 'https://accounts.google.com/gsi/client'
-      script.async = true
-      script.defer = true
-      script.onload = initGsi
-      document.body.appendChild(script)
-    } else {
-      initGsi()
+  const handleGoogleCredential = useCallback(async (credential) => {
+    setIsLoading(true)
+    setErrorMsg('')
+    setInvalidEmail(false)
+    try {
+      const user = await loginWithGoogle(credential)
+      navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : '/')
+    } catch (error) {
+      setErrorMsg(authErrorMessage(error, 'Đăng nhập Google thất bại. Vui lòng thử lại.', { showApiMessage: false }))
+    } finally {
+      setIsLoading(false)
     }
   }, [loginWithGoogle, navigate])
 
   const handleStandardLogin = async (e) => {
     e.preventDefault()
+    setInvalidEmail(false)
     if (!email.trim() || !password.trim()) {
       setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.')
+      return
+    }
+
+    if (!isAuthEmail(email)) {
+      setInvalidEmail(true)
+      setErrorMsg('Email không đúng định dạng.')
+      e.currentTarget.elements.namedItem('loginEmail')?.focus()
       return
     }
 
@@ -78,23 +51,13 @@ export function LoginPage() {
     setErrorMsg('')
 
     try {
-      const user = await login(email.trim(), password)
+      const user = await login(email.trim(), password, rememberMe)
       // Staff accounts exist to run the gate, so send them straight to the check-in station.
       navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : '/')
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Email hoặc mật khẩu không chính xác.'
-      setErrorMsg(msg)
+      setErrorMsg(authErrorMessage(err, 'Email hoặc mật khẩu không chính xác.'))
     } finally {
       setIsLoading(false)
-    }
-  }
-
-  const handleGoogleLogin = () => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (window.google?.accounts?.id && clientId) {
-      window.google.accounts.id.prompt()
-    } else {
-      setErrorMsg('Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong môi trường. Vui lòng thiết lập Client ID trong file .env.')
     }
   }
 
@@ -196,40 +159,10 @@ export function LoginPage() {
             </p>
           </div>
 
-          {/* Google OpenID Button */}
-          <div style={{ position: 'relative', width: '100%', marginBottom: 20 }}>
-            <button
-              type="button"
-              className="btn-google"
-              onClick={handleGoogleLogin}
-              disabled={isLoading}
-            >
-              <Icon name="google" />
-              <span>Tiếp tục với Google</span>
-            </button>
-
-            <div
-              ref={googleBtnRef}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                opacity: 0.001,
-                overflow: 'hidden',
-                zIndex: 2,
-                cursor: 'pointer'
-              }}
-            />
-          </div>
-
-          <div className="auth-divider">
-            <span>Hoặc bằng tài khoản Cinem</span>
-          </div>
+          <GoogleAuthButton onCredential={handleGoogleCredential} disabled={isLoading} />
 
           {errorMsg && (
-            <div
+            <div id="loginError" role="alert"
               style={{
                 padding: '10px 14px',
                 borderRadius: 10,
@@ -254,8 +187,16 @@ export function LoginPage() {
                   type="email"
                   placeholder="name@example.com"
                   autoComplete="username"
+                  aria-invalid={invalidEmail || undefined}
+                  aria-describedby={invalidEmail ? 'loginError' : undefined}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (invalidEmail) {
+                      setInvalidEmail(false)
+                      setErrorMsg('')
+                    }
+                  }}
                   required
                 />
               </div>

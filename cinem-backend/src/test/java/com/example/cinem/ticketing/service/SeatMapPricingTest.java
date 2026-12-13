@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -87,6 +89,27 @@ class SeatMapPricingTest {
         List<SeatDTO> seats = service.getSeatMap(10L).seats();
 
         assertThat(seats.get(1).status()).isEqualTo("BLOCKED");
+    }
+
+    @Test
+    void onlyTheRequestingClientGetsTheirOwnLockExpiry() {
+        when(physicalSeatRepository.findByRoomIdAndIsActiveTrueOrderBySeatRowAscSeatColumnAsc(1L))
+                .thenReturn(List.of(seat(1, "STANDARD"), seat(2, "STANDARD"), seat(3, "STANDARD")));
+        when(pricing.quoteSeatTypes(any(), anyInt(), any(), anyCollection(), eq(null)))
+                .thenReturn(Map.of("STANDARD", quote(90000)));
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "mine", 2L, "other", 3L, "mine"));
+        when(ticketRepository.findBookedSeatIdsByShowtimeId(10L)).thenReturn(Set.of(3L));
+        Instant expiry = Instant.parse("2026-11-07T12:00:00Z");
+        when(seatLockService.getOwnedLockExpiry(10L, List.of(1L), "mine")).thenReturn(expiry);
+
+        var mine = service.getSeatMap(10L, "mine");
+        assertThat(mine.lockExpiresAt()).isEqualTo(expiry);
+        assertThat(mine.seats()).extracting(SeatDTO::status).containsExactly("SELECTED", "HELD", "BOOKED");
+
+        var guest = service.getSeatMap(10L);
+        assertThat(guest.lockExpiresAt()).isNull();
+        assertThat(guest.seats()).extracting(SeatDTO::status).containsExactly("HELD", "HELD", "BOOKED");
+        verify(seatLockService, never()).getOwnedLockExpiry(eq(10L), anyList(), eq(null));
     }
 
     @Test

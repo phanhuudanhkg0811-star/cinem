@@ -17,7 +17,7 @@ import com.example.cinem.catalog.repository.PhysicalSeatRepository;
 import com.example.cinem.catalog.repository.ShowtimeRepository;
 import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.repository.UserRepository;
-import com.example.cinem.notification.service.EmailService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.example.cinem.pos.repository.CouponRedemptionRepository;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
@@ -69,7 +69,7 @@ class BookingPricingTest {
                 mock(CouponRepository.class),
                 mock(CouponRedemptionRepository.class),
                 pricing,
-                mock(EmailService.class),
+                mock(ApplicationEventPublisher.class),
                 mock(PaymentTransactionRepository.class));
         room = ScreeningRoom.builder().id(1L).name("R1").roomType("ROOM_2D").build();
         Movie movie = Movie.builder().id(2L).title("M").ageRating("P").durationMinutes(100).build();

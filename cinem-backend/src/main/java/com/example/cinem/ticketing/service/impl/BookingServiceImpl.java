@@ -14,7 +14,7 @@ import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
-import com.example.cinem.notification.service.EmailService;
+import com.example.cinem.notification.dto.BookingTicketEmail;
 import com.example.cinem.pos.entity.Coupon;
 import com.example.cinem.pos.entity.CouponRedemption;
 import com.example.cinem.pos.entity.FnbItem;
@@ -42,6 +42,7 @@ import com.example.cinem.ticketing.service.SeatLockService;
 import com.example.cinem.ticketing.service.TicketSecurityService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -73,7 +74,7 @@ public class BookingServiceImpl implements BookingService {
     private final CouponRepository couponRepository;
     private final CouponRedemptionRepository couponRedemptionRepository;
     private final PricingCalculationService pricingCalculationService;
-    private final EmailService emailService;
+    private final ApplicationEventPublisher events;
     private final PaymentTransactionRepository paymentTransactionRepository;
 
     @Override
@@ -351,11 +352,7 @@ public class BookingServiceImpl implements BookingService {
                 }
             }
 
-            try {
-                emailService.sendBookingTicketEmail(bookingOrder, bookingOrder.getTickets());
-            } catch (Exception ex) {
-                log.warn("Failed to dispatch booking ticket email for order #{}: {}", orderCode, ex.getMessage());
-            }
+            publishTicketEmail(bookingOrder, bookingOrder.getTickets());
         }
 
         log.info("Booking order processed: orderCode={}, totalAmount={}, status={}", orderCode, totalAmount,
@@ -445,16 +442,31 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        // Gửi email xác nhận đặt vé điện tử kèm mã QR và hướng dẫn (Async)
-        try {
-            emailService.sendBookingTicketEmail(bookingOrder, tickets);
-        } catch (Exception ex) {
-            log.warn("Failed to dispatch booking ticket email for order #{}: {}", orderCode, ex.getMessage());
-        }
+        publishTicketEmail(bookingOrder, tickets);
 
         log.info("Booking completed successfully: orderCode={}, totalAmount={}", orderCode,
                 bookingOrder.getTotalAmount());
         return buildBookingOrderResponse(bookingOrder);
+    }
+
+    private void publishTicketEmail(BookingOrder order, List<Ticket> tickets) {
+        if (order.getGuestEmail() == null || order.getGuestEmail().isBlank()) return;
+        Showtime showtime = order.getShowtime();
+        Movie movie = showtime != null ? showtime.getMovie() : null;
+        ScreeningRoom room = showtime != null ? showtime.getRoom() : null;
+        BookingTicketEmail email = new BookingTicketEmail(
+                order.getGuestEmail(),
+                order.getOrderCode(),
+                movie != null ? movie.getTitle() : "Phim Chiếu Rạp",
+                room != null ? room.getName() : "Phòng Chiếu Tiêu Chuẩn",
+                room != null ? room.getRoomType() : "2D",
+                showtime != null ? showtime.getStartTime() : null,
+                order.getTotalAmount(),
+                tickets.stream()
+                        .map(ticket -> new BookingTicketEmail.SeatTicket(
+                                ticket.getSeatCode(), ticket.getTicketCode(), ticket.getUnitPrice()))
+                        .toList());
+        events.publishEvent(email);
     }
 
     @Override
