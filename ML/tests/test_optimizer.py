@@ -223,6 +223,23 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertEqual(len(day_items), 1)
         self.assertEqual(day_items[0]["movieId"], 1)
 
+    def test_baseline_reuses_proposal_slots_and_final_state_cap(self):
+        candidates = [
+            candidate(1, slot, revenue)
+            for slot, revenue in (
+                ("10:00", 100),
+                ("14:00", 90),
+                ("18:30", 80),
+                ("21:30", 70),
+            )
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+        self.assertEqual([(item["startTime"], item["movieId"]) for item in new_items], [("10:00", 1)])
+        self.assertEqual(proposal["baselineExpectedRevenue"], proposal["totalExpectedRevenue"])
+
     def test_spillover_after_midnight_is_not_returned_as_next_day_item(self):
         candidates = [candidate(1, "21:30", 100, duration=30)]
         existing = {
