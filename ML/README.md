@@ -178,6 +178,25 @@ becoming an untracked target-specific feature.
 
 ## Data and model limitations
 
+### UC17 proposal rules implemented by serving
+
+The forecast service is read-only. It reads active rooms with active physical
+seats, non-archived movies released by the target day, compatible movie/room
+formats, non-cancelled showtimes already starting in the requested Vietnam-local
+week, and history before the target Monday. For the current week, already-started
+slots are skipped. Existing non-cancelled showtimes are returned as locked items;
+Java owns the final Apply transaction through UC14.
+
+The daily movie cap is evaluated against the final state across all rooms. If
+`N` is the final number of non-cancelled showtimes for a Vietnam-local day, each
+movie is limited to `max(1, floor(N / 2))`; there is no single-movie exemption.
+The Java Apply path repeats this check against current PostgreSQL state so a
+stale proposal cannot bypass the rule.
+
+The optimizer is deterministic and greedy: it prioritizes feasible candidates by
+expected revenue and repairs movie coverage under the UC14/UC17 constraints. It
+does not claim a globally optimal schedule.
+
 * The local history comes from `supabase/seeds/analytics-history.sql` and is
   simulated/demo data. It validates SQL, feature construction and end-to-end
   behavior; it is not evidence that the predicted uplift will hold for real

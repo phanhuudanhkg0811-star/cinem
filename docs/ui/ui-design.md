@@ -55,7 +55,7 @@ graph TD
 ## 4. Screen Wireframe Specifications
 
 ### 4.1 Customer Portal Views
-1. **Home / Discovery (`/cinema-home`):**
+1. **Home / Discovery (`/`):**
    * Top Navigation bar (Search, Genre filters, Ambient TV Mode toggle, User profile / Login).
    * Hero Carousel: Big cinematic trailer visuals, release countdowns.
    * Movie Cards: Title, age rating badge (P, C13, C16, C18), format tags (2D, 3D, IMAX), star rating.
@@ -68,17 +68,19 @@ graph TD
    * Visual seat grid with real-time status colors (Available, Held, Booked, Selected).
    * Bottom sticky summary bar: Selected seats list, subtotal, 5-minute countdown timer.
    * "Group Booking" auto-cluster selection toggle.
-4. **Checkout & E-Ticket (`/booking/checkout`, `/booking/ticket/:id`):**
+4. **F&B, Payment & E-Ticket (`/booking/:showtimeId/fnb`, `/payment/mock-checkout`, `/payment/callback`, `/my-tickets`):**
    * F&B concession selector.
    * Payment method selection (VNPAY, MoMo, VietQR, Mock).
    * Tear-off cinema ticket stub with cryptographic QR code pass.
 
 ### 4.2 Admin & Staff Portal Views
-1. **Showtime Scheduling (`/admin/showtimes`):** Multi-room calendar grid with conflict detection overlay and 15-minute buffer enforcement.
-2. **Auditorium Seat Layout Editor (`/admin/rooms/editor`):** Grid drag-and-drop tool to configure standard, VIP, couple seats, and aisles.
+1. **Showtime Scheduling and UC17 AI suggestions (`/admin/showtimes`):** Multi-room calendar grid with conflict detection overlay, 15-minute buffer enforcement, proposal review, and Apply through UC14.
+2. **Auditorium Seat Layout Editor (`/admin/rooms`):** Grid tool to configure standard, VIP, couple seats, and blocked seats.
 3. **Staff QR Scanner (`/staff/checkin`):** Camera scanner viewfinder with instant emerald (admit) / crimson (rejected) sensory feedback.
-4. **F&B POS (`/staff/pos`):** Large touch-screen tile buttons for rapid counter concession orders.
+4. **F&B handover (`/staff/fnb`):** Staff lookup, QR/code verification, one-click fulfillment, and handover history.
 5. **Executive Dashboard (`/admin/dashboard`):** Real-time gross revenue KPI cards, occupancy gauges, and top-grossing movie charts.
+6. **Promotions and landing content (`/admin/promotions`, `/admin/landing`):** Admin campaign/voucher management and landing-page content management.
+7. **RBAC administration (`/admin/users`):** Admin-only user role and account management.
 
 ---
 
@@ -87,4 +89,4 @@ graph TD
 | Version | Date | Author | Description |
 |---|---|---|---|
 | 1.0 | 24/10/2026 | Group 01 | Initial UI guidelines. |
-| 2.0 | 30/10/2026 | Group 01 | Translated to English, aligned with Cinema Dark Luxury design system and 18 core screens. |
+| 2.0 | 30/10/2026 | Group 01 | Translated to English, aligned with Cinema Dark Luxury design system and the initial screen set. |

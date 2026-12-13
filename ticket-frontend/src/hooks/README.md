@@ -1,23 +1,16 @@
-# 🪝 Custom React Hooks (`src/hooks/`)
+# Custom hooks (`src/hooks`)
 
-Reusable stateful logic and lifecycle hooks encapsulating common domain behaviors.
+The current hook modules are:
 
----
+- `useAuth.js`: reads the authenticated user and auth actions from
+  `AuthContext`.
+- `useCinemBot.js`: manages the customer chat prompt, messages, loading state,
+  cancellation, and errors while calling `botService`.
+- `useQuery.js`: shared request lifecycle helper for loading, data, and error
+  state.
+- `useToast.js`: exposes the application's toast notification actions.
 
-## 📂 Core Custom Hooks:
-
-1. `useAuth.js`:
-   * Convenience hook accessing `AuthContext`:
-     ```javascript
-     const { currentUser, isAuthenticated, logout } = useAuth();
-     ```
-2. `useSeatLock.js`:
-   * Manages 5-minute seat reservation countdowns:
-   * Emits warnings when lock TTL drops below 60 seconds and auto-releases selection upon expiration.
-3. `useCinemBot.js`:
-   * Handles Server-Sent Events (SSE) / streaming fetch connections with Google Gemini RAG backend.
-   * Tracks `messages`, `isGenerating`, `error`, and exposes `sendMessage(prompt)`.
-4. `useDebounce.js`:
-   * Debounces real-time search queries to prevent flooding backend movie search endpoints.
-5. `useCountdown.js`:
-   * General-purpose countdown timer for payment windows, seat locks, and showtime alarms.
+Seat locks, countdowns, and debounce behavior are implemented by the booking
+pages/services and utility modules currently in the tree. There are no
+`useSeatLock.js`, `useDebounce.js`, or `useCountdown.js` files in this
+checkout, so they are not part of the supported hook API.

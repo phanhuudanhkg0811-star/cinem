@@ -69,6 +69,22 @@ This document defines the testing strategy, verification scopes, core test cases
 
 ---
 
+### 2.5 Module: AI Showtime Optimization (UC17)
+
+UC17 is an admin-only flow. The implementation maps the business actor
+Cinema Manager to `ROLE_ADMIN`; `ROLE_STAFF` (including the seeded
+`manager@cinem.vn` account) is a negative RBAC case and must receive `403`.
+The local analytics history is simulated/demo data and must be labeled as such.
+
+| Test ID | Test Case Title | Steps | Expected Result | Evidence / Result |
+|---|---|---|---|---|
+| **TC-UC17-01** | Model readiness and proposal contract | Call `/model`, then `/propose` for a Monday in the current/future week | Ready model returns metadata; proposal stays inside the seven-day target week, uses Vietnam-local times, starts no earlier than 08:00, has no room overlap, and matches room format | `docs/testing/evidence/uc17/p6-live-health-model-propose-apply.log` |
+| **TC-UC17-02** | Final-state daily movie cap | Count all non-cancelled showtimes and selected Apply items per Vietnam-local day | Every movie count is at most `max(1, floor(N / 2))`; the rule also applies when only one movie remains | P2/P6 automated and live evidence |
+| **TC-UC17-03** | Locked and cancelled showtimes | Propose with existing showtimes and cancelled rows in the target week | Existing non-cancelled rows are returned as locked and not resent; cancelled rows do not count toward the cap | P6 test matrix |
+| **TC-UC17-04** | Atomic Apply | Submit a batch containing one valid item and one invalid item | HTTP `400`, `404`, or `409` as appropriate; the transaction rolls back every item | `p6-rollback-results.json` |
+| **TC-UC17-05** | Forecast/model/Gemini failure | Stop forecast, make model unavailable, or omit Gemini key | Forecast/model failures are `503`; Gemini failure leaves a deterministic proposal with `explanation = null` | P5/P6 evidence |
+| **TC-UC17-06** | Production persistence | Apply with `VITE_MOCK_UC17=false`, open the schedule tab, reload, and read PostgreSQL | New rows have `SCHEDULED` status and remain visible after reload; mock mode alone is not persistence evidence | P6 database readback and screenshots |
+
 ## 3. Bug Tracking & Reporting Template
 
 ```markdown

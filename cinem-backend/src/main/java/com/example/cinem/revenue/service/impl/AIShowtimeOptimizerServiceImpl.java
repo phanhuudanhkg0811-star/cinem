@@ -2,6 +2,9 @@ package com.example.cinem.revenue.service.impl;
 
 import com.example.cinem.catalog.dto.CreateShowtimeRequest;
 import com.example.cinem.catalog.dto.ScheduleItemDTO;
+import com.example.cinem.catalog.entity.Showtime;
+import com.example.cinem.catalog.repository.ScreeningRoomRepository;
+import com.example.cinem.catalog.repository.ShowtimeRepository;
 import com.example.cinem.catalog.service.ShowtimeSchedulingService;
 import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ConflictException;
@@ -13,6 +16,8 @@ import com.example.cinem.revenue.service.AIShowtimeOptimizerService;
 import com.example.cinem.revenue.service.optimization.ForecastClient;
 import com.example.cinem.revenue.service.optimization.ForecastUnavailableException;
 import com.example.cinem.revenue.service.optimization.ScheduleExplainer;
+import com.example.cinem.revenue.service.optimization.ShowtimeDailyCapPolicy;
+import com.example.cinem.revenue.service.optimization.ScheduleProposalContractValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -23,6 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -34,6 +40,7 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String INVALID_FORECAST_RESPONSE =
             "Dịch vụ dự báo UC17 trả về dữ liệu không hợp lệ.";
     private static final String INVALID_FORECAST_REQUEST =
@@ -42,6 +49,10 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
     private final ForecastClient forecastClient;
     private final ScheduleExplainer scheduleExplainer;
     private final ShowtimeSchedulingService showtimeSchedulingService;
+    private final ShowtimeRepository showtimeRepository;
+    private final ScreeningRoomRepository screeningRoomRepository;
+    private final ShowtimeDailyCapPolicy showtimeDailyCapPolicy;
+    private final ScheduleProposalContractValidator scheduleProposalContractValidator;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -49,6 +60,10 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
         ScheduleProposalDTO proposal = callForecast(
                 () -> forecastClient.propose(weekStart),
                 ScheduleProposalDTO.class);
+        if (!weekStart.equals(proposal.weekStart())) {
+            throw new IllegalStateException(INVALID_FORECAST_RESPONSE);
+        }
+        scheduleProposalContractValidator.validate(weekStart, proposal.items());
         String explanation = scheduleExplainer.explain(proposal);
         return new ScheduleProposalDTO(
                 proposal.weekStart(),
@@ -85,6 +100,11 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
     @Override
     @Transactional
     public List<ScheduleItemDTO> apply(List<CreateShowtimeRequest> items) {
+        screeningRoomRepository.findAllActiveForUpdate();
+        showtimeDailyCapPolicy.validate(
+                existingShowtimes(items),
+                items);
+
         List<ScheduleItemDTO> created = new java.util.ArrayList<>(items.size());
         for (int index = 0; index < items.size(); index++) {
             CreateShowtimeRequest item = items.get(index);
@@ -95,6 +115,21 @@ public class AIShowtimeOptimizerServiceImpl implements AIShowtimeOptimizerServic
             }
         }
         return List.copyOf(created);
+    }
+
+    private List<Showtime> existingShowtimes(List<CreateShowtimeRequest> items) {
+        LocalDate fromDate = items.stream()
+                .map(CreateShowtimeRequest::date)
+                .min(LocalDate::compareTo)
+                .orElseThrow();
+        LocalDate toDate = items.stream()
+                .map(CreateShowtimeRequest::date)
+                .max(LocalDate::compareTo)
+                .orElseThrow()
+                .plusDays(1);
+        return showtimeRepository.findStartingBetween(
+                fromDate.atStartOfDay(VIETNAM_ZONE).toInstant(),
+                toDate.atStartOfDay(VIETNAM_ZONE).toInstant());
     }
 
     private <T> T callForecast(Callable<String> request, Class<T> responseType) {

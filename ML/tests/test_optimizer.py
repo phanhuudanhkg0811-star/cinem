@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import unittest
 from zoneinfo import ZoneInfo
 
@@ -52,10 +52,55 @@ def room(room_id=1, format_name="2D", status="ACTIVE"):
 
 
 class Uc17OptimizerTest(unittest.TestCase):
+    def test_candidate_outside_target_week_is_not_returned(self):
+        candidates = [
+            candidate(1, "10:00", 999, show_date=WEEK_START - timedelta(days=1)),
+            candidate(2, "14:00", 100),
+        ]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room()],
+            candidates,
+            [],
+            now=NOW,
+        )
+
+        self.assertTrue(proposal["items"])
+        self.assertTrue(all(item["date"] == WEEK_START.isoformat() for item in proposal["items"]))
+        self.assertNotIn(1, [item["movieId"] for item in proposal["items"]])
+
+    def test_candidate_before_opening_is_not_returned(self):
+        candidates = [candidate(1, "07:00", 100)]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room()],
+            candidates,
+            [],
+            now=NOW,
+        )
+
+        self.assertEqual(proposal["items"], [])
+
+    def test_format_mismatch_is_not_returned(self):
+        candidates = [candidate(1, "10:00", 100, format_name="IMAX")]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room(1, "2D")],
+            candidates,
+            [],
+            now=NOW,
+        )
+
+        self.assertEqual(proposal["items"], [])
+
     def test_long_movie_at_1830_shifts_next_slot_to_2135(self):
         candidates = [
-            candidate(1, slot, 100, duration=166)
+            candidate(movie_id, slot, 100 if movie_id == 1 else 90, duration=166)
             for slot in ("10:00", "14:00", "18:30", "21:30")
+            for movie_id in (1, 2)
         ]
 
         proposal = optimize_schedule(
@@ -102,6 +147,176 @@ class Uc17OptimizerTest(unittest.TestCase):
             sum(item["expectedRevenue"] for item in new_items),
         )
 
+    def test_existing_showtime_counts_toward_movie_cap(self):
+        candidates = [
+            candidate(movie_id, slot, revenue)
+            for slot in ("14:00", "18:30", "21:30")
+            for movie_id, revenue in ((1, 100), (2, 90))
+        ]
+        existing = {
+            "showtime_id": 901,
+            "movie_id": 1,
+            "movie_title": "Locked movie 1",
+            "duration_minutes": 120,
+            "room_id": 1,
+            "room_name": "Room 1",
+            "room_type": "ROOM_2D",
+            "format": "2D",
+            "active_seats": 30,
+            "base_price": 90000,
+            "start_time_local": datetime(2027, 1, 4, 10, 0, tzinfo=VIETNAM_ZONE),
+            "end_time_local": datetime(2027, 1, 4, 12, 0, tzinfo=VIETNAM_ZONE),
+            "predicted_occupancy": 0.4,
+            "status": "SCHEDULED",
+        }
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [existing], now=NOW)
+        day_items = [item for item in proposal["items"] if item["date"] == "2027-01-04"]
+
+        self.assertEqual(len(day_items), 4)
+        self.assertEqual(sum(item["movieId"] == 1 for item in day_items), 2)
+
+    def test_movie_cap_uses_actual_compatible_showtimes(self):
+        candidates = [
+            candidate(movie_id, slot, revenue, room_id=1)
+            for slot, revenue in (
+                ("10:00", 100),
+                ("14:00", 90),
+                ("18:30", 80),
+                ("21:30", 70),
+            )
+            for movie_id in (1, 2)
+        ]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room(1, "2D"), room(2, "IMAX")],
+            candidates,
+            [],
+            now=NOW,
+        )
+        day_items = [
+            item for item in proposal["items"] if item["date"] == WEEK_START.isoformat()
+        ]
+
+        self.assertEqual(len(day_items), 4)
+        self.assertEqual(sum(item["movieId"] == 1 for item in day_items), 2)
+        self.assertEqual(sum(item["movieId"] == 2 for item in day_items), 2)
+        self.assertTrue(all(item["roomId"] == 1 for item in day_items))
+
+    def test_single_movie_day_still_uses_the_final_state_cap(self):
+        candidates = [
+            candidate(1, slot, revenue)
+            for slot, revenue in (
+                ("10:00", 100),
+                ("14:00", 90),
+                ("18:30", 80),
+                ("21:30", 70),
+            )
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        day_items = [
+            item for item in proposal["items"] if item["date"] == WEEK_START.isoformat()
+        ]
+
+        self.assertEqual(len(day_items), 1)
+        self.assertEqual(day_items[0]["movieId"], 1)
+
+    def test_spillover_after_midnight_is_not_returned_as_next_day_item(self):
+        candidates = [candidate(1, "21:30", 100, duration=30)]
+        existing = {
+            "showtime_id": 902,
+            "movie_id": 2,
+            "movie_title": "Locked movie",
+            "duration_minutes": 315,
+            "room_id": 1,
+            "room_name": "Room 1",
+            "room_type": "ROOM_2D",
+            "format": "2D",
+            "active_seats": 30,
+            "base_price": 90000,
+            "start_time_local": datetime(2027, 1, 4, 18, 30, tzinfo=VIETNAM_ZONE),
+            "end_time_local": datetime(2027, 1, 4, 23, 45, tzinfo=VIETNAM_ZONE),
+            "predicted_occupancy": 0.4,
+            "status": "SCHEDULED",
+        }
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room()],
+            candidates,
+            [existing],
+            now=NOW,
+        )
+
+        self.assertEqual(
+            [(item["date"], item["startTime"]) for item in proposal["items"]],
+            [("2027-01-04", "18:30")],
+        )
+        self.assertTrue(
+            all(
+                item["date"] == WEEK_START.isoformat()
+                and item["startTime"] >= "08:00"
+                for item in proposal["items"]
+            )
+        )
+        self.assertTrue(any("Movie 1" in warning for warning in proposal["warnings"]))
+
+    def test_movie_that_cannot_finish_before_closing_is_not_scheduled(self):
+        candidates = [candidate(1, "21:30", 100, duration=240)]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room()],
+            candidates,
+            [],
+            now=NOW,
+        )
+
+        self.assertEqual(proposal["items"], [])
+
+    def test_new_items_stay_inside_target_week_and_uc14_hours(self):
+        candidates = [
+            candidate(1, slot, 100, duration=120)
+            for slot in ("10:00", "14:00", "18:30", "21:30")
+        ]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room()],
+            candidates,
+            [],
+            now=NOW,
+        )
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+
+        self.assertTrue(new_items)
+        self.assertTrue(
+            all(
+                WEEK_START.isoformat() <= item["date"] < "2027-01-11"
+                and item["startTime"] >= "08:00"
+                and item["date"] == datetime.fromisoformat(
+                    item["startAt"].replace("Z", "+00:00")
+                ).astimezone(VIETNAM_ZONE).date().isoformat()
+                for item in new_items
+            )
+        )
+
+    def test_room_without_a_compatible_movie_has_no_proposal(self):
+        candidates = [candidate(1, "10:00", 100, format_name="2D")]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room(1, "IMAX")],
+            candidates,
+            [],
+            now=NOW,
+        )
+
+        self.assertEqual(proposal["items"], [])
+
+
     def test_maintenance_room_is_excluded_and_imax_format_is_enforced(self):
         candidates = [
             candidate(1, "10:00", 100, room_id=1),
@@ -143,6 +358,55 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertEqual(set(movie_ids), {1, 2, 3})
         self.assertLessEqual(movie_ids.count(1), 2)
         self.assertEqual(proposal["explanation"], None)
+
+    def test_repair_does_not_block_same_time_in_another_room(self):
+        candidates = [
+            candidate(movie_id, slot, revenue, room_id=room_id)
+            for room_id in (1, 2)
+            for slot in ("10:00", "14:00", "18:30", "21:30")
+            for movie_id, revenue in ((1, 100), (2, 90), (3, 80))
+        ]
+
+        proposal = optimize_schedule(
+            WEEK_START,
+            [room(1), room(2)],
+            candidates,
+            [],
+            now=NOW,
+        )
+        movie_three_items = [
+            item for item in proposal["items"] if item["movieId"] == 3
+        ]
+
+        self.assertEqual(len(movie_three_items), 1)
+        self.assertEqual(movie_three_items[0]["roomId"], 2)
+        self.assertEqual(movie_three_items[0]["startTime"], "10:00")
+        self.assertFalse(
+            any("Movie 3" in warning and "không xếp" in warning
+                for warning in proposal["warnings"])
+        )
+
+    def test_repair_decrements_count_for_selected_movie(self):
+        revenues = {
+            "10:00": {1: 100, 2: 90, 3: 50, 4: 40},
+            "14:00": {1: 80, 2: 70, 3: 50, 4: 40},
+            "18:30": {1: 10, 2: 100, 3: 50, 4: 40},
+            "21:30": {1: 10, 2: 90, 3: 50, 4: 40},
+        }
+        candidates = [
+            candidate(movie_id, slot, revenues[slot][movie_id])
+            for slot in revenues
+            for movie_id in range(1, 5)
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        day_items = [item for item in proposal["items"] if item["date"] == "2027-01-04"]
+
+        self.assertEqual(
+            [(item["startTime"], item["movieId"]) for item in day_items],
+            [("10:00", 1), ("14:00", 3), ("18:30", 2), ("21:30", 4)],
+        )
+        self.assertEqual(proposal["warnings"], [])
 
 
 if __name__ == "__main__":

@@ -24,4 +24,12 @@ public interface ScreeningRoomRepository extends JpaRepository<ScreeningRoom, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from ScreeningRoom r where r.id = :id")
     Optional<ScreeningRoom> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Serializes UC17 batch validation against other UC17 applies and room changes.
+     * The deterministic order avoids a lock-order deadlock between concurrent batches.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from ScreeningRoom r where r.status = 'ACTIVE' order by r.id")
+    List<ScreeningRoom> findAllActiveForUpdate();
 }

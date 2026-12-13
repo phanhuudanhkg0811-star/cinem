@@ -265,6 +265,7 @@ def _normalise_candidate(candidate: Mapping[str, Any]) -> dict[str, Any]:
 def _block_conflict(
     start: datetime,
     end: datetime,
+    room_id: int,
     fixed_blocks: Sequence[Mapping[str, Any]],
     new_records: Sequence[Mapping[str, Any]],
     excluded: Mapping[str, Any] | None = None,
@@ -274,6 +275,8 @@ def _block_conflict(
             return True
     for record in new_records:
         if record is excluded:
+            continue
+        if int(record["candidate"]["room_id"]) != room_id:
             continue
         if _overlaps(start, end, record["start_local"], record["end_local"]):
             return True
@@ -290,7 +293,14 @@ def _fits_candidate(
     end = start + timedelta(minutes=int(candidate["duration_minutes"]))
     if end + BUFFER > _closing_datetime(start.date()):
         return False, end
-    if _block_conflict(start, end, fixed_blocks, new_records, excluded):
+    if _block_conflict(
+        start,
+        end,
+        int(candidate["room_id"]),
+        fixed_blocks,
+        new_records,
+        excluded,
+    ):
         return False, end
     return True, end
 
@@ -383,6 +393,12 @@ def _iter_room_positions(
             datetime.combine(show_date, OPENING, tzinfo=VIETNAM_ZONE),
         )
         start = _ceil_five_minutes(start)
+        # A previous showtime can push this candidate past midnight.  The
+        # proposal contract is day-scoped: do not turn that spillover into a
+        # showtime on the following calendar day, because Apply sends the
+        # candidate's local `date` and `startTime` to UC14.
+        if start.date() != show_date:
+            continue
         if current_week and start <= now:
             continue
 
@@ -403,6 +419,53 @@ def _iter_room_positions(
     return records
 
 
+def _schedule_greedy_day(
+    show_date: date,
+    room_ids: Sequence[int],
+    candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
+    valid_ids: set[int],
+    existing_counts: Mapping[tuple[date, int], int],
+    fixed_by_room_day: Mapping[tuple[date, int], list[dict[str, Any]]],
+    now: datetime,
+    current_week: bool,
+    cap: int | None,
+) -> list[dict[str, Any]]:
+    """Build one day's greedy records under an optional per-movie cap."""
+    day_records: list[dict[str, Any]] = []
+
+    for room_id in room_ids:
+        fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
+
+        def choose(position_key, start, blocks, room_records):
+            pool = candidate_index.get(position_key, [])
+            counts = dict(existing_counts)
+            for record in day_records:
+                movie_id = record["candidate"]["movie_id"]
+                counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
+            for record in room_records:
+                movie_id = record["candidate"]["movie_id"]
+                counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
+
+            for candidate in pool:
+                if (
+                    cap is not None
+                    and counts.get((show_date, candidate["movie_id"]), 0) >= cap
+                ):
+                    continue
+                fits, end = _fits_candidate(candidate, start, blocks, room_records)
+                if fits:
+                    return _make_new_record(candidate, start, end, position_key)
+            return None
+
+        day_records.extend(
+            _iter_room_positions(
+                show_date, room_id, fixed_blocks, choose, now, current_week
+            )
+        )
+
+    return day_records
+
+
 def _greedy_schedule(
     week_start: date,
     room_ids: Sequence[int],
@@ -420,59 +483,50 @@ def _greedy_schedule(
     new_records: list[dict[str, Any]] = []
     warnings: list[str] = []
     days = [week_start + timedelta(days=index) for index in range(7)]
-    total_positions = len(room_ids) * len(TIME_SLOTS)
 
     for show_date in days:
         valid_ids = valid_movies.get(show_date, set())
-        if len(valid_ids) == 1:
-            warnings.append(
-                f"Ngày {show_date.strftime('%d/%m')} chỉ có một phim hợp lệ, bỏ qua trần 50%."
+        day_warnings: list[str] = []
+        # The denominator is the actual number of showtimes for this day,
+        # not every theoretical room/slot position. The final-state cap applies
+        # even when only one movie is valid. Applying a cap can itself reduce
+        # the number of records, so tighten it until the result is stable.
+        cap: int | None = None
+        while True:
+            day_records = _schedule_greedy_day(
+                show_date,
+                room_ids,
+                candidate_index,
+                valid_ids,
+                existing_counts,
+                fixed_by_room_day,
+                now,
+                current_week,
+                cap,
             )
-        cap = max(
-            1,
-            math.floor(0.5 * total_positions + sum(
+            repair_warnings: list[str] = []
+            _repair_day(
+                show_date,
+                day_records,
+                candidate_index,
+                valid_ids,
+                existing_counts,
+                fixed_by_room_day,
+                repair_warnings,
+            )
+
+            existing_for_day = sum(
                 1 for item in existing if item["start_local"].date() == show_date
-            )),
-        )
-        day_records: list[dict[str, Any]] = []
-
-        for room_id in room_ids:
-            fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
-
-            def choose(position_key, start, blocks, room_records):
-                pool = candidate_index.get(position_key, [])
-                counts = dict(existing_counts)
-                for record in new_records:
-                    if record["start_local"].date() == show_date:
-                        movie_id = record["candidate"]["movie_id"]
-                        counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
-                for record in room_records:
-                    movie_id = record["candidate"]["movie_id"]
-                    counts[(show_date, movie_id)] = counts.get((show_date, movie_id), 0) + 1
-
-                for candidate in pool:
-                    if len(valid_ids) > 1 and counts.get((show_date, candidate["movie_id"]), 0) >= cap:
-                        continue
-                    fits, end = _fits_candidate(candidate, start, blocks, room_records)
-                    if fits:
-                        return _make_new_record(candidate, start, end, position_key)
-                return None
-
-            room_records = _iter_room_positions(
-                show_date, room_id, fixed_blocks, choose, now, current_week
             )
-            new_records.extend(room_records)
-            day_records.extend(room_records)
+            actual_showtimes = existing_for_day + len(day_records)
+            next_cap = max(1, math.floor(0.5 * actual_showtimes))
+            if cap is not None and next_cap >= cap:
+                day_warnings.extend(repair_warnings)
+                break
+            cap = next_cap
 
-        _repair_day(
-            show_date,
-            day_records,
-            candidate_index,
-            valid_ids,
-            existing_counts,
-            fixed_by_room_day,
-            warnings,
-        )
+        new_records.extend(day_records)
+        warnings.extend(day_warnings)
     return new_records, warnings
 
 
@@ -546,7 +600,8 @@ def _repair_day(
             key=lambda option: (option[0], option[2]["movie_id"], option[1]),
         )
         record = day_records[record_index]
-        counts[current_movie_id] -= 1
+        old_movie_id = record["candidate"]["movie_id"]
+        counts[old_movie_id] -= 1
         counts[movie_id] += 1
         record["candidate"] = replacement
         record["end_local"] = end
@@ -628,6 +683,54 @@ def _sort_output(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     )
 
 
+def _validate_new_records(
+    week_start: date,
+    records: Sequence[Mapping[str, Any]],
+    existing: Sequence[Mapping[str, Any]],
+    now: datetime,
+) -> None:
+    """Fail closed if a generated item cannot be sent to UC14."""
+
+    week_end = week_start + timedelta(days=7)
+    fixed_by_room_day = _fixed_by_room_day(existing)
+    validated: list[Mapping[str, Any]] = []
+    current_week = week_start == now.date() - timedelta(days=now.weekday())
+
+    for record in sorted(
+        records,
+        key=lambda item: (
+            item["start_local"],
+            int(item["candidate"]["room_id"]),
+            int(item["candidate"]["movie_id"]),
+        ),
+    ):
+        candidate = record["candidate"]
+        target_date = _as_date(candidate["date"])
+        start_local = record["start_local"]
+        end_local = record["end_local"]
+
+        if not week_start <= target_date < week_end:
+            raise RuntimeError("UC17 generated a showtime outside the target week.")
+        if start_local.date() != target_date:
+            raise RuntimeError("UC17 generated an overnight showtime candidate.")
+        if start_local.time() < OPENING:
+            raise RuntimeError("UC17 generated a showtime before the 08:00 opening time.")
+        if current_week and start_local <= now:
+            raise RuntimeError("UC17 generated a showtime that has already started.")
+        if candidate["release_date"] > target_date:
+            raise RuntimeError("UC17 generated a showtime before the movie release date.")
+
+        fits, expected_end = _fits_candidate(
+            candidate,
+            start_local,
+            fixed_by_room_day.get((target_date, int(candidate["room_id"])), []),
+            validated,
+        )
+        if not fits or expected_end != end_local:
+            raise RuntimeError("UC17 generated a showtime that UC14 would reject.")
+        validated.append(record)
+
+
 def optimize_schedule(
     week_start: date,
     rooms: Sequence[Mapping[str, Any]],
@@ -690,6 +793,7 @@ def optimize_schedule(
         local_now,
         current_week,
     )
+    _validate_new_records(week_start, greedy_records, existing, local_now)
     baseline_records = _baseline_schedule(
         week_start,
         room_ids,

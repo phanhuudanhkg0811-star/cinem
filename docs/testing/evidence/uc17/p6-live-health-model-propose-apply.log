@@ -1,0 +1,56 @@
+UC17 P6 live evidence log
+Timezone: Asia/Ho_Chi_Minh
+Mode: production frontend/API path; VITE_MOCK_UC17=false
+
+[2026-12-12 P3] compose health
+postgres: Up, healthy
+redis: Up, healthy
+uc17-forecast: Up, healthy
+backend: Up
+frontend: Up, port 5173
+
+[2026-12-12 P3] admin authentication
+POST /api/v1/auth/login
+result: HTTP 200; admin@cinem.vn; ROLE_ADMIN
+GET /api/v1/auth/me
+result: active admin account
+
+[2026-12-12 P3] model readiness
+GET /api/v1/admin/ai/schedule-optimization/model
+result: HTTP 200; ready=true; version=2026-12-05; trainedAt=2026-12-05T10:54:18Z
+metrics: test MAE=0.0710226477026647; baseline MAE=0.16817439439203355
+
+[2026-12-12 P4] live propose
+POST /api/v1/admin/ai/schedule-optimization/propose
+request: {"weekStart":"2026-12-21"}
+initial UI result: 102 items = 100 new + 2 locked
+rules checked: week/date range, opening time, no overlap, room format,
+final-state 50% cap, and locked items not resent
+
+[2026-12-12 P4] live Apply
+UI action: deselected 2 of 100 new items
+confirmation: 98 new items selected; locked items excluded from Apply request
+response: HTTP 200
+message: Đã áp dụng 98 suất chiếu. Các suất này đã được lưu qua UC14.
+database result: 98 rows, IDs 3014-3111, all SCHEDULED
+
+[2026-12-12 P4] schedule persistence
+GET /api/v1/showtimes/schedule?date=2026-12-21
+result: applied showtimes visible in the Lịch chiếu tab
+browser reload + date 2026-12-21
+result: applied showtimes still visible
+
+[2026-12-12 P5] failure and rollback checks
+conflict fixture 99002: HTTP 409; no row created
+maintenance room 9901: HTTP 400; no row created
+archived movie 9001: HTTP 400; no row created
+forecast service stopped: HTTP 503; service restored healthy
+model file temporarily unavailable: /model ready=false; propose HTTP 503;
+model restored and ready=true
+Gemini key empty in temporary backend: proposal HTTP 200; explanation=null
+batch valid + invalid format: HTTP 400; transaction rolled back; no valid row
+
+[2026-12-13 P6] current readback
+proposal for 2026-12-21: 119 items = 19 new + 100 locked
+locked fixture IDs remain: 99001, 99002
+database total showtimes: 1640; latest ID: 99002

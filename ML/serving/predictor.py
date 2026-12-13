@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 from math import isfinite
 from pathlib import Path
 from typing import Any, Mapping
@@ -126,6 +127,8 @@ class DemandPredictor:
         if not isinstance(model, dict):
             raise ValueError("model JSON must be an object")
 
+        self._validate_metadata(model)
+
         feature_columns = model.get("featureColumns")
         coefficients = model.get("coefficients")
         scaler = model.get("scaler")
@@ -181,6 +184,35 @@ class DemandPredictor:
         self._intercept = float(intercept)
         self._clip_min = clip_min
         self._clip_max = clip_max
+
+    @staticmethod
+    def _validate_metadata(model: Mapping[str, Any]) -> None:
+        model_version = model.get("modelVersion")
+        if not isinstance(model_version, str) or not model_version.strip():
+            raise ValueError("model is missing a valid modelVersion")
+
+        trained_at = model.get("trainedAt")
+        if not isinstance(trained_at, str) or not trained_at.strip():
+            raise ValueError("model is missing a valid trainedAt")
+        try:
+            parsed_trained_at = datetime.fromisoformat(trained_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("model trainedAt must be a valid ISO-8601 datetime") from exc
+        if parsed_trained_at.tzinfo is None:
+            raise ValueError("model trainedAt must include a timezone")
+
+        metrics = model.get("metrics")
+        if not isinstance(metrics, dict):
+            raise ValueError("model is missing metrics")
+        test_metrics = metrics.get("test")
+        if not isinstance(test_metrics, dict):
+            raise ValueError("model metrics are missing test results")
+        for metric_name in ("ridgeAsOfLag", "baseline"):
+            metric = test_metrics.get(metric_name)
+            if not isinstance(metric, dict) or not _is_number(metric.get("mae")):
+                raise ValueError(f"model metrics are missing test.{metric_name}.mae")
+            if float(metric["mae"]) < 0:
+                raise ValueError(f"model metrics test.{metric_name}.mae must not be negative")
 
     def _require_ready(self) -> None:
         if not self.ready:

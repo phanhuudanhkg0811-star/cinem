@@ -6,29 +6,15 @@ Pure helper functions and formatters shared across the frontend application.
 
 ## 📂 Core Utility Modules:
 
-### 1. `formatCurrency.js`
-* Formats integer amounts into standard Vietnamese Dong currency representation (e.g. `85000` ➔ `"85.000 ₫"`):
-  ```javascript
-  export const formatVND = (amount) =>
-    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
-  ```
+* `format.js`: Vietnamese currency, number, percentage, date, and time formatting.
+* `movie.js`: Movie status/format labels, poster and trailer helpers, duration and release-date formatting.
+* `schedule.js`: Vietnam-local showtime dates, timeline constants, 15-minute buffer, and timeline conversion.
+* `showtimeOptimizationValidation.js`: UC17 Monday/current-week validation.
+* `pricing.js`: Pricing-rule labels and human-readable conditions.
+* `room.js`: Room/seat labels, grid construction, and seat-type cycling.
+* `dashboard.js`: Dashboard date ranges, validation, chart ticks, and genre folding.
+* `staff.js`, `scanFeedback.js`, `fnbHandover.js`: Staff routes, gate feedback, and F&B handover helpers.
+* `adminUser.js`, `sessionToken.js`: Admin labels/date formatting and client-token storage.
 
-### 2. `formatDate.js`
-* Date and time formatting helpers built on `date-fns`:
-  * `formatShowtimeDate(date)`: Formats screening dates (e.g. `"Friday, 30/10/2026"`).
-  * `formatTime(date)`: Formats start/end hours (e.g. `"18:30"`).
-  * `formatDuration(minutes)`: Converts runtime minutes into readable strings (e.g. `"166 min (2h 46m)"`).
-
-### 3. `pdfExporter.js`
-* Client-side PDF generator transforming the rendered DOM ticket component into an exportable PDF pass using `html2canvas` and `jspdf`.
-
-### 4. `cn.js`
-* Class merging utility combining `clsx` and `tailwind-merge` to resolve conflicting Tailwind utility classes cleanly:
-  ```javascript
-  import { clsx } from 'clsx';
-  import { twMerge } from 'tailwind-merge';
-
-  export function cn(...inputs) {
-    return twMerge(clsx(inputs));
-  }
-  ```
+The frontend uses regular CSS files under `src/styles/` and component-specific
+CSS; it does not use Tailwind or `tailwind-merge`.

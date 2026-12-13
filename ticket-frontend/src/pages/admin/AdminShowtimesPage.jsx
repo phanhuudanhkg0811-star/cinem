@@ -4,6 +4,7 @@ import { Toast } from '../../components/common/Toast'
 import { ErrorState } from '../../components/common/StateViews'
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog'
 import { ShowtimeFormModal } from '../../components/admin/ShowtimeFormModal'
+import { ShowtimeOptimizationPanel } from '../../components/admin/ShowtimeOptimizationPanel'
 import { useQuery } from '../../hooks/useQuery'
 import { useToast } from '../../hooks/useToast'
 import { cancelShowtime, getRooms, getSchedule } from '../../services/catalogService'
@@ -139,6 +140,7 @@ function ShowtimeDetails({ item, onClose, onCancelled }) {
 export function AdminShowtimesPage() {
   const [toastMessage, showToast] = useToast()
   const [date, setDate] = useState(todayVN)
+  const [activeTab, setActiveTab] = useState('schedule')
   const [adding, setAdding] = useState(false)
   const [selected, setSelected] = useState(null)
 
@@ -161,6 +163,40 @@ export function AdminShowtimesPage() {
     if (value) setDate(value)
   }
 
+  const handleOptimizationApplied = (appliedItems) => {
+    const targetDate = Array.isArray(appliedItems)
+      ? appliedItems
+        .map((item) => item?.date)
+        .filter(Boolean)
+        .sort()[0]
+      : null
+
+    if (targetDate && targetDate !== date) setDate(targetDate)
+    else schedule.reload()
+  }
+
+  const tabs = (
+    <div className="admin-tabs" role="tablist" aria-label="Quản lý lịch chiếu">
+      {[['schedule', 'calendar', 'Lịch chiếu'], ['optimization', 'sparkles', 'Gợi ý AI']].map(([key, icon, label]) => (
+        <button key={key} type="button" role="tab" aria-selected={activeTab === key}
+          className={`admin-tab-btn ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>
+          <Icon name={icon} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>
+  )
+
+  if (activeTab === 'optimization') {
+    return (
+      <div>
+        <div className="admin-title-row"><div><h1>Lịch chiếu</h1></div></div>
+        {tabs}
+        <ShowtimeOptimizationPanel onApplied={handleOptimizationApplied} />
+      </div>
+    )
+  }
+
   return (
     <div>
       <div className="admin-title-row">
@@ -172,6 +208,7 @@ export function AdminShowtimesPage() {
           Thêm suất chiếu
         </button>
       </div>
+      {tabs}
 
       <div className="admin-toolbar">
         <button type="button" className="icon-btn" onClick={() => changeDate(shiftDate(date, -1))} aria-label="Ngày trước">

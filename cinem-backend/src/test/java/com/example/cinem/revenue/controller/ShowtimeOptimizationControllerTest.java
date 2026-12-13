@@ -1,5 +1,8 @@
 package com.example.cinem.revenue.controller;
 
+import com.example.cinem.catalog.dto.ScheduleItemDTO;
+import com.example.cinem.common.exception.BadRequestException;
+import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.common.security.UserPrincipal;
 import com.example.cinem.common.exception.ConflictException;
 import com.example.cinem.identity.entity.Role;
@@ -22,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
@@ -58,8 +62,25 @@ class ShowtimeOptimizationControllerTest {
     @ParameterizedTest
     @EnumSource(value = Role.class, names = {"ROLE_STAFF", "ROLE_CUSTOMER"})
     void nonAdmin_cannotAccessOptimizationEndpoints(Role role) throws Exception {
+        LocalDate weekStart = LocalDate.now(VIETNAM_ZONE)
+                .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+
         mockMvc.perform(get(BASE_PATH + "/model")
                         .with(authenticatedAs(role)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
+
+        mockMvc.perform(post(BASE_PATH + "/propose")
+                        .with(authenticatedAs(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"weekStart\":\"" + weekStart + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
+
+        mockMvc.perform(post(BASE_PATH + "/apply")
+                        .with(authenticatedAs(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"movieId\":1,\"roomId\":2,\"date\":\"2027-01-19\",\"startTime\":\"10:00\",\"basePrice\":90000}]}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
 
@@ -117,6 +138,61 @@ class ShowtimeOptimizationControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value(
                         "Suất 2/2 (Phòng 2, 19/12 10:00): phòng bị trùng."));
+    }
+
+    @Test
+    void apply_returnsCreatedScheduleItemsWhenServiceSucceeds() throws Exception {
+        Instant start = LocalDate.of(2027, 1, 19)
+                .atTime(10, 0)
+                .atZone(VIETNAM_ZONE)
+                .toInstant();
+        when(optimizerService.apply(any())).thenReturn(List.of(new ScheduleItemDTO(
+                7001L,
+                1L,
+                "Movie 1",
+                2L,
+                "Room 2",
+                "2D",
+                start,
+                start.plusSeconds(7_200),
+                start.plusSeconds(8_100),
+                90000,
+                "SCHEDULED")));
+
+        mockMvc.perform(post(BASE_PATH + "/apply")
+                        .with(authenticatedAs(Role.ROLE_ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"movieId\":1,\"roomId\":2,\"date\":\"2027-01-19\",\"startTime\":\"10:00\",\"basePrice\":90000}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value(7001))
+                .andExpect(jsonPath("$.data[0].status").value("SCHEDULED"));
+    }
+
+    @Test
+    void apply_returns404WhenMovieOrRoomIsMissing() throws Exception {
+        when(optimizerService.apply(any()))
+                .thenThrow(new ResourceNotFoundException("Missing movie or screening room."));
+
+        mockMvc.perform(post(BASE_PATH + "/apply")
+                        .with(authenticatedAs(Role.ROLE_ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"movieId\":999999,\"roomId\":2,\"date\":\"2027-01-19\",\"startTime\":\"10:00\",\"basePrice\":90000}]}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void apply_returns400WhenUc14RuleIsInvalid() throws Exception {
+        when(optimizerService.apply(any()))
+                .thenThrow(new BadRequestException("Showtime violates UC14 rules."));
+
+        mockMvc.perform(post(BASE_PATH + "/apply")
+                        .with(authenticatedAs(Role.ROLE_ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"movieId\":1,\"roomId\":2,\"date\":\"2027-01-19\",\"startTime\":\"07:00\",\"basePrice\":90000}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test

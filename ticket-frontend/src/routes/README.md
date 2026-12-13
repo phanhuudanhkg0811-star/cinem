@@ -1,31 +1,26 @@
-# 🚦 Routing Configuration (`src/routes/`)
+# Frontend routing (`src/routes`)
 
-Manages client-side URL route declarations and access authorization trees using React Router DOM.
+`AppRoutes.jsx` is the source of truth for client-side routing. `AdminRoute`
+and `StaffRoute` protect nested operations pages; `ScrollToTop` handles page
+navigation. The customer CinemBot widget is hidden on admin, staff, auth, and
+payment paths.
 
----
+## Current routes
 
-## 📂 Key Implementations:
+| Group | Routes |
+| --- | --- |
+| Public/customer | `/`, `/movies`, `/movies/:id`, `/booking/:showtimeId`, `/booking/:showtimeId/fnb`, `/my-tickets`, `/member` |
+| Redirects | `/bookings` -> `/my-tickets`, `/profile` -> `/member` |
+| Auth | `/auth/login`, `/auth/register`, `/auth/forgot-password` |
+| Payment | `/payment/callback`, `/payment/mock-checkout` |
+| Admin entry | `/admin/login` |
+| Admin protected | `/admin/dashboard`, `/admin/movies`, `/admin/genres`, `/admin/rooms`, `/admin/showtimes`, `/admin/pricing`, `/admin/promotions`, `/admin/landing`, `/admin/users` |
+| Staff protected | `/staff/checkin`, `/staff/fnb` |
 
-### `AppRoutes.jsx`
-* **Public Routes:**
-  * `/` (Home page)
-  * `/movies/:id` (Movie details)
-  * `/login`, `/register`, `/forgot-password`
-* **Customer Protected Routes (Requires authenticated session):**
-  * `/booking/:showtimeId` (Seat selection)
-  * `/checkout` (Payment checkout)
-  * `/my-tickets/:orderCode` (E-ticket view)
-  * `/history` (Booking history)
-  * `/loyalty` (Membership rewards)
-* **Staff Protected Routes (Requires `ROLE_STAFF` or `ROLE_ADMIN`):**
-  * `/pos/counter` (F&B Point-of-Sale)
-  * `/pos/checkin` (Camera QR gate check-in)
-* **Admin Protected Routes (Requires `ROLE_ADMIN` or `ROLE_CINEMA_MANAGER`):**
-  * `/admin/dashboard` (Analytics dashboard)
-  * `/admin/movies` (Movie catalog CRUD)
-  * `/admin/rooms` (Auditorium layout editor)
-  * `/admin/showtimes` (Showtime scheduler)
-  * `/admin/pricing` (Pricing rule configuration)
-  * `/admin/users` (RBAC user administration)
-* **Fallback Route:**
-  * `*` renders `NotFoundPage.jsx`.
+The `/admin` index redirects to `/admin/dashboard`; the `/staff` index
+redirects to `/staff/checkin`. The wildcard route currently renders
+`HomePage`, not a separate `NotFoundPage`.
+
+UC17 is reached at `/admin/showtimes` and calls the backend through
+`showtimeOptimizationService.js`. The frontend mock is enabled only when
+`VITE_MOCK_UC17=true`.
