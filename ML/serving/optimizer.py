@@ -1,9 +1,10 @@
-"""Deterministic greedy optimizer for UC17 showtime proposals."""
+"""CP-SAT optimizer with a deterministic greedy fallback for UC17."""
 
 from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
+import logging
 import math
 import os
 from typing import Any, Mapping, Sequence
@@ -21,6 +22,8 @@ from ML.uc17.features import TIME_SLOTS, build_features, slot_for_clock
 from .predictor import DemandPredictor
 
 
+# Use Uvicorn's service log level and handlers for optimizer diagnostics.
+logger = logging.getLogger(f"uvicorn.error.{__name__}")
 VIETNAM_ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 UTC = timezone.utc
 BUFFER = timedelta(minutes=15)
@@ -35,6 +38,23 @@ SPECIAL_DAY_COLUMNS = (
     "slots",
     "bonus",
 )
+CP_SAT_ENABLED_ENV = "UC17_CP_SAT_ENABLED"
+CP_SAT_TIME_LIMIT_ENV = "UC17_CP_SAT_TIME_LIMIT_SECONDS"
+# Deprecated names from the earlier "global optimizer"; still read so that
+# existing deployments keep working until they switch to the new names.
+LEGACY_CP_SAT_ENV = {
+    CP_SAT_ENABLED_ENV: "UC17_GLOBAL_OPTIMIZER_ENABLED",
+    CP_SAT_TIME_LIMIT_ENV: "UC17_GLOBAL_SOLVER_TIME_LIMIT_SECONDS",
+}
+
+
+def _cp_sat_env(name: str, default: str) -> str:
+    """Read a CP-SAT setting, falling back to its deprecated name."""
+
+    value = os.getenv(name)
+    if value is None:
+        value = os.getenv(LEGACY_CP_SAT_ENV[name], default)
+    return value
 
 
 def _as_date(value: Any) -> date:
@@ -82,6 +102,19 @@ def _ceil_five_minutes(value: datetime) -> datetime:
 def _closing_datetime(show_date: date) -> datetime:
     return datetime.combine(
         show_date + timedelta(days=1), CLOSING, tzinfo=VIETNAM_ZONE
+    )
+
+
+def _slot_window(show_date: date, slot_index: int) -> tuple[datetime, datetime]:
+    start = datetime.combine(
+        show_date, _slot_time(TIME_SLOTS[slot_index]), tzinfo=VIETNAM_ZONE
+    )
+    if slot_index + 1 == len(TIME_SLOTS):
+        return start, datetime.combine(
+            show_date + timedelta(days=1), time.min, tzinfo=VIETNAM_ZONE
+        )
+    return start, datetime.combine(
+        show_date, _slot_time(TIME_SLOTS[slot_index + 1]), tzinfo=VIETNAM_ZONE
     )
 
 
@@ -388,12 +421,9 @@ def _iter_room_positions(
 ) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     previous_end: datetime | None = None
-    skipped_slots: set[int] = set()
 
     for slot_index, slot in enumerate(TIME_SLOTS):
-        if slot_index in skipped_slots:
-            continue
-        target = datetime.combine(show_date, _slot_time(slot), tzinfo=VIETNAM_ZONE)
+        target, slot_end = _slot_window(show_date, slot_index)
         previous_fixed_end = [
             block["end_local"]
             for block in fixed_blocks
@@ -409,11 +439,7 @@ def _iter_room_positions(
             datetime.combine(show_date, OPENING, tzinfo=VIETNAM_ZONE),
         )
         start = _ceil_five_minutes(start)
-        # A previous showtime can push this candidate past midnight.  The
-        # proposal contract is day-scoped: do not turn that spillover into a
-        # showtime on the following calendar day, because Apply sends the
-        # candidate's local `date` and `startTime` to UC14.
-        if start.date() != show_date:
+        if start >= slot_end:
             continue
         if current_week and start <= now:
             continue
@@ -424,14 +450,6 @@ def _iter_room_positions(
             continue
         records.append(record)
         previous_end = record["end_local"]
-        if slot_index + 1 < len(TIME_SLOTS):
-            next_target = datetime.combine(
-                show_date,
-                _slot_time(TIME_SLOTS[slot_index + 1]),
-                tzinfo=VIETNAM_ZONE,
-            )
-            if start > next_target:
-                skipped_slots.add(slot_index + 1)
     return records
 
 
@@ -439,7 +457,6 @@ def _schedule_greedy_day(
     show_date: date,
     room_ids: Sequence[int],
     candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
-    valid_ids: set[int],
     existing_counts: Mapping[tuple[date, int], int],
     fixed_by_room_day: Mapping[tuple[date, int], list[dict[str, Any]]],
     now: datetime,
@@ -490,19 +507,17 @@ def _greedy_schedule(
     existing: Sequence[Mapping[str, Any]],
     now: datetime,
     current_week: bool,
-) -> tuple[list[dict[str, Any]], list[str]]:
+) -> list[dict[str, Any]]:
     fixed_by_room_day = _fixed_by_room_day(existing)
     existing_counts: dict[tuple[date, int], int] = defaultdict(int)
     for item in existing:
         existing_counts[(item["start_local"].date(), item["movie_id"])] += 1
 
     new_records: list[dict[str, Any]] = []
-    warnings: list[str] = []
     days = [week_start + timedelta(days=index) for index in range(7)]
 
     for show_date in days:
         valid_ids = valid_movies.get(show_date, set())
-        day_warnings: list[str] = []
         # The denominator is the actual number of showtimes for this day,
         # not every theoretical room/slot position. The final-state cap applies
         # even when only one movie is valid. Applying a cap can itself reduce
@@ -513,14 +528,12 @@ def _greedy_schedule(
                 show_date,
                 room_ids,
                 candidate_index,
-                valid_ids,
                 existing_counts,
                 fixed_by_room_day,
                 now,
                 current_week,
                 cap,
             )
-            repair_warnings: list[str] = []
             _repair_day(
                 show_date,
                 day_records,
@@ -528,22 +541,18 @@ def _greedy_schedule(
                 valid_ids,
                 existing_counts,
                 fixed_by_room_day,
-                repair_warnings,
             )
 
             existing_for_day = sum(
                 1 for item in existing if item["start_local"].date() == show_date
             )
-            actual_showtimes = existing_for_day + len(day_records)
             next_cap = _final_state_cap(existing_for_day, len(day_records))
             if cap is not None and next_cap >= cap:
-                day_warnings.extend(repair_warnings)
                 break
             cap = next_cap
 
         new_records.extend(day_records)
-        warnings.extend(day_warnings)
-    return new_records, warnings
+    return new_records
 
 
 def _final_state_cap(existing_count: int, generated_count: int) -> int:
@@ -559,7 +568,6 @@ def _repair_day(
     valid_ids: set[int],
     existing_counts: Mapping[tuple[date, int], int],
     fixed_by_room_day: Mapping[tuple[date, int], list[dict[str, Any]]],
-    warnings: list[str],
 ) -> None:
     counts: dict[int, int] = defaultdict(int)
     for (day, movie_id), count in existing_counts.items():
@@ -603,18 +611,6 @@ def _repair_day(
                         )
                     )
         if not replacement_options:
-            title = next(
-                (
-                    candidate.get("movie_title", "")
-                    for pool in candidate_index.values()
-                    for candidate in pool
-                    if candidate["movie_id"] == movie_id
-                ),
-                "",
-            )
-            warnings.append(
-                f"Phim '{title}' không xếp được suất ngày {show_date.strftime('%d/%m')}."
-            )
             continue
 
         _, record_index, replacement, end = min(
@@ -710,19 +706,12 @@ def _baseline_schedule(
     return baseline_records
 
 
-def _global_schedule_day(
+def _cp_sat_schedule_day(
     show_date: date,
     candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
-    valid_movies: Mapping[date, set[int]],
     existing: Sequence[Mapping[str, Any]],
-    target_count: int,
-) -> tuple[list[dict[str, Any]] | None, str]:
-    """Choose both slots and movies for one day under a fixed slot budget."""
-
-    if cp_model is None:
-        return None, "solver_unavailable"
-    if target_count == 0:
-        return [], "OPTIMAL"
+) -> list[dict[str, Any]] | None:
+    """Choose the number of slots and movie assignments for one day."""
 
     fixed_by_room_day = _fixed_by_room_day(existing)
     existing_day = [
@@ -731,7 +720,6 @@ def _global_schedule_day(
     existing_movie_counts = defaultdict(int)
     for item in existing_day:
         existing_movie_counts[item["movie_id"]] += 1
-    cap = _final_state_cap(len(existing_day), target_count)
 
     model = cp_model.CpModel()
     variables_by_position: dict[tuple[date, int, str], list[Any]] = defaultdict(list)
@@ -749,51 +737,37 @@ def _global_schedule_day(
     closing_minutes = _minutes_from_day_start(
         show_date, _closing_datetime(show_date)
     )
+    buffer_minutes = int(BUFFER.total_seconds() // 60)
 
     for position_key, pool in sorted(candidate_index.items()):
-        if position_key[0] != show_date:
+        position_date, room_id, slot = position_key
+        if position_date != show_date or slot not in TIME_SLOTS:
             continue
-        room_id = int(position_key[1])
-        if not pool:
-            continue
+        anchor, slot_end = _slot_window(show_date, TIME_SLOTS.index(slot))
+        anchor_minutes = _minutes_from_day_start(show_date, anchor)
+        slot_last_minute = _minutes_from_day_start(show_date, slot_end) - 1
+        first_start_tick = (max(opening_minutes, anchor_minutes) + 4) // 5
         for candidate in pool:
-            if candidate["movie_id"] not in valid_movies.get(show_date, set()):
-                continue
-            anchor = datetime.combine(
-                show_date,
-                _slot_time(str(position_key[2])),
-                tzinfo=VIETNAM_ZONE,
-            )
-            anchor_minutes = _minutes_from_day_start(show_date, anchor)
-            if anchor_minutes < opening_minutes:
-                continue
-
-            duration = int(candidate["duration_minutes"])
-            max_start = closing_minutes - duration - int(BUFFER.total_seconds() // 60)
-            if max_start < opening_minutes:
+            occupied_minutes = int(candidate["duration_minutes"]) + buffer_minutes
+            max_start = min(slot_last_minute, closing_minutes - occupied_minutes)
+            last_start_tick = max_start // 5
+            if last_start_tick < first_start_tick:
                 continue
 
             chosen = model.NewBoolVar(
-                f"position_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}"
+                f"position_{room_id}_{slot}_movie_{candidate['movie_id']}"
             )
-            start = model.NewIntVar(
-                opening_minutes,
-                max_start,
-                f"start_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}",
+            start_tick = model.NewIntVar(
+                first_start_tick,
+                last_start_tick,
+                f"start_{room_id}_{slot}_movie_{candidate['movie_id']}",
             )
-            model.Add(start >= anchor_minutes).OnlyEnforceIf(chosen)
-            model.AddModuloEquality(0, start, 5)
-            occupancy_end = model.NewIntVar(
-                opening_minutes,
-                closing_minutes,
-                f"occupied_end_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}",
-            )
-            interval = model.NewOptionalIntervalVar(
+            start = 5 * start_tick
+            interval = model.NewOptionalFixedSizeIntervalVar(
                 start,
-                duration + int(BUFFER.total_seconds() // 60),
-                occupancy_end,
+                occupied_minutes,
                 chosen,
-                f"interval_{room_id}_{position_key[2]}_movie_{int(candidate['movie_id'])}",
+                f"interval_{room_id}_{slot}_movie_{candidate['movie_id']}",
             )
             rows.append((chosen, candidate, position_key, start))
             variables_by_position[position_key].append(chosen)
@@ -801,10 +775,33 @@ def _global_schedule_day(
             variables_by_room[room_id].append(interval)
 
     if not rows:
-        return None, "infeasible"
+        return []
     for variables in variables_by_position.values():
         model.Add(sum(variables) <= 1)
-    model.Add(sum(row[0] for row in rows) == target_count)
+
+    # The solver chooses the number of new showtimes. The final-state movie
+    # cap is therefore modelled from the selected count instead of being
+    # imported from the greedy scheduler.
+    max_final_count = len(existing_day) + len(variables_by_position)
+    final_count = model.NewIntVar(
+        len(existing_day),
+        max_final_count,
+        f"final_showtimes_{show_date.isoformat()}",
+    )
+    model.Add(final_count == len(existing_day) + sum(row[0] for row in rows))
+    max_cap = max(1, max_final_count // 2)
+    daily_cap = model.NewIntVar(
+        1,
+        max_cap,
+        f"daily_movie_cap_{show_date.isoformat()}",
+    )
+    model.AddAllowedAssignments(
+        [final_count, daily_cap],
+        [
+            (total, _final_state_cap(len(existing_day), total - len(existing_day)))
+            for total in range(len(existing_day), max_final_count + 1)
+        ],
+    )
 
     for room_id, intervals in variables_by_room.items():
         fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
@@ -816,10 +813,8 @@ def _global_schedule_day(
             intervals.append(
                 model.NewIntervalVar(
                     fixed_start,
-                    fixed_duration + int(BUFFER.total_seconds() // 60),
-                    fixed_start
-                    + fixed_duration
-                    + int(BUFFER.total_seconds() // 60),
+                    fixed_duration + buffer_minutes,
+                    fixed_start + fixed_duration + buffer_minutes,
                     f"fixed_{room_id}_{block_index}",
                 )
             )
@@ -828,8 +823,27 @@ def _global_schedule_day(
     coverage_variables: list[Any] = []
     existing_movie_ids = set(existing_movie_counts)
     for movie_id, variables in variables_by_movie.items():
-        remaining = max(0, cap - existing_movie_counts[movie_id])
-        model.Add(sum(variables) <= remaining)
+        selected_count = model.NewIntVar(
+            0,
+            len(variables),
+            f"selected_movie_{movie_id}_{show_date.isoformat()}",
+        )
+        model.Add(selected_count == sum(variables))
+        # This is the available quota, which can exceed the number of candidates.
+        remaining = model.NewIntVar(
+            0,
+            max_cap,
+            f"remaining_movie_cap_{movie_id}_{show_date.isoformat()}",
+        )
+        existing_count = existing_movie_counts[movie_id]
+        model.AddAllowedAssignments(
+            [daily_cap, remaining],
+            [
+                (cap_value, max(0, cap_value - existing_count))
+                for cap_value in range(1, max_cap + 1)
+            ],
+        )
+        model.Add(selected_count <= remaining)
         if movie_id not in existing_movie_ids:
             covered = model.NewBoolVar(f"covered_movie_{movie_id}")
             for variable in variables:
@@ -840,15 +854,18 @@ def _global_schedule_day(
     # Revenue is primary. Coverage is only a tie-break, so a lower-revenue
     # movie is never forced into the schedule merely because it is uncovered.
     max_coverage = len(coverage_variables)
-    max_tie = max(1, target_count * len(rows))
+    max_tie = len(rows) * len(variables_by_position)
     coverage_weight = max_tie + 1
     revenue_weight = max_coverage * coverage_weight + max_tie + 1
     model.Maximize(
         sum(
             (
                 int(candidate["expected_revenue"]) * revenue_weight
-                + len(rows)
-                - row_index
+                + (
+                    len(rows) - row_index
+                    if int(candidate["expected_revenue"]) > 0
+                    else 0
+                )
             )
             * variable
             for row_index, (variable, candidate, _position_key, _start)
@@ -859,9 +876,7 @@ def _global_schedule_day(
 
     solver = cp_model.CpSolver()
     try:
-        time_limit = float(
-            os.getenv("UC17_GLOBAL_SOLVER_TIME_LIMIT_SECONDS", "2.0")
-        )
+        time_limit = float(_cp_sat_env(CP_SAT_TIME_LIMIT_ENV, "2.0"))
     except ValueError:
         time_limit = 2.0
     solver.parameters.max_time_in_seconds = max(0.1, time_limit)
@@ -869,7 +884,16 @@ def _global_schedule_day(
     solver.parameters.random_seed = 0
     status = solver.Solve(model)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return None, "infeasible"
+        logger.warning(
+            "UC17 falling back to Greedy: CP-SAT returned %s for %s",
+            solver.StatusName(status), show_date,
+        )
+        return None
+    log_result = logger.info if status == cp_model.FEASIBLE else logger.debug
+    log_result(
+        "UC17 CP-SAT returned %s for %s after %.3fs",
+        solver.StatusName(status), show_date, solver.WallTime(),
+    )
 
     selected_records: list[dict[str, Any]] = []
     for variable, candidate, position_key, start in rows:
@@ -884,8 +908,6 @@ def _global_schedule_day(
                 )
             )
 
-    if len(selected_records) != target_count:
-        return None, "infeasible"
     selected_records.sort(
         key=lambda record: (
             record["start_local"],
@@ -893,50 +915,45 @@ def _global_schedule_day(
             int(record["candidate"]["movie_id"]),
         )
     )
-    return selected_records, "OPTIMAL" if status == cp_model.OPTIMAL else "FEASIBLE"
+    return selected_records
 
 
-def _global_schedule(
+def _cp_sat_schedule(
     candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
-    valid_movies: Mapping[date, set[int]],
     existing: Sequence[Mapping[str, Any]],
-    greedy_records: Sequence[Mapping[str, Any]],
-) -> tuple[list[dict[str, Any]] | None, str]:
-    """Solve slot and movie selection under the greedy slot-count budget."""
+) -> list[dict[str, Any]] | None:
+    """Solve slot count and movie selection without a greedy input."""
 
-    if os.getenv("UC17_GLOBAL_OPTIMIZER_ENABLED", "true").lower() in {
+    if _cp_sat_env(CP_SAT_ENABLED_ENV, "true").lower() in {
         "0",
         "false",
         "no",
     }:
-        return None, "disabled"
+        logger.info("UC17 using Greedy: CP-SAT is disabled")
+        return None
     if cp_model is None:
-        return None, "solver_unavailable"
+        logger.warning("UC17 falling back to Greedy: OR-Tools is unavailable")
+        return None
+
+    if not candidate_index:
+        return []
 
     records: list[dict[str, Any]] = []
-    statuses: list[str] = []
-    target_counts: dict[date, int] = defaultdict(int)
-    for record in greedy_records:
-        target_counts[record["start_local"].date()] += 1
     try:
-        for show_date in sorted(target_counts):
-            solved, status = _global_schedule_day(
+        show_dates = sorted({position_key[0] for position_key in candidate_index})
+        for show_date in show_dates:
+            solved = _cp_sat_schedule_day(
                 show_date,
                 candidate_index,
-                valid_movies,
                 existing,
-                target_counts[show_date],
             )
             if solved is None:
-                return None, status
+                return None
             records.extend(solved)
-            statuses.append(status)
     except Exception:
-        return None, "solver_error"
-
-    if not statuses or all(status == "OPTIMAL" for status in statuses):
-        return records, "OPTIMAL"
-    return records, "FEASIBLE"
+        logger.exception("UC17 falling back to Greedy: CP-SAT failed")
+        return None
+    return records
 
 
 def _warning_no_history(candidates: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -952,6 +969,28 @@ def _warning_no_history(candidates: Sequence[Mapping[str, Any]]) -> list[str]:
                 f"Phim '{title}' chưa có lịch sử chiếu, dự báo theo thể loại."
             )
     return warnings
+
+
+def _warning_uncovered_movies(
+    week_start: date,
+    valid_movies: Mapping[date, set[int]],
+    titles: Mapping[int, str],
+    existing: Sequence[Mapping[str, Any]],
+    records: Sequence[Mapping[str, Any]],
+) -> list[str]:
+    covered = {(item["start_local"].date(), item["movie_id"]) for item in existing}
+    covered.update(
+        (record["start_local"].date(), record["candidate"]["movie_id"])
+        for record in records
+    )
+    week_end = week_start + timedelta(days=7)
+    return [
+        f"Phim '{titles[movie_id]}' không xếp được suất ngày {show_date.strftime('%d/%m')}."
+        for show_date, movie_ids in sorted(valid_movies.items())
+        if week_start <= show_date < week_end
+        for movie_id in sorted(movie_ids)
+        if (show_date, movie_id) not in covered
+    ]
 
 
 def _sort_output(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1002,6 +1041,11 @@ def _validate_new_records(
             raise RuntimeError("UC17 generated an overnight showtime candidate.")
         if start_local.time() < OPENING:
             raise RuntimeError("UC17 generated a showtime before the 08:00 opening time.")
+        if (
+            start_local.time() < _slot_time(TIME_SLOTS[0])
+            or slot_for_clock(start_local.time()) != candidate["slot"]
+        ):
+            raise RuntimeError("UC17 generated a showtime outside its forecast slot.")
         if current_week and start_local <= now:
             raise RuntimeError("UC17 generated a showtime that has already started.")
         if candidate["release_date"] > target_date:
@@ -1028,12 +1072,12 @@ def optimize_schedule(
     predictor: DemandPredictor | None = None,
     history_rows: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Return the best safe proposal, with global slot/movie optimization.
+    """Return the best safe proposal selected by CP-SAT with greedy fallback.
 
-    Greedy supplies only the per-day slot budget. CP-SAT chooses both the
-    positions and movies from all valid candidates within that budget. The
-    round-robin baseline is evaluated on the selected positions as a safety
-    comparator.
+    CP-SAT chooses both the number of new showtimes and their room/slot/movie
+    assignments from all valid candidates. The deterministic greedy scheduler
+    is only used when CP-SAT is disabled, unavailable, infeasible, or returns
+    an invalid proposal. The round-robin baseline remains a safety comparator.
     """
 
     week_start = _as_date(week_start)
@@ -1076,35 +1120,33 @@ def optimize_schedule(
         )
     ]
     room_ids = _room_ids(rooms, normalised_candidates)
-    candidate_index, valid_movies, _ = _build_candidate_index(normalised_candidates)
-    greedy_records, warnings = _greedy_schedule(
-        week_start,
-        room_ids,
+    candidate_index, valid_movies, titles = _build_candidate_index(normalised_candidates)
+    cp_sat_records = _cp_sat_schedule(
         candidate_index,
-        valid_movies,
         existing,
-        local_now,
-        current_week,
     )
-    _validate_new_records(week_start, greedy_records, existing, local_now)
-
-    global_records, _global_status = _global_schedule(
-        candidate_index,
-        valid_movies,
-        existing,
-        greedy_records,
-    )
-    if global_records is not None:
+    if cp_sat_records is not None:
         try:
-            _validate_new_records(week_start, global_records, existing, local_now)
-        except RuntimeError:
-            global_records = None
+            _validate_new_records(week_start, cp_sat_records, existing, local_now)
+        except RuntimeError as error:
+            logger.warning(
+                "UC17 falling back to Greedy: CP-SAT proposal rejected: %s", error
+            )
+            cp_sat_records = None
 
-    global_usable = (
-        global_records is not None
-        and len(global_records) == len(greedy_records)
-    )
-    selected_records = global_records if global_usable else greedy_records
+    if cp_sat_records is None:
+        selected_records = _greedy_schedule(
+            week_start,
+            room_ids,
+            candidate_index,
+            valid_movies,
+            existing,
+            local_now,
+            current_week,
+        )
+        _validate_new_records(week_start, selected_records, existing, local_now)
+    else:
+        selected_records = cp_sat_records
     selected_revenue = _records_revenue(selected_records)
     baseline_records = _baseline_schedule(
         candidate_index,
@@ -1115,23 +1157,15 @@ def optimize_schedule(
     baseline_revenue = _records_revenue(baseline_records)
     baseline_comparable = len(baseline_records) == len(selected_records)
 
-    # A valid global result should dominate greedy, but keep the explicit
-    # fallback check so a model or solver regression cannot lower revenue.
-    if _records_revenue(greedy_records) > selected_revenue:
-        selected_records = greedy_records
-        selected_revenue = _records_revenue(greedy_records)
-        baseline_records = _baseline_schedule(
-            candidate_index,
-            valid_movies,
-            existing,
-            selected_records,
-        )
-        baseline_revenue = _records_revenue(baseline_records)
-        baseline_comparable = len(baseline_records) == len(selected_records)
     if baseline_comparable and baseline_revenue > selected_revenue:
         selected_records = baseline_records
         selected_revenue = baseline_revenue
 
+    logger.info(
+        "UC17 proposal for %s: scheduler=%s, new showtimes=%d, expected revenue=%d",
+        week_start, "Greedy" if cp_sat_records is None else "CP-SAT",
+        len(selected_records), selected_revenue,
+    )
     locked_items = [_locked_item(item) for item in existing]
     selected_items = [_new_item(record) for record in selected_records]
     baseline_expected = baseline_revenue
@@ -1142,6 +1176,9 @@ def optimize_schedule(
         else round((total_expected - baseline_expected) / baseline_expected * 100, 1)
     )
 
+    warnings = _warning_uncovered_movies(
+        week_start, valid_movies, titles, existing, selected_records
+    )
     warnings.extend(_warning_no_history(normalised_candidates))
     model_version = predictor.model.get("modelVersion") if predictor is not None else None
     return {
