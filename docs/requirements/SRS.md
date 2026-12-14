@@ -82,10 +82,12 @@ The system is divided into two primary functional modules:
 * **FR-016 (UC16): Manage F&B POS:** Point-of-sale interface for staff, atomic inventory deduction, online pre-order handover, and manager-approved order voiding.
 * **FR-017 (UC17): AI Showtime Optimization:** A versioned model in the UC17
   FastAPI forecast service predicts occupancy from historical showtimes. A
-  deterministic optimizer returns an advisory weekly proposal; `ROLE_ADMIN`
-  may select and apply items through the UC14 scheduling service in one
-  transaction. Gemini is optional explanation enrichment only and does not
-  choose movies, rooms, or times. The local history seed is simulated/demo
+  deterministic CP-SAT optimizer returns an advisory weekly proposal and
+  chooses the number and assignment of new showtimes under the UC14/UC17
+  constraints; a deterministic Greedy scheduler is used only as a fallback.
+  `ROLE_ADMIN` may select and apply items through the UC14 scheduling service
+  in one transaction. Gemini is optional explanation enrichment only and does
+  not choose movies, rooms, or times. The local history seed is simulated/demo
   data, not production demand evidence.
 * **FR-018 (UC18): View Dashboard & RBAC:** Real-time business KPIs (revenue, tickets, occupancy), user access control, instant token revocation in Redis, and immutable audit logs.
 * **FR-019 (UC19): Manage Promotions & Discounts:** Admin-only campaign and

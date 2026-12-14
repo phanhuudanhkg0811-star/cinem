@@ -124,7 +124,7 @@ Accept: application/json
 |---|---|---|---|
 | `POST` | `/ai/chat` | Natural language queries to CinemBot (RAG) | Public |
 | `GET` | `/ai/reviews/{movieId}/summary` | Retrieve cached or generate-on-demand AI review summary | Public |
-| `POST` | `/admin/ai/schedule-optimization/propose` | Propose a deterministic greedy showtime schedule for a week (`weekStart` = Monday, current week or later) | `ROLE_ADMIN` |
+| `POST` | `/admin/ai/schedule-optimization/propose` | Propose a deterministic CP-SAT showtime schedule for a week (`weekStart` = Monday, current week or later); Greedy is a fallback only | `ROLE_ADMIN` |
 | `POST` | `/admin/ai/schedule-optimization/apply` | Create the approved showtimes in one transaction (1–200 items, all or nothing) | `ROLE_ADMIN` |
 | `GET` | `/admin/ai/schedule-optimization/heatmap` | Historical average occupancy by weekday × time slot (`days` 7–120, default 28) | `ROLE_ADMIN` |
 | `GET` | `/admin/ai/schedule-optimization/model` | Demand model status, version and test MAE | `ROLE_ADMIN` |

@@ -14,6 +14,12 @@
 > tested without resetting Docker volumes or deleting database rows. Use
 > `docs/testing/evidence/uc17/` and `p7-release-gate.md` for current results.
 
+> **Current implementation update (2026-12-14):** The original T3.5 Greedy
+> proposal design was superseded by CP-SAT as the primary scheduler. CP-SAT now
+> chooses the number and assignment of new showtimes from all valid candidates;
+> Greedy is retained only as a fallback. The current contract is maintained in
+> `docs/requirements/use-cases.md` and `ML/README.md`.
+
 **Mục tiêu:** Admin chọn một tuần → model ML dự báo tỷ lệ lấp đầy cho từng (phim, phòng, ngày, khung giờ) →
 bộ tối ưu đề xuất lịch có doanh thu kỳ vọng cao nhất, tuân thủ UC14 → Admin duyệt và áp dụng → suất chiếu
 được tạo qua đúng luồng UC14.
