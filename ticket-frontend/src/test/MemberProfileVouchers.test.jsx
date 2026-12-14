@@ -116,4 +116,21 @@ describe('UC10 & UC19 - MemberProfilePage Voucher Vault Sorting', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Mới nhất' }))
     expect(getRenderedVoucherCodes(container)).toEqual(['VIPMEMBER', 'BFIMAX40', 'POPCORN10'])
   })
+
+  it('shows an error alert with retry instead of fake card data when profile API fails', async () => {
+    loyaltyService.getMyProfile.mockRejectedValueOnce({
+      response: { status: 401, data: { success: false, message: 'Unauthorized' } },
+    })
+
+    render(
+      <MemoryRouter>
+        <MemberProfilePage />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được thông tin thành viên')
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
+    expect(screen.queryByText(/CNM-0004-VIP/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Phan Hữu Danh/i)).not.toBeInTheDocument()
+  })
 })
