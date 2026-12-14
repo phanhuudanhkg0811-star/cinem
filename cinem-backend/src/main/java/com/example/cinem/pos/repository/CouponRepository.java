@@ -31,6 +31,7 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Coupon c SET " +
             "c.usedCount = COALESCE(c.usedCount, 0) + 1, " +
+            "c.version = COALESCE(c.version, 0) + 1, " +
             "c.status = CASE WHEN c.usageLimit IS NOT NULL AND (COALESCE(c.usedCount, 0) + 1) >= c.usageLimit " +
             "                THEN 'EXHAUSTED' ELSE c.status END, " +
             "c.isActive = CASE WHEN (c.usageLimit IS NOT NULL AND (COALESCE(c.usedCount, 0) + 1) >= c.usageLimit) " +
@@ -47,6 +48,7 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Coupon c SET " +
             "c.usedCount = CASE WHEN COALESCE(c.usedCount, 0) > 0 THEN COALESCE(c.usedCount, 0) - 1 ELSE 0 END, " +
+            "c.version = COALESCE(c.version, 0) + 1, " +
             "c.status = CASE WHEN UPPER(COALESCE(c.status, '')) = 'EXHAUSTED' THEN 'ACTIVE' ELSE c.status END, " +
             "c.isActive = CASE WHEN UPPER(COALESCE(c.status, '')) = 'DEACTIVATED' THEN false ELSE true END " +
             "WHERE UPPER(c.code) = UPPER(:code) " +

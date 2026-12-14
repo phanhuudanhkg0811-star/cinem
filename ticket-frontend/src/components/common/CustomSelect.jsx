@@ -8,7 +8,9 @@ export function CustomSelect({
   placeholder = 'Chọn một mục...',
   id,
   disabled = false,
-  showSublabelInTrigger = true
+  showSublabelInTrigger = true,
+  ariaLabel,
+  className = ''
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef(null)
@@ -47,7 +49,7 @@ export function CustomSelect({
   return (
     <div
       ref={containerRef}
-      className={`custom-select-container ${isEffectiveOpen ? 'is-open' : ''}`}
+      className={`custom-select-container ${isEffectiveOpen ? 'is-open' : ''} ${className}`.trim()}
       id={id}
       style={{ position: 'relative', width: '100%', minWidth: 0, maxWidth: '100%', zIndex: isEffectiveOpen ? 60 : 1 }}
     >
@@ -59,6 +61,7 @@ export function CustomSelect({
         className="custom-select-trigger"
         aria-haspopup="listbox"
         aria-expanded={isEffectiveOpen}
+        aria-label={ariaLabel}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1, minWidth: 0, overflow: 'hidden' }}>
           {selectedOption ? (
@@ -105,6 +108,7 @@ export function CustomSelect({
         <ul
           className="custom-select-menu"
           role="listbox"
+          data-lenis-prevent
         >
           {options.length === 0 ? (
             <li style={{ padding: '12px 14px', fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
@@ -25,6 +25,8 @@ export function FnbSelectionPage() {
   const lockExpiresAt = location.state?.lockExpiresAt || null
 
   const [seatMap, setSeatMap] = useState(initialSeatMap)
+  const [seatMapError, setSeatMapError] = useState(false)
+  const [seatMapRetry, setSeatMapRetry] = useState(0)
   const [fnbItems, setFnbItems] = useState([])
   const [cart, setCart] = useState({}) // { [itemId]: qty }
   const [selectedCategory, setSelectedCategory] = useState('ALL') // 'ALL' | 'COMBO' | 'POPCORN' | 'DRINK'
@@ -39,6 +41,7 @@ export function FnbSelectionPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedPayment, setSelectedPayment] = useState('VNPAY') // 'VNPAY' | 'MOCK_FALLBACK' | 'MOMO' | 'VIETQR'
   const [bookingResult, setBookingResult] = useState(null)
+  const checkoutIdempotencyRef = useRef({ fingerprint: '', key: '' })
 
   // Coupon / Voucher states
   const [couponCodeInput, setCouponCodeInput] = useState('')
@@ -68,25 +71,39 @@ export function FnbSelectionPage() {
       return
     }
 
-    if (!seatMap) {
-      ticketingService
-        .getShowtimeSeatMap(showtimeId)
-        .then((data) => setSeatMap(data))
-        .catch((err) => console.error('Failed to load showtime info:', err))
-    }
-  }, [showtimeId, seatMap, navigate])
+    if (seatMap) return
 
-  // Load available active coupons for selection
+    let active = true
+    ticketingService
+      .getShowtimeSeatMap(showtimeId)
+      .then((data) => {
+        if (active) {
+          setSeatMap(data)
+          setSeatMapError(false)
+        }
+      })
+      .catch(() => {
+        if (active) setSeatMapError(true)
+      })
+    return () => { active = false }
+  }, [showtimeId, seatMap, navigate, seatMapRetry])
+
+  // Load available active coupons for logged-in members
   useEffect(() => {
+    if (!user) return
+    let active = true
     fnbService
       .getCoupons()
       .then((data) => {
-        if (data && Array.isArray(data)) {
+        if (active && data && Array.isArray(data)) {
           setAvailableCoupons(data)
         }
       })
       .catch((err) => console.warn('Could not load coupons:', err))
-  }, [])
+    return () => {
+      active = false
+    }
+  }, [user])
 
   // Countdown timer based on Redis lock expiration
   useEffect(() => {
@@ -222,7 +239,7 @@ export function FnbSelectionPage() {
   }, 0)
 
   const subtotal = totalSeatAmount + totalFnbAmount
-  const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0
+  const discountAmount = user && appliedCoupon ? appliedCoupon.discountAmount : 0
   const grandTotal = Math.max(0, subtotal - discountAmount)
 
   // Navigation back to seat selection
@@ -251,6 +268,10 @@ export function FnbSelectionPage() {
   // Apply coupon / voucher code
   const handleApplyCoupon = async (e) => {
     if (e) e.preventDefault()
+    if (!user) {
+      setCouponError('Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.')
+      return
+    }
     const cleanCode = couponCodeInput.trim().toUpperCase()
     if (!cleanCode) {
       setCouponError('Vui lòng nhập mã giảm giá')
@@ -275,6 +296,10 @@ export function FnbSelectionPage() {
 
   // Apply directly from voucher list tab
   const handleApplyDirectly = async (code) => {
+    if (!user) {
+      setCouponError('Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.')
+      return
+    }
     setCouponCodeInput(code)
     setIsApplyingCoupon(true)
     setCouponError('')
@@ -333,12 +358,22 @@ export function FnbSelectionPage() {
       guestPhone: !user ? guestForm.phoneNumber.trim() : null,
       guestEmail: !user ? guestForm.email.trim() : null,
       fnbItems: fnbPayload,
-      couponCode: appliedCoupon ? appliedCoupon.code : null
+      couponCode: user && appliedCoupon ? appliedCoupon.code : null
     }
 
     try {
+      // Reuse the same Idempotency-Key for identical checkout payload to prevent duplicate orders on double-click/retry
+      const payloadFingerprint = JSON.stringify(bookingPayload)
+      if (checkoutIdempotencyRef.current.fingerprint !== payloadFingerprint || !checkoutIdempotencyRef.current.key) {
+        const nextKey =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+        checkoutIdempotencyRef.current = { fingerprint: payloadFingerprint, key: nextKey }
+      }
+
       // All online payments (VNPAY, MOCK_FALLBACK, VIETQR, MOMO) flow through payment gateway
-      const payRes = await paymentService.createPaymentUrl(bookingPayload)
+      const payRes = await paymentService.createPaymentUrl(bookingPayload, checkoutIdempotencyRef.current.key)
       if (payRes && payRes.paymentUrl) {
         if (payRes.paymentUrl.startsWith('http')) {
           window.location.href = payRes.paymentUrl
@@ -462,6 +497,15 @@ export function FnbSelectionPage() {
       <main style={{ flex: 1, padding: '32px 0 100px' }}>
         <div className="wrap" style={{ maxWidth: 1200, margin: '0 auto' }}>
           {/* Check if user navigated without selecting seats */}
+          {seatMapError && (
+            <div className="state-box" role="alert">
+              <strong>Không tải được thông tin suất chiếu</strong>
+              <p>Kiểm tra kết nối rồi thử lại.</p>
+              <button className="btn btn-ghost" type="button" onClick={() => setSeatMapRetry((value) => value + 1)}>
+                Thử lại
+              </button>
+            </div>
+          )}
           {selectedSeats.length === 0 ? (
             <div
               style={{
@@ -504,23 +548,11 @@ export function FnbSelectionPage() {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 380px', gap: 32, alignItems: 'start' }}>
+            <div className="booking-fnb-layout">
               {/* Left Column: F&B Menu Catalog */}
-              <div>
+              <div style={{ minWidth: 0 }}>
                 {/* Informational Guidance Banner */}
-                <div
-                  style={{
-                    padding: '16px 20px',
-                    borderRadius: 16,
-                    background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.08) 0%, color-mix(in srgb, var(--surface) 60%, transparent) 100%)',
-                    border: '1px solid rgba(229, 169, 60, 0.25)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 16,
-                    marginBottom: 24
-                  }}
-                >
+                <div className="booking-fnb-banner">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                     <div
                       style={{
@@ -597,7 +629,7 @@ export function FnbSelectionPage() {
                     <div>Đang tải thực đơn bắp nước...</div>
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 18 }}>
+                  <div className="booking-fnb-grid">
                     {filteredItems.map((item) => {
                       const qty = cart[item.id] || 0
                       const isSelected = qty > 0
@@ -1290,7 +1322,43 @@ export function FnbSelectionPage() {
                     )}
                   </label>
 
-                  {!appliedCoupon ? (
+                  {!user ? (
+                    <div
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        background: 'rgba(229, 169, 60, 0.08)',
+                        border: '1px dashed rgba(229, 169, 60, 0.45)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12
+                      }}
+                    >
+                      <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.45 }}>
+                        Vui lòng <strong style={{ color: 'var(--text)' }}>đăng nhập tài khoản thành viên</strong> để áp dụng mã ưu đãi (mỗi mã dùng tối đa 1 lần/tài khoản).
+                      </div>
+                      <Link
+                        to="/auth/login"
+                        className="btn btn-ghost btn-sm"
+                        style={{
+                          height: 32,
+                          padding: '0 12px',
+                          borderRadius: 8,
+                          border: '1px solid var(--gold)',
+                          color: 'var(--gold)',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        Đăng nhập
+                      </Link>
+                    </div>
+                  ) : !appliedCoupon ? (
                     <div>
                       {/* Voucher Mode Tabs */}
                       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>

@@ -13,8 +13,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,16 +37,27 @@ class ReviewAiSummaryServiceImplTest {
     @Mock
     private ReviewAiSummaryRepository summaryRepository;
 
+    @Mock
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Mock
+    private ValueOperations<String, String> valueOperations;
+
+    private ObjectMapper objectMapper;
     private ReviewAiSummaryServiceImpl service;
 
     @BeforeEach
     void setUp() {
+        objectMapper = new ObjectMapper();
+        lenient().when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
         service = new ReviewAiSummaryServiceImpl(
                 reviewRepository,
                 summaryRepository,
-                new ObjectMapper(),
+                objectMapper,
+                stringRedisTemplate,
                 "",
-                "gemini-2.5-flash"
+                "gemini-2.5-flash",
+                30L
         );
     }
 
@@ -136,5 +150,46 @@ class ReviewAiSummaryServiceImplTest {
         assertThat(dto.consensus()).contains("5.0/5");
         assertThat(dto.pros()).containsExactly("Phim rat dang xem");
         verify(summaryRepository, times(1)).save(existing);
+        verify(valueOperations).set(eq("cinem:ai:review-summary:4"), anyString(), eq(Duration.ofMinutes(30)));
+    }
+
+    @Test
+    @DisplayName("Plan 07: Returns cached DTO directly from Redis L1 without querying PostgreSQL")
+    void getOrGenerateSummary_redisCacheHit_skipsDatabaseQueries() throws Exception {
+        ReviewAiSummaryDTO cachedDto = new ReviewAiSummaryDTO(
+                9L, "Redis cached consensus", List.of("Âm thanh đỉnh"), List.of(), 0.92, 12, true, Instant.now());
+        when(valueOperations.get("cinem:ai:review-summary:9"))
+                .thenReturn(objectMapper.writeValueAsString(cachedDto));
+
+        ReviewAiSummaryDTO result = service.getOrGenerateSummary(9L, false);
+
+        assertThat(result.consensus()).isEqualTo("Redis cached consensus");
+        assertThat(result.totalAnalyzedReviews()).isEqualTo(12);
+        verifyNoInteractions(reviewRepository);
+        verifyNoInteractions(summaryRepository);
+    }
+
+    @Test
+    @DisplayName("Plan 07: Falls back gracefully to DB when Redis throws an exception (fail-open)")
+    void getOrGenerateSummary_redisDown_fallsBackToDatabase() {
+        when(valueOperations.get("cinem:ai:review-summary:10"))
+                .thenThrow(new RuntimeException("Redis connection refused"));
+        when(reviewRepository.findByMovieIdOrderByCreatedAtDesc(eq(10L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(reviewRepository.calculateAverageAndCount(10L))
+                .thenReturn(new Object[]{new Object[]{0.0, 0L}});
+
+        ReviewAiSummaryDTO dto = service.getOrGenerateSummary(10L, false);
+
+        assertThat(dto.totalAnalyzedReviews()).isZero();
+        assertThat(dto.consensus()).contains("Chưa có đánh giá nào");
+    }
+
+    @Test
+    @DisplayName("Plan 07: evictCache deletes Redis L1 summary key for movie")
+    void evictCache_deletesMovieKeyFromRedis() {
+        service.evictCache(7L);
+
+        verify(stringRedisTemplate).delete("cinem:ai:review-summary:7");
     }
 }

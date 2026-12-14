@@ -8,10 +8,12 @@ export const paymentService = {
   /**
    * Khởi tạo đơn hàng PENDING và sinh đường dẫn thanh toán (VNPAY Sandbox hoặc Mock Checkout)
    * @param {Object} payload
+   * @param {string} [idempotencyKey] Optional Idempotency-Key header to prevent duplicate orders on double-click/retry
    * @returns {Promise<{orderCode: string, paymentUrl: string, paymentMethod: string, amount: number, expiresAt: string}>}
    */
-  async createPaymentUrl(payload) {
-    const response = await apiClient.post('/v1/payments/create-url', payload)
+  async createPaymentUrl(payload, idempotencyKey) {
+    const config = idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+    const response = await apiClient.post('/v1/payments/create-url', payload, config)
     if (response.data && response.data.data) {
       return response.data.data
     }

@@ -75,6 +75,23 @@ describe('UC04 & UC19 - FnbSelectionPage Checkout Coupon & PaymentCallbackPage U
     expect(await screen.findByText('Bạn chưa chọn ghế xem phim')).toBeInTheDocument()
   })
 
+  it('lets a direct visitor retry showtime loading without presenting fabricated order data', async () => {
+    ticketingService.getShowtimeSeatMap
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockResolvedValueOnce(sampleSeatMap)
+    render(
+      <MemoryRouter initialEntries={['/booking/101/fnb']}>
+        <Routes><Route path="/booking/:showtimeId/fnb" element={<FnbSelectionPage />} /></Routes>
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Không tải được thông tin suất chiếu')).toBeInTheDocument()
+    expect(screen.getByText('Bạn chưa chọn ghế xem phim')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tiếp tục thanh toán/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByRole('heading', { name: 'Interstellar' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Không tải được thông tin suất chiếu')).not.toBeInTheDocument())
+  })
+
   it('applies valid voucher in checkout modal and displays inline error on invalid coupon', async () => {
     fnbService.validateCoupon
       .mockResolvedValueOnce({
@@ -127,6 +144,38 @@ describe('UC04 & UC19 - FnbSelectionPage Checkout Coupon & PaymentCallbackPage U
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
 
     expect(await screen.findByText('Mã giảm giá đã hết lượt sử dụng.')).toBeInTheDocument()
+  })
+
+  it('requires login in checkout modal before guests can apply vouchers', async () => {
+    useAuth.mockReturnValue({ user: null })
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/booking/101/fnb',
+            state: {
+              seatMap: sampleSeatMap,
+              selectedSeats: sampleSelectedSeats,
+              totalSeatAmount: 90000,
+              lockExpiresAt: Date.now() + 300000,
+            },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/booking/:showtimeId/fnb" element={<FnbSelectionPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục thanh toán vé/ }))
+
+    expect(await screen.findByText(/đăng nhập tài khoản thành viên/i)).toBeInTheDocument()
+    expect(
+      screen.queryByPlaceholderText('Nhập mã voucher (VD: CINEM20, VIPMEMBER...)')
+    ).not.toBeInTheDocument()
+    expect(fnbService.validateCoupon).not.toHaveBeenCalled()
   })
 
   it('renders failed cancellation state when payment callback has mockSuccess=false', async () => {

@@ -8,9 +8,11 @@ import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.notification.service.EmailService;
 import com.example.cinem.pos.dto.*;
 import com.example.cinem.pos.entity.Coupon;
+import com.example.cinem.pos.entity.CouponRedemption;
 import com.example.cinem.pos.entity.FnbItem;
 import com.example.cinem.pos.entity.FnbOrder;
 import com.example.cinem.pos.entity.FnbOrderLine;
+import com.example.cinem.pos.repository.CouponRedemptionRepository;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
@@ -18,14 +20,17 @@ import com.example.cinem.pos.service.CouponPolicyHelper;
 import com.example.cinem.pos.service.FnbService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -37,6 +42,7 @@ public class FnbServiceImpl implements FnbService {
     private final FnbItemRepository fnbItemRepository;
     private final FnbOrderRepository fnbOrderRepository;
     private final CouponRepository couponRepository;
+    private final CouponRedemptionRepository couponRedemptionRepository;
     private final UserRepository userRepository;
     private final EmailService emailService;
 
@@ -54,7 +60,11 @@ public class FnbServiceImpl implements FnbService {
 
     @Override
     @Transactional(readOnly = true)
-    public ApplyCouponResponse validateCoupon(ApplyCouponRequest request) {
+    public ApplyCouponResponse validateCoupon(ApplyCouponRequest request, Long userId) {
+        if (userId == null) {
+            throw new BadRequestException(CouponPolicyHelper.MSG_LOGIN_REQUIRED);
+        }
+
         String code = request.code().trim().toUpperCase();
         Coupon coupon = couponRepository.findByCodeIgnoreCase(code)
                 .or(() -> couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(code))
@@ -65,8 +75,13 @@ public class FnbServiceImpl implements FnbService {
                 coupon,
                 request.orderAmount(),
                 null,
-                null,
+                userId,
                 Instant.now());
+
+        if (coupon.getId() != null && couponRedemptionRepository.existsByCouponIdAndUserId(coupon.getId(), userId)) {
+            throw new ConflictException(CouponPolicyHelper.alreadyRedeemedMessage(coupon.getCode()));
+        }
+
         int finalAmount = Math.max(0, request.orderAmount() - discount);
 
         return new ApplyCouponResponse(
@@ -82,10 +97,14 @@ public class FnbServiceImpl implements FnbService {
     public List<CouponResponse> getAvailableCoupons(Long userId) {
         Instant now = Instant.now();
         List<Coupon> allCoupons = couponRepository.findByIsActiveTrueOrderByCreatedAtDesc();
+        Set<Long> redeemedCouponIds = userId != null
+                ? couponRedemptionRepository.findRedeemedCouponIdsByUserId(userId)
+                : Collections.emptySet();
 
         return allCoupons.stream()
                 .filter(c -> CouponPolicyHelper.STATUS_ACTIVE.equals(CouponPolicyHelper.computeEffectiveStatus(c, now)))
                 .filter(c -> c.getUserId() == null || (userId != null && c.getUserId().equals(userId)))
+                .filter(c -> c.getId() == null || !redeemedCouponIds.contains(c.getId()))
                 .map(c -> new CouponResponse(
                         c.getId(),
                         c.getCode(),
@@ -167,10 +186,16 @@ public class FnbServiceImpl implements FnbService {
             orderLines.add(line);
         }
 
-        // Coupon calculation & atomic quota consumption
+        String receiptCode = generateReceiptCode();
+
+        // Coupon calculation & atomic quota + per-user redemption consumption
         int discount = 0;
         String appliedCouponCode = null;
         if (request.couponCode() != null && !request.couponCode().isBlank()) {
+            if (currentUserId == null) {
+                throw new BadRequestException(CouponPolicyHelper.MSG_LOGIN_REQUIRED);
+            }
+
             String code = request.couponCode().trim().toUpperCase();
             Coupon coupon = couponRepository.findByCodeIgnoreCase(code)
                     .or(() -> couponRepository.findByCodeIgnoreCaseAndIsActiveTrue(code))
@@ -185,9 +210,24 @@ public class FnbServiceImpl implements FnbService {
                     Instant.now());
 
             if (coupon.getId() != null) {
+                if (couponRedemptionRepository.existsByCouponIdAndUserId(coupon.getId(), currentUserId)) {
+                    throw new ConflictException(CouponPolicyHelper.alreadyRedeemedMessage(coupon.getCode()));
+                }
+
                 int updated = couponRepository.incrementUsedCountAtomically(coupon.getId());
                 if (updated == 0 && coupon.getUsageLimit() != null) {
                     throw new ConflictException("Mã khuyến mãi '" + code + "' đã hết lượt sử dụng.");
+                }
+
+                try {
+                    couponRedemptionRepository.saveAndFlush(CouponRedemption.builder()
+                            .couponId(coupon.getId())
+                            .userId(currentUserId)
+                            .orderType(CouponRedemption.ORDER_TYPE_FNB)
+                            .orderCode(receiptCode)
+                            .build());
+                } catch (DataIntegrityViolationException ex) {
+                    throw new ConflictException(CouponPolicyHelper.alreadyRedeemedMessage(coupon.getCode()));
                 }
             }
             appliedCouponCode = coupon.getCode();
@@ -197,8 +237,6 @@ public class FnbServiceImpl implements FnbService {
         String paymentMethod = request.paymentMethod() != null && !request.paymentMethod().isBlank()
                 ? request.paymentMethod().toUpperCase()
                 : "MOMO";
-
-        String receiptCode = generateReceiptCode();
 
         FnbOrder order = FnbOrder.builder()
                 .posReceiptCode(receiptCode)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../common/Icons'
+import { CustomSelect } from '../common/CustomSelect'
 import { ErrorState } from '../common/StateViews'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SeatLayoutEditor } from './SeatLayoutEditor'
@@ -10,6 +11,7 @@ import '../../styles/admin.css'
 
 const KNOWN_FIELDS = ['name', 'roomType', 'rows', 'columns', 'seats']
 const DISCARD_MESSAGE = 'Bỏ các thay đổi chưa lưu?'
+const ROOM_TYPE_OPTIONS = Object.entries(ROOM_TYPE_LABELS).map(([value, label]) => ({ value, label }))
 
 // Closes on Escape, or asks to discard first when there are unsaved changes.
 function useCloseGuard(dirty, onClose) {
@@ -167,17 +169,17 @@ export function RoomFormModal({ room, onClose, onSaved }) {
             {err('name')}
           </label>
 
-          <label className="fld">
+          <div className="fld">
             <span>Loại phòng *</span>
-            <select value={form.roomType} onChange={(e) => set('roomType', e.target.value)}>
-              {Object.entries(ROOM_TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <CustomSelect
+              value={form.roomType}
+              onChange={(val) => set('roomType', val)}
+              options={ROOM_TYPE_OPTIONS}
+              ariaLabel="Loại phòng"
+              showSublabelInTrigger={false}
+            />
             {err('roomType')}
-          </label>
+          </div>
 
           {!isEdit && (
             <>

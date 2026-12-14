@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Icon } from '../common/Icons'
 import { useAuth } from '../../hooks/useAuth'
@@ -22,11 +22,24 @@ export function AdminLayout() {
   const { logout } = useAuth()
   const user = getUser()
   const [loggingOut, setLoggingOut] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [theme, setTheme] = useState(() => {
     const initial = readTheme()
     document.documentElement.dataset.theme = initial
     return initial
   })
+
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileNavOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileNavOpen])
+
+  const closeMobileNav = () => setMobileNavOpen(false)
+  const roleLabel = user?.role === 'ROLE_ADMIN' ? 'Quản trị viên' : 'Quản lý rạp'
 
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light'
@@ -54,11 +67,40 @@ export function AdminLayout() {
   return (
     <div className="admin-shell">
       <aside className="admin-side">
-        <Link to="/" className="logo" aria-label="Cinem Admin">
-          <span className="logo-mark" aria-hidden="true" />
-          Cinem
-        </Link>
-        <nav className="admin-nav" aria-label="Quản trị">
+        <div className="admin-side-top">
+          <Link to="/" className="logo" aria-label="Cinem Admin" onClick={closeMobileNav}>
+            <span className="logo-mark" aria-hidden="true" />
+            Cinem
+          </Link>
+          <div className="admin-mobile-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={toggleTheme}
+              aria-label="Đổi giao diện sáng/tối"
+            >
+              <Icon name={theme === 'light' ? 'moon' : 'sun'} />
+            </button>
+            <button
+              type="button"
+              className={`icon-btn admin-menu-toggle ${mobileNavOpen ? 'is-open' : ''}`}
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-label={mobileNavOpen ? 'Đóng menu quản trị' : 'Mở menu quản trị'}
+            >
+              <Icon name={mobileNavOpen ? 'x' : 'menu'} />
+            </button>
+          </div>
+        </div>
+
+        <div className={`admin-side-drawer ${mobileNavOpen ? 'is-open' : ''}`}>
+          <div className="admin-drawer-user">
+            <Icon name="user" />
+            <span>{user?.fullName || user?.email}</span>
+            <small>{roleLabel}</small>
+          </div>
+
+          <nav className="admin-nav" aria-label="Quản trị" onClick={closeMobileNav}>
           <NavLink to="/admin/dashboard">
             <Icon name="dashboard" />
             <span>Tổng quan</span>
@@ -103,18 +145,40 @@ export function AdminLayout() {
             <Icon name="shield-check" />
             <span>Giao bắp nước</span>
           </NavLink>
-        </nav>
-        <Link to="/" className="admin-back">
-          Về trang khách hàng
-        </Link>
+          </nav>
+
+          <div className="admin-side-footer">
+            <Link to="/" className="admin-back" onClick={closeMobileNav}>
+              Về trang khách hàng
+            </Link>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm admin-drawer-logout"
+              onClick={() => {
+                closeMobileNav()
+                handleLogout()
+              }}
+            >
+              Đăng xuất
+            </button>
+          </div>
+        </div>
       </aside>
+
+      {mobileNavOpen && (
+        <div
+          className="admin-drawer-backdrop"
+          aria-hidden="true"
+          onClick={closeMobileNav}
+        />
+      )}
 
       <div className="admin-main">
         <header className="admin-header">
           <div className="admin-user">
             <Icon name="user" />
             <span>{user?.fullName || user?.email}</span>
-            <small>{user?.role === 'ROLE_ADMIN' ? 'Quản trị viên' : 'Quản lý rạp'}</small>
+            <small>{roleLabel}</small>
           </div>
           <div className="admin-header-actions">
             <button

@@ -86,7 +86,7 @@ export function AdminGenresPage() {
         <ErrorState message={error.message} onRetry={reload} />
       ) : (
         <div className="table-wrap" aria-busy={loading}>
-          <table className="admin-table">
+          <table className="admin-table admin-table--compact">
             <thead>
               <tr>
                 <th>Tên thể loại</th>

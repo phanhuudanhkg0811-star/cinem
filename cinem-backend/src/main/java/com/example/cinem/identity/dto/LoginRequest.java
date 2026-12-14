@@ -9,7 +9,17 @@ public record LoginRequest(
         String email,
 
         @NotBlank(message = "Mật khẩu không được để trống")
-        String password
+        String password,
+
+        Boolean rememberMe
 ) {
+    public LoginRequest(String email, String password) {
+        this(email, password, null);
+    }
+
+    // Existing clients that do not send a choice retain their previous behavior.
+    public boolean shouldRemember() {
+        return !Boolean.FALSE.equals(rememberMe);
+    }
 }
 

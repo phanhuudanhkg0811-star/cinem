@@ -1,26 +1,10 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
 
-export function MembershipSection({ onRegisterSuccess }) {
-  const [formData, setFormData] = useState({ name: '', phone: '', email: '' })
-  const [note, setNote] = useState('Miễn phí. Nhận ngay 100 điểm chào mừng.')
-  const [isError, setIsError] = useState(false)
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    const { name, phone, email } = formData
-
-    if (!name.trim() || !/^0\d{9}$/.test(phone.trim()) || !/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setIsError(true)
-      setNote('Kiểm tra lại: cần họ tên, số điện thoại 10 số bắt đầu bằng 0 và email hợp lệ.')
-      return
-    }
-
-    setIsError(false)
-    setNote('Đăng ký thành công! 100 điểm chào mừng đã vào tài khoản của bạn.')
-    setFormData({ name: '', phone: '', email: '' })
-    onRegisterSuccess()
-  }
+export function MembershipSection() {
+  const { user } = useAuth()
+  const tier = (user?.membershipTier || 'SILVER').toUpperCase()
+  const points = user?.currentPoints ?? 0
 
   return (
     <section className="block" id="thanh-vien" aria-labelledby="mbTitle">
@@ -94,64 +78,67 @@ export function MembershipSection({ onRegisterSuccess }) {
             </li>
           </ul>
 
-          <form className="form" id="signupForm" onSubmit={handleSubmit} noValidate>
-            <label className="sr" htmlFor="suName">
-              Họ và tên
-            </label>
-            <input
-              id="suName"
-              name="name"
-              placeholder="Họ và tên"
-              autoComplete="name"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              required
-            />
+          {user ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  padding: '14px 18px',
+                  borderRadius: 14,
+                  background: 'var(--surface)',
+                  border: '1px solid var(--line)'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>Hội viên đang đăng nhập</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginTop: 2 }}>
+                    {user.fullName || user.email}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      padding: '3px 10px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      fontWeight: 800,
+                      letterSpacing: '0.05em',
+                      background: 'color-mix(in srgb, var(--gold) 15%, transparent)',
+                      color: 'var(--gold)',
+                      border: '1px solid color-mix(in srgb, var(--gold) 40%, transparent)'
+                    }}
+                  >
+                    {tier} &bull; {points.toLocaleString('vi-VN')} PTS
+                  </span>
+                </div>
+              </div>
 
-            <label className="sr" htmlFor="suPhone">
-              Số điện thoại
-            </label>
-            <input
-              id="suPhone"
-              name="phone"
-              placeholder="Số điện thoại (10 số)"
-              autoComplete="tel"
-              inputMode="tel"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              required
-            />
-
-            <label className="sr" htmlFor="suEmail">
-              Email
-            </label>
-            <input
-              id="suEmail"
-              className="full"
-              name="email"
-              type="email"
-              placeholder="Email"
-              autoComplete="email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              required
-            />
-
-            <button className="btn btn-gold full" type="submit">
-              Đăng ký nhanh (+100 Điểm)
-            </button>
-
-            <p
-              className="form-note"
-              id="suNote"
-              style={{ color: isError ? 'var(--crimson)' : undefined }}
-            >
-              {note}{' '}
-              <Link to="/auth/register" style={{ color: 'var(--gold)', fontWeight: 600 }}>
-                Điền hồ sơ hội viên đầy đủ &rarr;
-              </Link>
-            </p>
-          </form>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <Link to="/member" className="btn btn-gold" style={{ minHeight: 48, padding: '0 22px' }}>
+                  Xem thẻ &amp; Đổi ưu đãi
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <Link to="/auth/register" className="btn btn-gold" style={{ minHeight: 48, padding: '0 24px' }}>
+                  Đăng ký thành viên (+100 Điểm)
+                </Link>
+                <Link to="/auth/login" className="btn btn-ghost" style={{ minHeight: 48, padding: '0 20px' }}>
+                  Đăng nhập
+                </Link>
+              </div>
+              <p className="form-note" style={{ margin: 0 }}>
+                Miễn phí đăng ký. Tích điểm ngay từ đơn đầu tiên và áp dụng kho mã ưu đãi độc quyền.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </section>

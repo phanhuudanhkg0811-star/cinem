@@ -70,6 +70,7 @@ public class SeatReservationServiceImpl implements SeatReservationService {
                 null);
 
         List<SeatDTO> seatDTOs = new ArrayList<>();
+        List<Long> ownedSeatIds = new ArrayList<>();
         int availableCount = 0;
         int bookedCount = 0;
 
@@ -87,6 +88,7 @@ public class SeatReservationServiceImpl implements SeatReservationService {
             } else if (lockHolder != null) {
                 if (clientToken != null && clientToken.equals(lockHolder)) {
                     status = "SELECTED"; // Do chính client này đang giữ
+                    ownedSeatIds.add(seat.getId());
                 } else {
                     status = "HELD"; // Đang bị khách hàng khác giữ
                 }
@@ -124,6 +126,7 @@ public class SeatReservationServiceImpl implements SeatReservationService {
                 physicalSeats.size(),
                 availableCount,
                 bookedCount,
+                ownedSeatIds.isEmpty() ? null : seatLockService.getOwnedLockExpiry(showtimeId, ownedSeatIds, clientToken),
                 seatDTOs
         );
     }

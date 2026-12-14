@@ -5,6 +5,8 @@ import com.example.cinem.bot.dto.BotChatResponse;
 import com.example.cinem.bot.dto.BotSourceDTO;
 import com.example.cinem.bot.service.BotService;
 import com.example.cinem.common.exception.GlobalExceptionHandler;
+import com.example.cinem.common.exception.TooManyRequestsException;
+import com.example.cinem.common.service.RedisRateLimiterService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -28,11 +31,14 @@ class BotControllerTest {
     @Mock
     private BotService botService;
 
+    @Mock
+    private RedisRateLimiterService rateLimiterService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new BotController(botService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new BotController(botService, rateLimiterService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -66,5 +72,19 @@ class BotControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.data.question").exists());
+    }
+
+    @Test
+    @DisplayName("Plan 08: POST /bot/chat returns 429 Too Many Requests with Retry-After when rate limit exceeded")
+    void chat_rateLimitExceeded_returns429() throws Exception {
+        doThrow(new TooManyRequestsException("Bạn đang gửi câu hỏi cho CinemBot quá nhanh. Vui lòng thử lại sau 25 giây.", 25L))
+                .when(rateLimiterService).checkBotChatLimit(any());
+
+        mockMvc.perform(post("/bot/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Phim nào hay?\",\"topK\":4}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "25"))
+                .andExpect(jsonPath("$.success").value(false));
     }
 }

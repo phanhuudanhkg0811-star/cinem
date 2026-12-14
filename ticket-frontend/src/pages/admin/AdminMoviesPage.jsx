@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../../components/common/Icons'
+import { CustomSelect } from '../../components/common/CustomSelect'
 import { Toast } from '../../components/common/Toast'
 import { ErrorState } from '../../components/common/StateViews'
 import { Pagination } from '../../components/common/Pagination'
@@ -17,6 +18,21 @@ import { FORMATS, formatReleaseDate, posterOf, STATUS_LABELS } from '../../utils
 import '../../styles/admin.css'
 
 const PAGE_SIZE = 10
+
+const STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'Mọi trạng thái' },
+  ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))
+]
+
+const FORMAT_FILTER_OPTIONS = [
+  { value: '', label: 'Mọi định dạng' },
+  ...FORMATS.map((f) => ({ value: f, label: f }))
+]
+
+const BULK_STATUS_OPTIONS = [
+  { value: 'NOW_SHOWING', label: 'Đang chiếu' },
+  { value: 'COMING_SOON', label: 'Sắp chiếu' }
+]
 
 export function AdminMoviesPage() {
   const [toastMessage, showToast] = useToast()
@@ -53,8 +69,13 @@ export function AdminMoviesPage() {
   const items = data?.items ?? []
   const allSelected = items.length > 0 && items.every((m) => selected.includes(m.id))
 
-  const changeFilter = (setter) => (e) => {
-    setter(e.target.value)
+  const genreFilterOptions = [
+    { value: '', label: 'Mọi thể loại' },
+    ...(genres ?? []).map((g) => ({ value: String(g.id), label: g.name }))
+  ]
+
+  const changeFilter = (setter) => (val) => {
+    setter(val)
     setPage(1)
     setSelected([])
   }
@@ -120,39 +141,46 @@ export function AdminMoviesPage() {
             aria-label="Tìm theo tên phim"
           />
         </div>
-        <select value={status} onChange={changeFilter(setStatus)} aria-label="Lọc theo trạng thái">
-          <option value="">Mọi trạng thái</option>
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select value={genreId} onChange={changeFilter(setGenreId)} aria-label="Lọc theo thể loại">
-          <option value="">Mọi thể loại</option>
-          {(genres ?? []).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-        <select value={format} onChange={changeFilter(setFormat)} aria-label="Lọc theo định dạng">
-          <option value="">Mọi định dạng</option>
-          {FORMATS.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-        </select>
+        <CustomSelect
+          className="admin-filter-select"
+          value={status}
+          onChange={changeFilter(setStatus)}
+          options={STATUS_FILTER_OPTIONS}
+          placeholder="Mọi trạng thái"
+          ariaLabel="Lọc theo trạng thái"
+          showSublabelInTrigger={false}
+        />
+        <CustomSelect
+          className="admin-filter-select"
+          value={genreId}
+          onChange={changeFilter(setGenreId)}
+          options={genreFilterOptions}
+          placeholder="Mọi thể loại"
+          ariaLabel="Lọc theo thể loại"
+          showSublabelInTrigger={false}
+        />
+        <CustomSelect
+          className="admin-filter-select"
+          value={format}
+          onChange={changeFilter(setFormat)}
+          options={FORMAT_FILTER_OPTIONS}
+          placeholder="Mọi định dạng"
+          ariaLabel="Lọc theo định dạng"
+          showSublabelInTrigger={false}
+        />
       </div>
 
       {selected.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Thao tác hàng loạt">
           <span>Đã chọn {selected.length} phim</span>
-          <select value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value)} aria-label="Trạng thái mới">
-            <option value="NOW_SHOWING">Đang chiếu</option>
-            <option value="COMING_SOON">Sắp chiếu</option>
-          </select>
+          <CustomSelect
+            className="admin-filter-select"
+            value={bulkStatus}
+            onChange={setBulkStatus}
+            options={BULK_STATUS_OPTIONS}
+            ariaLabel="Trạng thái mới"
+            showSublabelInTrigger={false}
+          />
           <button type="button" className="btn btn-gold btn-sm" onClick={applyBulk} disabled={busy}>
             Đổi trạng thái
           </button>

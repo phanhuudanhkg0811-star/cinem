@@ -116,4 +116,31 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
       screen.getByText('Vé TCK-USED đã được soát vào rạp trước đó.')
     ).toBeInTheDocument()
   })
+
+  it('shows Admin back-navigation button only for ROLE_ADMIN alongside Home button', () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/staff/checkin']}>
+        <Routes>
+          <Route path="/staff/checkin" element={<StaffCheckinPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'Trang chủ' })).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('link', { name: 'Trang quản trị' })).not.toBeInTheDocument()
+
+    useAuth.mockReturnValue({
+      user: { fullName: 'System Administrator', email: 'admin@cinem.vn', role: 'ROLE_ADMIN' },
+    })
+    rerender(
+      <MemoryRouter initialEntries={['/staff/checkin']}>
+        <Routes>
+          <Route path="/staff/checkin" element={<StaffCheckinPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'Trang quản trị' })).toHaveAttribute('href', '/admin')
+    expect(screen.getByRole('link', { name: 'Trang chủ' })).toHaveAttribute('href', '/')
+  })
 })

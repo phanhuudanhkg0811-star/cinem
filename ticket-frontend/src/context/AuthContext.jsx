@@ -27,30 +27,39 @@ export function AuthProvider({ children }) {
     return baseUser
   }, [])
 
+  const syncLoyalty = useCallback((loyaltyData) => {
+    if (!loyaltyData) return
+    const nextPoints = loyaltyData.currentPoints ?? 0
+    const nextTier = loyaltyData.membershipTier || 'MEMBER'
+    setUser((prev) => {
+      if (!prev) return null
+      if (prev.loyalty?.points === nextPoints && prev.loyalty?.tier === nextTier) {
+        return prev
+      }
+      return {
+        ...prev,
+        loyalty: {
+          points: nextPoints,
+          tier: nextTier,
+          profile: loyaltyData
+        }
+      }
+    })
+  }, [])
+
   const refreshLoyalty = useCallback(async () => {
     if (!user) return null
     try {
       const loyaltyData = await loyaltyService.getMyProfile(user)
       if (loyaltyData) {
-        setUser((prev) =>
-          prev
-            ? {
-                ...prev,
-                loyalty: {
-                  points: loyaltyData.currentPoints ?? 0,
-                  tier: loyaltyData.membershipTier || 'MEMBER',
-                  profile: loyaltyData
-                }
-              }
-            : null
-        )
+        syncLoyalty(loyaltyData)
         return loyaltyData
       }
     } catch {
       // ignore
     }
     return null
-  }, [user])
+  }, [user, syncLoyalty])
 
   // Listen to loyalty points update event
   useEffect(() => {
@@ -101,8 +110,8 @@ export function AuthProvider({ children }) {
   }, [attachLoyalty])
 
   const login = useCallback(
-    async (email, password) => {
-      const data = await authService.login({ email, password })
+    async (email, password, rememberMe) => {
+      const data = await authService.login({ email, password, rememberMe })
       if (data?.user) {
         const enriched = await attachLoyalty(data.user)
         setUser(enriched)
@@ -167,7 +176,8 @@ export function AuthProvider({ children }) {
         register,
         logout,
         updateProfile,
-        refreshLoyalty
+        refreshLoyalty,
+        syncLoyalty
       }}
     >
       {children}

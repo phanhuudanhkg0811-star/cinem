@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getToken, getUser } from '../../services/adminSession'
 import { useAuth } from '../../hooks/useAuth'
+import { authErrorMessage, isAuthEmail } from '../../utils/authForm'
 import { STAFF_HOME, STAFF_ROLES } from '../../utils/staff'
 import '../../styles/admin.css'
 
@@ -37,6 +38,11 @@ export function AdminLoginPage() {
       setError('Vui lòng nhập đầy đủ email và mật khẩu.')
       return
     }
+    if (!isAuthEmail(email)) {
+      setError('Email không đúng định dạng.')
+      return
+    }
+
     setBusy(true)
     setError('')
     try {
@@ -48,7 +54,7 @@ export function AdminLoginPage() {
       }
       navigate(homeFor(user.role, from), { replace: true })
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Đăng nhập thất bại.')
+      setError(authErrorMessage(err, 'Đăng nhập thất bại.'))
     } finally {
       setBusy(false)
     }

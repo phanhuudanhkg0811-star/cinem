@@ -41,6 +41,9 @@ class MovieReviewServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ReviewAiSummaryService reviewAiSummaryService;
+
     private ProfanityFilterService profanityFilterService;
     private MovieReviewServiceImpl movieReviewService;
 
@@ -55,7 +58,8 @@ class MovieReviewServiceTest {
                 movieRepository,
                 ticketRepository,
                 userRepository,
-                profanityFilterService
+                profanityFilterService,
+                reviewAiSummaryService
         );
 
         mockMovie = Movie.builder()
@@ -133,8 +137,9 @@ class MovieReviewServiceTest {
         assertThat(response.isVerifiedBuyer()).isTrue();
         assertThat(response.userName()).isEqualTo("Phan Hữu Danh");
 
-        // Verify movie stats updated
+        // Verify movie stats updated and Redis L1 AI summary cache evicted (Plan 07)
         verify(movieRepository).save(mockMovie);
+        verify(reviewAiSummaryService).evictCache(1L);
         assertThat(mockMovie.getRatingAverage()).isEqualTo(5.0);
         assertThat(mockMovie.getReviewCount()).isEqualTo(1);
     }

@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { getToken, getUser } from '../services/adminSession'
 import { useAuth } from '../hooks/useAuth'
 import { getAccessToken } from '../api/client'
+import { writeAdminSession } from '../services/adminSessionStorage'
 
 const ALLOWED_ROLES = ['ROLE_ADMIN']
 
@@ -17,17 +18,9 @@ export function AdminRoute() {
   }
 
   if (!sessionUser && authUser && ALLOWED_ROLES.includes(authUser.role) && token) {
-    try {
-      localStorage.setItem(
-        'cinem_admin_session',
-        JSON.stringify({
-          accessToken: token,
-          user: authUser
-        })
-      )
-    } catch {
-      // ignore
-    }
+    // A restored cookie can also be session-only. Never turn this bridge
+    // into persistent local storage; the server owns the user's choice.
+    writeAdminSession({ accessToken: token, user: authUser }, false)
   }
 
   return <Outlet />

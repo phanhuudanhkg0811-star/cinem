@@ -23,6 +23,7 @@ public class BookingController {
     private final BookingService bookingService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     public ResponseEntity<ApiResponse<BookingOrderResponse>> createBooking(
             @Valid @RequestBody CreateBookingRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
@@ -46,8 +47,14 @@ public class BookingController {
 
     @GetMapping("/{orderCode}")
     public ResponseEntity<ApiResponse<BookingOrderResponse>> getBooking(
-            @PathVariable String orderCode) {
-        BookingOrderResponse response = bookingService.getBookingByOrderCode(orderCode);
+            @PathVariable String orderCode,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String phone,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        Long currentUserId = (principal != null) ? principal.getId() : null;
+        String currentRole = (principal != null && principal.getRole() != null) ? principal.getRole().name() : null;
+        BookingOrderResponse response = bookingService.getBookingByOrderCodeAuthorized(
+                orderCode, currentUserId, currentRole, email, phone);
         return ResponseEntity.ok(ApiResponse.ok("Lấy chi tiết đơn đặt vé thành công.", response));
     }
 }

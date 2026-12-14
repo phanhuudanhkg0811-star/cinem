@@ -166,7 +166,15 @@ export function HomePage() {
             setBookingState((prev) => ({ ...prev, movie: mId, showtimeId: null, time: null, fmt: null, room: null }))
           }
           onChangeDate={(dIdx) =>
-            setBookingState((prev) => ({ ...prev, date: dIdx, showtimeId: null, time: null, fmt: null, room: null }))
+            setBookingState((prev) => ({
+              ...prev,
+              date: dIdx,
+              movie: dIdx == null ? null : prev.movie,
+              showtimeId: null,
+              time: null,
+              fmt: null,
+              room: null
+            }))
           }
           onSelectTime={(t, fmt, room, stId) =>
             setBookingState((prev) => ({ ...prev, time: t, fmt, room, showtimeId: stId }))
@@ -190,11 +198,7 @@ export function HomePage() {
 
         <OffersGrid onCopyCode={handleCopyCode} />
 
-        <MembershipSection
-          onRegisterSuccess={() =>
-            showToast('Chào mừng bạn đến với Cinem Privilege Club!')
-          }
-        />
+        <MembershipSection />
       </main>
 
       <Footer />

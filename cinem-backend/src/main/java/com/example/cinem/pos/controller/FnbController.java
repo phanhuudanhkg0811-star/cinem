@@ -34,8 +34,10 @@ public class FnbController {
 
     @PostMapping("/coupons/validate")
     public ResponseEntity<ApiResponse<ApplyCouponResponse>> validateCoupon(
-            @Valid @RequestBody ApplyCouponRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok("Mã giảm giá hợp lệ.", fnbService.validateCoupon(request)));
+            @Valid @RequestBody ApplyCouponRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        Long userId = (principal != null) ? principal.getId() : null;
+        return ResponseEntity.ok(ApiResponse.ok("Mã giảm giá hợp lệ.", fnbService.validateCoupon(request, userId)));
     }
 
     @PostMapping("/orders")

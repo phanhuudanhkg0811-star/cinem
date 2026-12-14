@@ -35,6 +35,10 @@ public class RefreshToken {
     @Builder.Default
     private boolean revoked = false;
 
+    @Column(name = "remember_me", nullable = false)
+    @Builder.Default
+    private boolean rememberMe = true;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -44,10 +48,15 @@ public class RefreshToken {
     }
 
     public RefreshToken(User user, String tokenHash, Instant expiresAt) {
+        this(user, tokenHash, expiresAt, true);
+    }
+
+    public RefreshToken(User user, String tokenHash, Instant expiresAt, boolean rememberMe) {
         this.user = user;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
         this.revoked = false;
+        this.rememberMe = rememberMe;
     }
 
     // Explicit Getters and Setters to ensure IDE / Language Server compatibility

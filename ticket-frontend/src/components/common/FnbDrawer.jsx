@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { Icon } from './Icons'
 import { vnd, FNB as FALLBACK_FNB } from '../../services/mockData'
 import { fnbService } from '../../services/fnbService'
@@ -112,6 +113,10 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
   // Apply Coupon
   const handleApplyCoupon = async (e) => {
     e.preventDefault()
+    if (!user) {
+      setCouponError('Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.')
+      return
+    }
     if (!couponCode.trim()) {
       setCouponError('Vui lòng nhập mã ưu đãi.')
       return
@@ -174,7 +179,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
       guestName: !user ? guestForm.fullName.trim() : null,
       guestPhone: !user ? guestForm.phoneNumber.trim() : null,
       guestEmail: !user ? guestForm.email.trim() : null,
-      couponCode: appliedCoupon ? appliedCoupon.code : null,
+      couponCode: user && appliedCoupon ? appliedCoupon.code : null,
       paymentMethod: 'MOMO',
       items: orderItems
     }
@@ -466,7 +471,40 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>
                   Mã giảm giá / Voucher
                 </div>
-                {appliedCoupon ? (
+                {!user ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      background: 'rgba(229, 169, 60, 0.08)',
+                      border: '1px dashed rgba(229, 169, 60, 0.45)'
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.45 }}>
+                      Vui lòng <strong style={{ color: 'var(--text)' }}>đăng nhập tài khoản thành viên</strong> để áp dụng mã ưu đãi (tối đa 1 lần/mã).
+                    </div>
+                    <Link
+                      to="/auth/login"
+                      onClick={onClose}
+                      className="btn btn-outline"
+                      style={{
+                        height: 34,
+                        padding: '0 12px',
+                        fontSize: 12,
+                        whiteSpace: 'nowrap',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        textDecoration: 'none'
+                      }}
+                    >
+                      Đăng nhập
+                    </Link>
+                  </div>
+                ) : appliedCoupon ? (
                   <div
                     style={{
                       display: 'flex',
