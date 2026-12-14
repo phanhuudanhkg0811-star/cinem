@@ -243,6 +243,22 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertEqual([(item["startTime"], item["movieId"]) for item in new_items], [("10:00", 1)])
         self.assertEqual(proposal["baselineExpectedRevenue"], proposal["totalExpectedRevenue"])
 
+    def test_baseline_backtracks_to_fill_all_proposal_slots(self):
+        candidates = [
+            candidate(movie_id, slot, revenue, duration=duration)
+            for slot in ("18:30", "21:30")
+            for movie_id, revenue, duration in (
+                (1, 100, 166),
+                (2, 90, 120),
+            )
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+        self.assertEqual(len(new_items), 2)
+        self.assertEqual(proposal["baselineExpectedRevenue"], proposal["totalExpectedRevenue"])
+
     def test_spillover_after_midnight_is_not_returned_as_next_day_item(self):
         candidates = [candidate(1, "21:30", 100, duration=30)]
         existing = {

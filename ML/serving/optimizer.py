@@ -625,53 +625,29 @@ def _repair_day(
         record["end_local"] = end
 
 
-def _baseline_schedule(
+def _baseline_greedy_day(
+    show_date: date,
+    movie_ids: Sequence[int],
     candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
-    valid_movies: Mapping[date, set[int]],
-    existing: Sequence[Mapping[str, Any]],
+    fixed_by_room_day: Mapping[tuple[date, int], list[dict[str, Any]]],
+    existing_movie_counts: Mapping[tuple[date, int], int],
     reference_records: Sequence[Mapping[str, Any]],
+    cap: int,
 ) -> list[dict[str, Any]]:
-    """Build a fair round-robin baseline on the proposal's feasible slots.
-
-    The proposal determines which room/slot positions are actually available
-    after release, format, operating-hours, conflict and cap constraints. The
-    baseline may change only the movie assignment at those positions; it must
-    not create a second, larger schedule for the comparison.
-    """
-
-    fixed_by_room_day = _fixed_by_room_day(existing)
-    existing_count_by_day: dict[date, int] = defaultdict(int)
-    existing_movie_counts: dict[tuple[date, int], int] = defaultdict(int)
-    for item in existing:
-        show_date = item["start_local"].date()
-        existing_count_by_day[show_date] += 1
-        existing_movie_counts[(show_date, item["movie_id"])] += 1
-
-    reference_count_by_day: dict[date, int] = defaultdict(int)
-    for record in reference_records:
-        reference_count_by_day[record["start_local"].date()] += 1
+    """Return the legacy one-pass round-robin assignment as a last resort."""
 
     baseline_counts = dict(existing_movie_counts)
     baseline_by_room_day: dict[tuple[date, int], list[dict[str, Any]]] = defaultdict(list)
     baseline_records: list[dict[str, Any]] = []
-    cursor_by_day: dict[date, int] = defaultdict(int)
+    cursor = 0
 
     for reference in reference_records:
         position_key = reference["position_key"]
-        show_date = reference["start_local"].date()
         room_id = int(reference["candidate"]["room_id"])
-        movie_ids = sorted(valid_movies.get(show_date, set()))
-        if not movie_ids:
-            continue
-
-        cap = _final_state_cap(
-            existing_count_by_day[show_date], reference_count_by_day[show_date]
-        )
         fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
         room_records = baseline_by_room_day[(show_date, room_id)]
         pool = candidate_index.get(position_key, [])
         by_movie = {candidate["movie_id"]: candidate for candidate in pool}
-        cursor = cursor_by_day[show_date]
 
         for offset in range(len(movie_ids)):
             movie_index = (cursor + offset) % len(movie_ids)
@@ -701,8 +677,148 @@ def _baseline_schedule(
             baseline_counts[(show_date, movie_id)] = (
                 baseline_counts.get((show_date, movie_id), 0) + 1
             )
-            cursor_by_day[show_date] = (movie_index + 1) % len(movie_ids)
+            cursor = (movie_index + 1) % len(movie_ids)
             break
+
+    return baseline_records
+
+
+def _baseline_day_schedule(
+    show_date: date,
+    candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
+    valid_movies: Mapping[date, set[int]],
+    fixed_by_room_day: Mapping[tuple[date, int], list[dict[str, Any]]],
+    existing_movie_counts: Mapping[tuple[date, int], int],
+    existing_count: int,
+    reference_records: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Assign every proposal position while preferring round-robin choices.
+
+    A one-pass round-robin choice can be too long for the next position in the
+    same room.  Backtracking keeps the baseline on the exact proposal slots
+    and tries the next movie in round-robin order when that happens.
+    """
+
+    references = sorted(
+        reference_records,
+        key=lambda record: (
+            record["start_local"],
+            int(record["candidate"]["room_id"]),
+            record["position_key"],
+        ),
+    )
+    movie_ids = sorted(valid_movies.get(show_date, set()))
+    if not references or not movie_ids:
+        return []
+
+    cap = _final_state_cap(existing_count, len(references))
+    counts = {
+        movie_id: existing_movie_counts.get((show_date, movie_id), 0)
+        for movie_id in movie_ids
+    }
+    records_by_room_day: dict[tuple[date, int], list[dict[str, Any]]] = defaultdict(list)
+
+    def search(index: int, cursor: int) -> list[dict[str, Any]] | None:
+        if index == len(references):
+            return []
+
+        reference = references[index]
+        position_key = reference["position_key"]
+        room_id = int(reference["candidate"]["room_id"])
+        fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
+        room_records = records_by_room_day[(show_date, room_id)]
+        pool = candidate_index.get(position_key, [])
+        by_movie = {candidate["movie_id"]: candidate for candidate in pool}
+
+        for offset in range(len(movie_ids)):
+            movie_index = (cursor + offset) % len(movie_ids)
+            movie_id = movie_ids[movie_index]
+            candidate = by_movie.get(movie_id)
+            if candidate is None or counts.get(movie_id, 0) >= cap:
+                continue
+
+            fits, end = _fits_candidate(
+                candidate,
+                reference["start_local"],
+                fixed_blocks,
+                room_records,
+            )
+            if not fits:
+                continue
+
+            record = _make_new_record(
+                candidate,
+                reference["start_local"],
+                end,
+                position_key,
+            )
+            room_records.append(record)
+            counts[movie_id] = counts.get(movie_id, 0) + 1
+            suffix = search(index + 1, (movie_index + 1) % len(movie_ids))
+            if suffix is not None:
+                return [record, *suffix]
+            counts[movie_id] -= 1
+            room_records.pop()
+
+        return None
+
+    assigned = search(0, 0)
+    if assigned is not None:
+        return assigned
+
+    # This should only be reached when the candidate set itself is inconsistent
+    # with the reference schedule. Preserve the old deterministic behavior while
+    # allowing optimize_schedule to mark the comparison as non-comparable.
+    return _baseline_greedy_day(
+        show_date,
+        movie_ids,
+        candidate_index,
+        fixed_by_room_day,
+        existing_movie_counts,
+        references,
+        cap,
+    )
+
+
+def _baseline_schedule(
+    candidate_index: Mapping[tuple[date, int, str], list[dict[str, Any]]],
+    valid_movies: Mapping[date, set[int]],
+    existing: Sequence[Mapping[str, Any]],
+    reference_records: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Build a fair round-robin baseline on the proposal's feasible slots.
+
+    The proposal determines which room/slot positions are actually available
+    after release, format, operating-hours, conflict and cap constraints. The
+    baseline may change only the movie assignment at those positions; it must
+    not create a second, larger schedule for the comparison.
+    """
+
+    fixed_by_room_day = _fixed_by_room_day(existing)
+    existing_count_by_day: dict[date, int] = defaultdict(int)
+    existing_movie_counts: dict[tuple[date, int], int] = defaultdict(int)
+    for item in existing:
+        show_date = item["start_local"].date()
+        existing_count_by_day[show_date] += 1
+        existing_movie_counts[(show_date, item["movie_id"])] += 1
+
+    references_by_day: dict[date, list[Mapping[str, Any]]] = defaultdict(list)
+    for record in reference_records:
+        references_by_day[record["start_local"].date()].append(record)
+
+    baseline_records: list[dict[str, Any]] = []
+    for show_date in sorted(references_by_day):
+        baseline_records.extend(
+            _baseline_day_schedule(
+                show_date,
+                candidate_index,
+                valid_movies,
+                fixed_by_room_day,
+                existing_movie_counts,
+                existing_count_by_day[show_date],
+                references_by_day[show_date],
+            )
+        )
     return baseline_records
 
 
