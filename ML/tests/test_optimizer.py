@@ -1,7 +1,10 @@
 from datetime import date, datetime, timedelta
+import os
 import unittest
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+import ML.serving.optimizer as optimizer_module
 from ML.serving.optimizer import optimize_schedule
 
 
@@ -223,6 +226,39 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertEqual(len(day_items), 1)
         self.assertEqual(day_items[0]["movieId"], 1)
 
+    def test_baseline_reuses_proposal_slots_and_final_state_cap(self):
+        candidates = [
+            candidate(1, slot, revenue)
+            for slot, revenue in (
+                ("10:00", 100),
+                ("14:00", 90),
+                ("18:30", 80),
+                ("21:30", 70),
+            )
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+        self.assertEqual([(item["startTime"], item["movieId"]) for item in new_items], [("10:00", 1)])
+        self.assertEqual(proposal["baselineExpectedRevenue"], proposal["totalExpectedRevenue"])
+
+    def test_baseline_backtracks_to_fill_all_proposal_slots(self):
+        candidates = [
+            candidate(movie_id, slot, revenue, duration=duration)
+            for slot in ("18:30", "21:30")
+            for movie_id, revenue, duration in (
+                (1, 100, 166),
+                (2, 90, 120),
+            )
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+        self.assertEqual(len(new_items), 2)
+        self.assertEqual(proposal["baselineExpectedRevenue"], proposal["totalExpectedRevenue"])
+
     def test_spillover_after_midnight_is_not_returned_as_next_day_item(self):
         candidates = [candidate(1, "21:30", 100, duration=30)]
         existing = {
@@ -352,7 +388,8 @@ class Uc17OptimizerTest(unittest.TestCase):
             for movie_id, revenue in ((1, 100), (2, 90), (3, 80))
         ]
 
-        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "false"}):
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
         movie_ids = [item["movieId"] for item in proposal["items"]]
 
         self.assertEqual(set(movie_ids), {1, 2, 3})
@@ -367,13 +404,14 @@ class Uc17OptimizerTest(unittest.TestCase):
             for movie_id, revenue in ((1, 100), (2, 90), (3, 80))
         ]
 
-        proposal = optimize_schedule(
-            WEEK_START,
-            [room(1), room(2)],
-            candidates,
-            [],
-            now=NOW,
-        )
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "false"}):
+            proposal = optimize_schedule(
+                WEEK_START,
+                [room(1), room(2)],
+                candidates,
+                [],
+                now=NOW,
+            )
         movie_three_items = [
             item for item in proposal["items"] if item["movieId"] == 3
         ]
@@ -399,7 +437,8 @@ class Uc17OptimizerTest(unittest.TestCase):
             for movie_id in range(1, 5)
         ]
 
-        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "false"}):
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
         day_items = [item for item in proposal["items"] if item["date"] == "2027-01-04"]
 
         self.assertEqual(
@@ -407,6 +446,239 @@ class Uc17OptimizerTest(unittest.TestCase):
             [("10:00", 1), ("14:00", 3), ("18:30", 2), ("21:30", 4)],
         )
         self.assertEqual(proposal["warnings"], [])
+
+    def test_cp_sat_improves_repair_with_same_slots(self):
+        revenues = {
+            "10:00": {1: 100, 2: 0, 3: 0},
+            "14:00": {1: 100, 2: 0, 3: 0},
+            "18:30": {1: 0, 2: 100, 3: 99},
+            "21:30": {1: 0, 2: 50, 3: 0},
+        }
+        candidates = [
+            candidate(movie_id, slot, revenues[slot][movie_id])
+            for slot in revenues
+            for movie_id in range(1, 4)
+        ]
+
+        proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+
+        self.assertEqual(
+            [(item["startTime"], item["movieId"]) for item in new_items],
+            [("10:00", 1), ("14:00", 1), ("18:30", 2), ("21:30", 2)],
+        )
+        self.assertEqual(len(new_items), 4)
+        self.assertEqual(proposal["totalExpectedRevenue"], 350)
+        self.assertGreater(proposal["totalExpectedRevenue"], proposal["baselineExpectedRevenue"])
+
+    @unittest.skipIf(optimizer_module.cp_model is None, "OR-Tools is not installed")
+    def test_schedulers_keep_shifted_starts_in_the_forecast_slot(self):
+        candidates = [
+            candidate(1, "10:00", 100),
+            candidate(3, "10:00", 0),
+            candidate(1, "14:00", 200),
+            candidate(3, "14:00", 0),
+            candidate(1, "18:30", 0),
+            candidate(3, "18:30", 50),
+        ]
+        existing = {
+            "showtime_id": 903,
+            "movie_id": 2,
+            "movie_title": "Locked movie",
+            "duration_minutes": 360,
+            "room_id": 1,
+            "room_name": "Room 1",
+            "room_type": "ROOM_2D",
+            "format": "2D",
+            "active_seats": 30,
+            "base_price": 90000,
+            "start_time_local": datetime(2027, 1, 4, 10, 0, tzinfo=VIETNAM_ZONE),
+            "end_time_local": datetime(2027, 1, 4, 16, 0, tzinfo=VIETNAM_ZONE),
+            "predicted_occupancy": 0.4,
+            "status": "SCHEDULED",
+        }
+
+        for enabled in ("true", "false"):
+            for locked_end, expected in (
+                ((16, 0), [("16:15", 200), ("18:30", 50)]),
+                ((18, 15), [("18:30", 50)]),
+            ):
+                with self.subTest(enabled=enabled, locked_end=locked_end), patch.dict(
+                    os.environ, {"UC17_CP_SAT_ENABLED": enabled}
+                ), self.assertLogs(optimizer_module.logger.name, level="INFO") as logs:
+                    existing["end_time_local"] = datetime(
+                        2027, 1, 4, *locked_end, tzinfo=VIETNAM_ZONE
+                    )
+                    proposal = optimize_schedule(
+                        WEEK_START, [room()], candidates, [existing], now=NOW
+                    )
+
+                    self.assertEqual(
+                        [
+                            (item["startTime"], item["expectedRevenue"])
+                            for item in proposal["items"]
+                            if not item["locked"]
+                        ],
+                        expected,
+                    )
+                    self.assertEqual(
+                        proposal["totalExpectedRevenue"],
+                        sum(revenue for _, revenue in expected),
+                    )
+                    scheduler = "CP-SAT" if enabled == "true" else "Greedy"
+                    self.assertIn(f"scheduler={scheduler}", logs.output[-1])
+
+    @unittest.skipIf(optimizer_module.cp_model is None, "OR-Tools is not installed")
+    def test_cp_sat_movie_with_few_candidates_does_not_shrink_daily_cap(self):
+        rooms = [room(room_id) for room_id in (1, 2, 3, 4)] + [room(5, "IMAX")]
+        slots = ("10:00", "14:00", "18:30", "21:30")
+        candidates = [
+            candidate(movie_id, slot, revenue, room_id=room_id)
+            for room_id in (1, 2, 3, 4)
+            for slot in slots
+            for movie_id, revenue in ((1, 100), (2, 95), (3, 80))
+        ] + [
+            candidate(4, slot, 300, room_id=5, format_name="IMAX")
+            for slot in slots
+        ]
+
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "true"}), patch.object(
+            optimizer_module,
+            "_greedy_schedule",
+            side_effect=AssertionError("CP-SAT must solve the sparse IMAX fixture"),
+        ):
+            proposal = optimize_schedule(WEEK_START, rooms, candidates, [], now=NOW)
+
+        items = proposal["items"]
+        self.assertEqual(len(items), 20)
+        self.assertEqual(sum(item["movieId"] == 4 for item in items), 4)
+        self.assertEqual(sum(item["movieId"] == 1 for item in items), 10)
+        self.assertEqual(proposal["totalExpectedRevenue"], 2770)
+        self.assertTrue(any("Movie 3" in warning for warning in proposal["warnings"]))
+
+    @unittest.skipIf(optimizer_module.cp_model is None, "OR-Tools is not installed")
+    def test_cp_sat_primary_path_does_not_call_greedy(self):
+        candidates = [
+            candidate(movie_id, slot, revenue)
+            for slot in ("10:00", "14:00")
+            for movie_id, revenue in ((1, 200), (2, 100))
+        ]
+
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "true"}), patch.object(
+            optimizer_module,
+            "_greedy_schedule",
+            side_effect=AssertionError("Greedy must not run on the CP-SAT primary path"),
+        ):
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+        self.assertEqual(len(new_items), 2)
+        self.assertEqual(proposal["totalExpectedRevenue"], 300)
+
+    def test_cp_sat_disabled_falls_back_to_greedy(self):
+        revenues = {
+            "10:00": {1: 100, 2: 0, 3: 0},
+            "14:00": {1: 100, 2: 0, 3: 0},
+            "18:30": {1: 0, 2: 100, 3: 99},
+            "21:30": {1: 0, 2: 50, 3: 0},
+        }
+        candidates = [
+            candidate(movie_id, slot, revenues[slot][movie_id])
+            for slot in revenues
+            for movie_id in range(1, 4)
+        ]
+
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "false"}):
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        new_items = [item for item in proposal["items"] if not item["locked"]]
+        self.assertEqual(
+            [(item["startTime"], item["movieId"]) for item in new_items],
+            [("10:00", 1), ("14:00", 1), ("18:30", 2), ("21:30", 3)],
+        )
+        self.assertEqual(proposal["totalExpectedRevenue"], 300)
+
+    def test_cp_sat_env_reads_deprecated_names_when_new_names_are_unset(self):
+        with patch.dict(
+            os.environ,
+            {"UC17_GLOBAL_OPTIMIZER_ENABLED": "false"},
+        ):
+            os.environ.pop("UC17_CP_SAT_ENABLED", None)
+            self.assertEqual(
+                optimizer_module._cp_sat_env("UC17_CP_SAT_ENABLED", "true"),
+                "false",
+            )
+        with patch.dict(
+            os.environ,
+            {
+                "UC17_CP_SAT_ENABLED": "true",
+                "UC17_GLOBAL_OPTIMIZER_ENABLED": "false",
+            },
+        ):
+            self.assertEqual(
+                optimizer_module._cp_sat_env("UC17_CP_SAT_ENABLED", "true"),
+                "true",
+            )
+
+    def test_cp_sat_unavailable_falls_back_to_greedy(self):
+        candidates = [candidate(1, "10:00", 100)]
+
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "true"}), patch.object(
+            optimizer_module, "cp_model", None
+        ), self.assertLogs(optimizer_module.logger.name, level="WARNING") as logs:
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        self.assertEqual(proposal["totalExpectedRevenue"], 100)
+        self.assertIn("OR-Tools is unavailable", logs.output[0])
+
+    @unittest.skipIf(optimizer_module.cp_model is None, "OR-Tools is not installed")
+    def test_cp_sat_without_a_feasible_result_falls_back_to_greedy(self):
+        candidates = [candidate(1, "10:00", 100)]
+        cp_model = optimizer_module.cp_model
+
+        for status in (cp_model.INFEASIBLE, cp_model.UNKNOWN):
+            with self.subTest(status=status), patch.dict(
+                os.environ, {"UC17_CP_SAT_ENABLED": "true"}
+            ), patch.object(
+                cp_model.CpSolver, "Solve", return_value=status
+            ), self.assertLogs(optimizer_module.logger.name, level="WARNING") as logs:
+                proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+            self.assertEqual(proposal["totalExpectedRevenue"], 100)
+            self.assertIn(status.name, logs.output[0])
+
+    @unittest.skipIf(optimizer_module.cp_model is None, "OR-Tools is not installed")
+    def test_cp_sat_exception_falls_back_to_greedy(self):
+        candidates = [candidate(1, "10:00", 100)]
+
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "true"}), patch.object(
+            optimizer_module.cp_model.CpSolver,
+            "Solve",
+            side_effect=RuntimeError("solver failure"),
+        ), self.assertLogs(optimizer_module.logger.name, level="ERROR") as logs:
+            proposal = optimize_schedule(WEEK_START, [room()], candidates, [], now=NOW)
+
+        self.assertEqual(proposal["totalExpectedRevenue"], 100)
+        self.assertIn("solver failure", logs.output[0])
+
+    @unittest.skipIf(optimizer_module.cp_model is None, "OR-Tools is not installed")
+    def test_cp_sat_proposal_outside_forecast_slot_falls_back_to_greedy(self):
+        forecast = candidate(1, "10:00", 100)
+        start = datetime(2027, 1, 4, 14, 0, tzinfo=VIETNAM_ZONE)
+        invalid_record = optimizer_module._make_new_record(
+            optimizer_module._normalise_candidate(forecast),
+            start,
+            start + timedelta(hours=2),
+            (WEEK_START, 1, "10:00"),
+        )
+
+        with patch.dict(os.environ, {"UC17_CP_SAT_ENABLED": "true"}), patch.object(
+            optimizer_module, "_cp_sat_schedule_day", return_value=[invalid_record]
+        ), self.assertLogs(optimizer_module.logger.name, level="WARNING") as logs:
+            proposal = optimize_schedule(WEEK_START, [room()], [forecast], [], now=NOW)
+
+        self.assertEqual([item["startTime"] for item in proposal["items"]], ["10:00"])
+        self.assertIn("outside its forecast slot", logs.output[0])
 
 
 if __name__ == "__main__":

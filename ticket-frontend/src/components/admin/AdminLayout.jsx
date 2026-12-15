@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Icon } from '../common/Icons'
-import { getUser, logout } from '../../services/adminSession'
+import { useAuth } from '../../hooks/useAuth'
+import { getUser } from '../../services/adminSession'
 import '../../styles/catalog.css'
 import '../../styles/admin.css'
 
@@ -18,7 +19,9 @@ function readTheme() {
 
 export function AdminLayout() {
   const navigate = useNavigate()
+  const { logout } = useAuth()
   const user = getUser()
+  const [loggingOut, setLoggingOut] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [theme, setTheme] = useState(() => {
     const initial = readTheme()
@@ -49,9 +52,16 @@ export function AdminLayout() {
     setTheme(next)
   }
 
-  const handleLogout = () => {
-    logout()
-    navigate('/admin/login', { replace: true })
+  const handleLogout = async () => {
+    if (loggingOut) return
+    setLoggingOut(true)
+    try {
+      await logout()
+    } catch {
+      // Always leave the protected area even if the server is unavailable.
+    } finally {
+      navigate('/admin/login', { replace: true })
+    }
   }
 
   return (
@@ -179,7 +189,7 @@ export function AdminLayout() {
             >
               <Icon name={theme === 'light' ? 'moon' : 'sun'} />
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout} disabled={loggingOut}>
               Đăng xuất
             </button>
           </div>

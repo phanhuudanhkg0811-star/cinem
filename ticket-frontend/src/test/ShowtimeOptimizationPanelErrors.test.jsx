@@ -7,6 +7,7 @@ import {
   getModelInfo,
   getScheduleProposal
 } from '../services/showtimeOptimizationService'
+import { getCurrentWeekStart } from '../utils/showtimeOptimizationValidation'
 
 vi.mock('../services/showtimeOptimizationService', () => ({
   MAX_APPLY_ITEMS: 200,
@@ -16,8 +17,10 @@ vi.mock('../services/showtimeOptimizationService', () => ({
   getScheduleProposal: vi.fn()
 }))
 
+const proposalWeekStart = getCurrentWeekStart()
+
 const proposal = {
-  weekStart: '2026-12-07',
+  weekStart: proposalWeekStart,
   modelVersion: 'model-v1',
   items: [{
     showtimeId: null,
@@ -26,7 +29,7 @@ const proposal = {
     roomId: 1,
     roomName: 'Room 1',
     format: '2D',
-    date: '2026-12-07',
+    date: proposalWeekStart,
     startTime: '18:30',
     basePrice: 90000,
     predictedOccupancy: 0.82,

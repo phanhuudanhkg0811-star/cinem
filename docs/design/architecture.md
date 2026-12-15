@@ -56,7 +56,7 @@ graph TB
 | **Relational Database** | PostgreSQL | 16 | Relational data persistence (users, bookings, movies) |
 | **Vector Database** | `pgvector` Extension | 0.7+ | Vector similarity search for RAG chatbot |
 | **In-Memory Cache** | Redis | 7.x | High-throughput distributed seat locking (5m TTL) |
-| **UC17 Forecast** | Python, FastAPI, PostgreSQL | Python 3.x / port 8002 | Read-only demand prediction and deterministic greedy proposal generation |
+| **UC17 Forecast** | Python, FastAPI, PostgreSQL | Python 3.x / port 8002 | Read-only demand prediction and deterministic CP-SAT proposal generation with greedy fallback |
 | **AI Engine** | Google Gemini API | Configured by `RAG_CHAT_MODEL` and `GEMINI_SUMMARY_MODEL` | CinemBot/review generation and optional UC17 explanation; Gemini does not choose the schedule |
 | **Containerization** | Docker & Docker Compose | Latest | Standardized multi-container runtime |
 

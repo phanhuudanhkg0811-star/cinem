@@ -187,16 +187,6 @@ export function AdminShowtimesPage() {
     </div>
   )
 
-  if (activeTab === 'optimization') {
-    return (
-      <div>
-        <div className="admin-title-row"><div><h1>Lịch chiếu</h1></div></div>
-        {tabs}
-        <ShowtimeOptimizationPanel onApplied={handleOptimizationApplied} />
-      </div>
-    )
-  }
-
   return (
     <div>
       <div className="admin-title-row">
@@ -210,7 +200,12 @@ export function AdminShowtimesPage() {
       </div>
       {tabs}
 
-      <div className="admin-toolbar">
+      <div hidden={activeTab !== 'optimization'}>
+        <ShowtimeOptimizationPanel onApplied={handleOptimizationApplied} />
+      </div>
+
+      <div hidden={activeTab === 'optimization'}>
+        <div className="admin-toolbar">
         <button type="button" className="icon-btn" onClick={() => changeDate(shiftDate(date, -1))} aria-label="Ngày trước">
           <Icon name="chevron-left" />
         </button>
@@ -299,6 +294,8 @@ export function AdminShowtimesPage() {
           }}
         />
       )}
+
+      </div>
 
       <Toast message={toastMessage} />
     </div>

@@ -8,6 +8,7 @@ import {
   getScheduleProposal
 } from '../services/showtimeOptimizationService'
 import { shiftDate } from '../utils/schedule'
+import { getCurrentWeekStart } from '../utils/showtimeOptimizationValidation'
 
 vi.mock('../services/showtimeOptimizationService', () => ({
   MAX_APPLY_ITEMS: 200,
@@ -17,8 +18,10 @@ vi.mock('../services/showtimeOptimizationService', () => ({
   getScheduleProposal: vi.fn()
 }))
 
+const proposalWeekStart = getCurrentWeekStart()
+
 const proposal = {
-  weekStart: '2026-12-07',
+  weekStart: proposalWeekStart,
   modelVersion: '2026-12-08',
   items: [
     {
@@ -28,7 +31,7 @@ const proposal = {
       roomId: 1,
       roomName: 'Phòng 1',
       format: '2D',
-      date: '2026-12-07',
+      date: proposalWeekStart,
       startTime: '10:00',
       basePrice: 90000,
       predictedOccupancy: 0.42,
@@ -43,7 +46,7 @@ const proposal = {
       roomId: 1,
       roomName: 'Phòng 1',
       format: '2D',
-      date: '2026-12-07',
+      date: proposalWeekStart,
       startTime: '18:30',
       basePrice: 90000,
       predictedOccupancy: 0.82,
@@ -72,6 +75,7 @@ function deferred() {
 describe('ShowtimeOptimizationPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
     getModelInfo.mockResolvedValue({ ready: true, version: '2026-12-08', maeTest: 0.05, maeBaseline: 0.1 })
     getHeatmap.mockResolvedValue({ cells: [] })
     getScheduleProposal.mockResolvedValue(proposal)
@@ -91,11 +95,23 @@ describe('ShowtimeOptimizationPanel', () => {
     expect(screen.queryByRole('checkbox', { name: /Chọn Suất đã có/ })).not.toBeInTheDocument()
   })
 
+  it('restores a proposal after remounting the panel', async () => {
+    const firstRender = render(<ShowtimeOptimizationPanel />)
+    fireEvent.click(screen.getByRole('button'))
+    await waitFor(() => expect(screen.getAllByRole('heading').length).toBeGreaterThan(1))
+    firstRender.unmount()
+
+    render(<ShowtimeOptimizationPanel />)
+
+    await waitFor(() => expect(screen.getAllByRole('heading').length).toBeGreaterThan(1))
+    expect(getScheduleProposal).toHaveBeenCalledTimes(1)
+  })
+
   it('rejects a proposal response for a different week', async () => {
     getScheduleProposal.mockResolvedValueOnce({
       ...proposal,
-      weekStart: '2026-12-14',
-      items: proposal.items.map((item) => ({ ...item, date: '2026-12-14' }))
+      weekStart: shiftDate(proposal.weekStart, 7),
+      items: proposal.items.map((item) => ({ ...item, date: shiftDate(proposal.weekStart, 7) }))
     })
     render(<ShowtimeOptimizationPanel />)
 
@@ -144,7 +160,7 @@ describe('ShowtimeOptimizationPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }))
     await screen.findByText('Lịch đề xuất')
 
-    fireEvent.change(screen.getByLabelText('Tuần bắt đầu (thứ Hai)'), { target: { value: '2026-12-21' } })
+    fireEvent.change(screen.getByLabelText('Tuần bắt đầu (thứ Hai)'), { target: { value: shiftDate(proposal.weekStart, 7) } })
 
     expect(screen.queryByText('Lịch đề xuất')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Áp dụng đề xuất' })).not.toBeInTheDocument()
@@ -166,11 +182,11 @@ describe('ShowtimeOptimizationPanel', () => {
     render(<ShowtimeOptimizationPanel />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }))
-    fireEvent.change(screen.getByLabelText('Tuần bắt đầu (thứ Hai)'), { target: { value: '2026-12-21' } })
+    fireEvent.change(screen.getByLabelText('Tuần bắt đầu (thứ Hai)'), { target: { value: shiftDate(proposal.weekStart, 7) } })
     pendingProposal.resolve(proposal)
 
     await waitFor(() => expect(screen.queryByText('Lịch đề xuất')).not.toBeInTheDocument())
-    expect(screen.getByLabelText('Tuần bắt đầu (thứ Hai)')).toHaveValue('2026-12-21')
+    expect(screen.getByLabelText('Tuần bắt đầu (thứ Hai)')).toHaveValue(shiftDate(proposal.weekStart, 7))
   })
 
   it('locks the week while applying a proposal', async () => {

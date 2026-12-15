@@ -164,7 +164,7 @@ graph LR
 * **Basic Flow:**
   1. Manager opens the "AI suggestions" tab of the showtime page and picks a target week (Monday, current week or later).
   2. System predicts the occupancy of every candidate (movie, room, day, time slot) with the demand model trained on past showtimes; features use only data before that Monday.
-  3. System builds a deterministic greedy proposal that prioritizes expected revenue under UC14 rules: 15-minute cleanup buffer, opening 08:00, closing 01:00, room format, at least one showtime per valid movie per day when capacity permits, and the final-state daily cap `max(1, floor(N / 2))` for each movie; existing showtimes are kept as locked blocks. This heuristic is advisory and does not claim global optimality.
+  3. System builds a deterministic CP-SAT proposal over all valid candidates. The solver chooses both the number of new showtimes and their movie, room, and start time under UC14 rules: 15-minute cleanup buffer, opening 08:00, closing 01:00, room format, and the final-state daily cap `max(1, floor(N / 2))` for each movie; existing showtimes are kept as locked blocks. A deterministic greedy scheduler is used only if CP-SAT is unavailable, disabled, infeasible, or produces an invalid proposal.
   4. System shows the proposal grid (movie, time, predicted occupancy, top 3 factors) with total expected revenue and uplift versus a round-robin schedule.
   5. Manager unticks unwanted showtimes and clicks "Apply".
   6. System revalidates the selected batch against the current daily schedule, then creates all ticked showtimes in one transaction through the UC14 scheduling service; they appear in the regular schedule tab.
@@ -201,9 +201,12 @@ graph LR
   - The current training/history seed is simulated data for pipeline and demo
     validation. Its metrics and uplift must not be presented as production
     demand evidence.
-  - The optimizer is a deterministic greedy heuristic. It ranks feasible
-    candidates by expected revenue and repairs coverage under the UC14 and
-    UC17 rules; it is not a proof of the globally optimal schedule.
+  - CP-SAT is the primary deterministic optimizer. It maximizes expected
+    revenue over all valid candidate assignments while choosing the number of
+    new showtimes subject to room availability, operating hours, conflicts,
+    cleanup buffer and the final-state movie cap. There is no operating-cost
+    input in the current contract, so the objective is expected ticket revenue,
+    not profit. Greedy is a deterministic fallback only.
 
 ### UC19: Manage Promotions & Discounts
 * **Primary Actor:** Cinema Manager / Admin (`ROLE_ADMIN`).
@@ -229,3 +232,4 @@ graph LR
 | 2.1 | 05/12/2026 | Group 01 | Add detailed UC17 (AI Showtime Optimization) specification. |
 | 2.2 | 06/12/2026 | Group 01 | Document the Phase 3 hybrid forecast service, failure behavior and data limitations. |
 | 2.3 | 13/12/2026 | Group 01 | Align UC17 wording with the implemented greedy optimizer, final-state cap, RBAC, and production persistence boundary. |
+| 2.4 | 14/12/2026 | Group 01 | Make CP-SAT the primary optimizer, remove its Greedy slot-budget dependency, and document Greedy as fallback only. |

@@ -14,8 +14,19 @@ import {
 } from '../../utils/showtimeOptimizationValidation'
 import './ShowtimeOptimizationPanel.css'
 
+const PANEL_STORAGE_KEY = 'cinem.uc17.schedule-proposal'
 const HEATMAP_SLOTS = ['10:00', '14:00', '18:30', '21:30']
 const HEATMAP_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+function readStoredProposal() {
+  if (typeof sessionStorage === 'undefined') return null
+  try {
+    const value = sessionStorage.getItem(PANEL_STORAGE_KEY)
+    return value ? JSON.parse(value) : null
+  } catch {
+    return null
+  }
+}
 
 function itemKey(item) {
   return `${item.showtimeId ?? 'new'}-${item.date}-${item.roomId}-${item.startTime}`
@@ -169,9 +180,13 @@ function ProposalItem({ item, selected, onToggle }) {
 
 export function ShowtimeOptimizationPanel({ onApplied }) {
   const initialWeekStart = getCurrentWeekStart()
-  const [weekStart, setWeekStart] = useState(initialWeekStart)
-  const [proposal, setProposal] = useState(null)
-  const [selectedKeys, setSelectedKeys] = useState(new Set())
+  const storedProposal = readStoredProposal()
+  const restoredProposal = storedProposal?.weekStart >= initialWeekStart ? storedProposal : null
+  const [weekStart, setWeekStart] = useState(restoredProposal?.weekStart || initialWeekStart)
+  const [proposal, setProposal] = useState(restoredProposal)
+  const [selectedKeys, setSelectedKeys] = useState(
+    new Set((restoredProposal?.items || []).filter((item) => !item.locked).map(itemKey))
+  )
   const [modelInfo, setModelInfo] = useState(null)
   const [heatmap, setHeatmap] = useState(null)
   const [modelError, setModelError] = useState(null)
@@ -206,6 +221,16 @@ export function ShowtimeOptimizationPanel({ onApplied }) {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (typeof sessionStorage === 'undefined') return
+    try {
+      if (proposal) sessionStorage.setItem(PANEL_STORAGE_KEY, JSON.stringify(proposal))
+      else sessionStorage.removeItem(PANEL_STORAGE_KEY)
+    } catch {
+      // Proposal persistence is best effort; the API remains the source of truth.
+    }
+  }, [proposal])
 
   const items = useMemo(() => (Array.isArray(proposal?.items) ? proposal.items : []), [proposal])
   const dates = useMemo(() => [...new Set(items.map((item) => item.date))].sort(), [items])

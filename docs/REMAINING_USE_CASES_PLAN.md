@@ -209,8 +209,8 @@ flowchart TD
 
 #### 8. 🔹 UC17: AI Showtime Optimization (Tối Ưu Hóa Suất Chiếu Bằng AI)
 * **Hiện trạng (100%):** Đã hoàn tất implementation, live E2E, failure/rollback testing, evidence package và P7 release gate.
-* **Đã hoàn thành:** FastAPI forecast service và deterministic optimizer dự báo nhu cầu, tạo proposal theo các rule của UC14; Java backend cung cấp API, Apply transaction rollback và tích hợp proposal vào lịch chiếu; frontend hiển thị proposal/heatmap, cho phép bỏ chọn và áp dụng suất chiếu.
-* **Vai trò của Gemini:** Gemini chỉ tạo phần giải thích bằng ngôn ngữ tự nhiên cho proposal. Gemini không quyết định phim, phòng hoặc thời gian chiếu; proposal được tạo bởi forecast service và deterministic optimizer.
+* **Đã hoàn thành:** FastAPI forecast service và deterministic CP-SAT optimizer dự báo nhu cầu, tự chọn số lượng và phân bổ proposal theo các rule của UC14; deterministic Greedy chỉ là fallback. Java backend cung cấp API, Apply transaction rollback và tích hợp proposal vào lịch chiếu; frontend hiển thị proposal/heatmap, cho phép bỏ chọn và áp dụng suất chiếu.
+* **Vai trò của Gemini:** Gemini chỉ tạo phần giải thích bằng ngôn ngữ tự nhiên cho proposal. Gemini không quyết định phim, phòng hoặc thời gian chiếu; proposal được tạo bởi forecast service và CP-SAT optimizer.
 * **Đã xác minh:** Admin `ROLE_ADMIN` propose/apply production path, persistence vào PostgreSQL qua UC14, locked/cap/format/time/overlap rules, failure responses và all-or-nothing rollback. Daily cap dùng final-state `max(1, floor(N / 2))` theo ngày Vietnam, không có single-movie exception; dữ liệu history là simulated/demo data.
 * **Phụ trách:** **Member 4** (AI Engineer).
 

@@ -28,7 +28,7 @@ ML/
 ├── serving/                         # FastAPI forecast service (T3.6)
 │   ├── app.py                        # /health, /model, /heatmap, /propose
 │   ├── candidates.py                 # Candidate generation and feature join
-│   ├── optimizer.py                  # Deterministic greedy schedule optimizer
+│   ├── optimizer.py                  # CP-SAT assignment optimizer with greedy fallback
 │   ├── predictor.py                  # Model loading, prediction and factors
 │   └── queries.py                    # Read-only PostgreSQL queries
 ├── uc17/features.py                # Shared Python feature contract (T2.3)
@@ -102,6 +102,27 @@ $env:UC17_DATABASE_URL = "postgresql://cinem_user:your_password@localhost:5433/c
 ML\.venv\Scripts\python.exe -m uvicorn ML.serving.app:app --host 127.0.0.1 --port 8002
 ```
 
+The proposal optimizer uses OR-Tools CP-SAT as its primary scheduler. The solver
+is bounded by a two-second per-day limit and can be controlled without changing
+code:
+
+```powershell
+$env:UC17_CP_SAT_ENABLED = "true"
+$env:UC17_CP_SAT_TIME_LIMIT_SECONDS = "2.0"
+```
+
+The former `UC17_GLOBAL_OPTIMIZER_ENABLED` and
+`UC17_GLOBAL_SOLVER_TIME_LIMIT_SECONDS` names are deprecated but still read
+when the new `UC17_CP_SAT_*` variable is not set. The optimizer logs the
+scheduler used and the reason for fallback.
+
+If CP-SAT is disabled, unavailable, infeasible or cannot produce a valid
+proposal, the deterministic greedy scheduler is used as a fallback. CP-SAT
+chooses the number of new showtimes and their room, slot and movie assignments
+from all valid candidates; it does not receive a slot budget from Greedy. The
+round-robin baseline remains a safety comparator and is selected whenever it has
+higher revenue on the same feasible proposal positions.
+
 The internal service endpoints are:
 
 | Method | Path | Purpose |
@@ -109,7 +130,7 @@ The internal service endpoints are:
 | `GET` | `/health` | Process and model readiness check |
 | `GET` | `/model` | Model version, training time and metrics |
 | `GET` | `/heatmap?days=28` | Historical weekday/slot occupancy |
-| `POST` | `/propose` | Deterministic weekly proposal for `{ "weekStart": "YYYY-MM-DD" }` |
+| `POST` | `/propose` | Deterministic CP-SAT weekly proposal for `{ "weekStart": "YYYY-MM-DD" }` |
 
 Python validation errors return HTTP `400` with a `message` field. A missing,
 invalid or incomplete model returns `ready: false`; `/propose` then returns
@@ -193,9 +214,20 @@ movie is limited to `max(1, floor(N / 2))`; there is no single-movie exemption.
 The Java Apply path repeats this check against current PostgreSQL state so a
 stale proposal cannot bypass the rule.
 
-The optimizer is deterministic and greedy: it prioritizes feasible candidates by
-expected revenue and repairs movie coverage under the UC14/UC17 constraints. It
-does not claim a globally optimal schedule.
+CP-SAT chooses both the number of new showtimes and the room/slot/movie
+assignments from all valid candidates. The number of showtimes is bounded by
+the actual room availability, operating hours, existing-showtime conflicts,
+movie duration, cleanup buffer and the final-state daily movie cap; there is no
+arbitrary daily new-showtime cap and no operating-cost input in the current
+contract. A showtime may start later than its forecast anchor within the same
+forecast slot. Its start must precede the next anchor, or midnight for the last
+slot. Expected revenue is the primary objective; movie coverage is a
+tie-break, so a lower-revenue movie is not forced into the schedule merely to
+cover a movie. If CP-SAT is disabled, unavailable, times out without a usable
+result, or produces an invalid proposal, the deterministic greedy scheduler is
+used as the fallback. The round-robin baseline is evaluated on the selected
+feasible positions and may replace the proposal only when it has higher revenue
+for that same proposal shape.
 
 * The local history comes from `supabase/seeds/analytics-history.sql` and is
   simulated/demo data. It validates SQL, feature construction and end-to-end
