@@ -8,6 +8,10 @@
   text-transform: none;
 }
 
+.admin-catalog-view .admin-overlay .modal h3 {
+  padding-inline-end: 48px;
+}
+
 .catalog-select-all {
   display: inline-flex;
   align-items: center;
@@ -71,6 +75,10 @@
 }
 
 @media (max-width: 639px) {
+  .admin-catalog-view .admin-overlay .modal h3 {
+    font-size: clamp(24px, 7.2vw, 32px);
+  }
+
   .catalog-movie-filters {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
