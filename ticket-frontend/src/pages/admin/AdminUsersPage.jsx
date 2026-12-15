@@ -79,7 +79,7 @@ export function AdminUsersPage() {
   const locking = statusTarget?.status === 'ACTIVE'
 
   return (
-    <div>
+    <div className="admin-users-page">
       <div className="admin-title-row">
         <div>
           <h1>Người dùng</h1>

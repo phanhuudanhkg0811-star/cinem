@@ -1,3 +1,16 @@
+.admin-dashboard-page .admin-title-row h1,
+.admin-dashboard-page .chart-head h2,
+.admin-users-page .admin-title-row h1,
+.admin-users-page .admin-overlay .modal h3,
+.staff-checkin-shell .staff-header h1,
+.staff-checkin-shell .checkin-result-title {
+  font-family: var(--body);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .staff-checkin-main {
   grid-template-areas: "scan result" "scan history";
   grid-template-rows: max-content 1fr;
