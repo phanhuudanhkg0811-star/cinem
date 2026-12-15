@@ -28,6 +28,7 @@ import {
   saveGate
 } from '../../utils/staff'
 import '../../styles/staff.css'
+import '../../styles/admin-operations-mobile.css'
 
 const HISTORY_SIZE = 10
 
@@ -75,6 +76,9 @@ function ResultCard({ result, onNext, onFnbChange }) {
         </div>
       </div>
       <p className="checkin-result-message">{message}</p>
+      <button type="button" className="staff-btn staff-btn-primary checkin-next" onClick={onNext}>
+        Quét vé tiếp theo
+      </button>
 
       {ticket && (
         <dl className="checkin-ticket">
@@ -138,9 +142,6 @@ function ResultCard({ result, onNext, onFnbChange }) {
         </div>
       )}
 
-      <button type="button" className="staff-btn staff-btn-primary" onClick={onNext}>
-        Quét vé tiếp theo
-      </button>
     </div>
   )
 }
@@ -248,7 +249,7 @@ export function StaffCheckinPage() {
   const resultTone = result ? (result.admitted ? 'admit' : 'deny') : ''
 
   return (
-    <div className="staff-shell">
+    <div className="staff-shell staff-checkin-shell">
       <header className="staff-header">
         <div className="staff-brand">
           <span className="staff-logo-mark" aria-hidden="true" />
@@ -286,8 +287,9 @@ export function StaffCheckinPage() {
         <StaffNav />
       </header>
 
-      <main className="staff-main">
-        <section className={`scan-panel ${resultTone}`} aria-label="Quét mã QR">
+      <main className="staff-main staff-checkin-main">
+        <div className={`scan-panel ${resultTone}`}>
+          <section className="checkin-camera" aria-label="Quét mã QR">
           <div className="scan-panel-head">
             <h2>
               <ScanLine aria-hidden="true" /> Camera
@@ -323,10 +325,11 @@ export function StaffCheckinPage() {
               {cameraError}
             </p>
           )}
+          </section>
 
           <form className="manual-form" onSubmit={handleManualSubmit}>
             <label htmlFor="manual-code">
-              <Keyboard aria-hidden="true" /> Nhập mã vé (khi QR không đọc được)
+              <Keyboard aria-hidden="true" /> Nhập mã vé
             </label>
             <div className="manual-row">
               <input
@@ -344,7 +347,7 @@ export function StaffCheckinPage() {
               </button>
             </div>
           </form>
-        </section>
+        </div>
 
         <section className="result-panel" aria-label="Kết quả soát vé">
           {requestError && (
@@ -353,8 +356,9 @@ export function StaffCheckinPage() {
             </p>
           )}
           <ResultCard result={result} onNext={handleNext} onFnbChange={handleFnbChange} />
+        </section>
 
-          <div className="scan-history">
+          <section className="scan-history" aria-label="Lượt quét gần đây">
             <h2>
               <History aria-hidden="true" /> Lượt quét gần đây
             </h2>
@@ -378,8 +382,7 @@ export function StaffCheckinPage() {
                 ))}
               </ul>
             )}
-          </div>
-        </section>
+          </section>
       </main>
     </div>
   )

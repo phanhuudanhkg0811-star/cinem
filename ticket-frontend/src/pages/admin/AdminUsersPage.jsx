@@ -12,6 +12,7 @@ import { getUser } from '../../services/adminSession'
 import { listUsers, updateUserRole, updateUserStatus } from '../../services/adminUserService'
 import { formatCreatedAt, ROLE_LABELS, USER_STATUS_LABELS } from '../../utils/adminUser'
 import '../../styles/admin.css'
+import '../../styles/admin-operations-mobile.css'
 
 const PAGE_SIZE = 20
 const SELF_HINT = 'Bạn không thể thay đổi tài khoản của chính mình.'
@@ -125,7 +126,7 @@ export function AdminUsersPage() {
         <ErrorState message={error.message} onRetry={reload} />
       ) : (
         <div className="table-wrap" aria-busy={loading}>
-          <table className="admin-table">
+          <table className="admin-table admin-users-table" role="table" aria-label="Danh sách người dùng">
             <thead>
               <tr>
                 <th>Email</th>
@@ -156,19 +157,19 @@ export function AdminUsersPage() {
                 items.map((u) => {
                   const isSelf = currentId != null && u.id === currentId
                   return (
-                    <tr key={u.id}>
-                      <td className="cell-title">{u.email}</td>
-                      <td>{u.fullName}</td>
-                      <td>{u.phoneNumber}</td>
-                      <td>
+                    <tr key={u.id} className="admin-user-record" role="row">
+                      <td className="cell-title user-record-email">{u.email}</td>
+                      <td className="user-record-name">{u.fullName}</td>
+                      <td className="user-record-phone">{u.phoneNumber}</td>
+                      <td className="user-record-role">
                         <span className={`role-badge role-${u.role}`}>{ROLE_LABELS[u.role] ?? u.role}</span>
                       </td>
-                      <td>
+                      <td className="user-record-status">
                         <span className={`status-badge status-${u.status}`}>
                           {USER_STATUS_LABELS[u.status] ?? u.status}
                         </span>
                       </td>
-                      <td>{formatCreatedAt(u.createdAt)}</td>
+                      <td className="user-record-created">{formatCreatedAt(u.createdAt)}</td>
                       <td className="col-actions">
                         <button
                           type="button"

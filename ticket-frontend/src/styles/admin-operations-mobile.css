@@ -1,0 +1,188 @@
+.staff-checkin-main {
+  grid-template-areas: "scan result" "scan history";
+  grid-template-rows: max-content 1fr;
+}
+
+.staff-checkin-main .scan-panel {
+  grid-area: scan;
+  align-self: start;
+}
+
+.staff-checkin-main .result-panel {
+  grid-area: result;
+  min-width: 0;
+}
+
+.staff-checkin-main .scan-history {
+  grid-area: history;
+  align-self: start;
+}
+
+.checkin-camera {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .staff-checkin-main {
+    grid-template-areas: "scan" "result" "history";
+    grid-template-rows: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .admin-users-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .admin-users-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-users-table tbody {
+    display: block;
+  }
+
+  .admin-users-table .admin-user-record {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 6px 10px;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-users-table .admin-user-record:last-child {
+    border-bottom: 0;
+  }
+
+  .admin-users-table .admin-user-record > td {
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-user-record :is(.user-record-email, .user-record-name, .col-actions) {
+    grid-column: 1 / -1;
+  }
+
+  .admin-user-record .user-record-name {
+    grid-row: 1;
+    font-weight: 700;
+  }
+
+  .admin-user-record :is(.user-record-email, .user-record-phone, .user-record-created) {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 12px;
+  }
+
+  .admin-users-table .admin-user-record > .col-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 4px;
+    white-space: normal;
+  }
+
+  .admin-users-table .col-actions .btn {
+    min-height: 44px;
+    margin-left: 0;
+  }
+
+  .admin-dashboard-page .dashboard-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .admin-dashboard-page .range-field {
+    min-width: 0;
+  }
+
+  .admin-dashboard-page .range-field input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-dashboard-page .range-quick {
+    grid-column: 1 / -1;
+  }
+
+  .admin-dashboard-page .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .admin-dashboard-page .kpi-grid > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .admin-dashboard-page .kpi-card {
+    padding: 12px;
+  }
+
+  .admin-dashboard-page .kpi-value {
+    font-size: clamp(19px, 5.5vw, 26px);
+    overflow-wrap: anywhere;
+  }
+
+  .staff-checkin-main {
+    grid-template-areas: "manual" "result" "camera" "history";
+    grid-template-rows: auto;
+    gap: 10px;
+  }
+
+  .staff-checkin-shell .staff-header {
+    gap: 10px;
+    padding-block: 12px;
+  }
+
+  .staff-checkin-shell .staff-header-meta {
+    gap: 8px 10px;
+  }
+
+  .staff-checkin-main .scan-panel {
+    display: contents;
+  }
+
+  .staff-checkin-main .manual-form,
+  .staff-checkin-main .checkin-camera {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .staff-checkin-main .manual-form {
+    grid-area: manual;
+    margin: 0;
+  }
+
+  .staff-checkin-main .checkin-camera {
+    grid-area: camera;
+  }
+
+  .staff-checkin-main .checkin-result {
+    min-height: 0;
+    padding: 12px;
+  }
+
+  .staff-checkin-main .checkin-next {
+    min-height: 44px;
+  }
+
+  .staff-checkin-main .checkin-result.idle {
+    justify-items: start;
+    text-align: left;
+  }
+}

@@ -9,6 +9,7 @@ import { getDashboard } from '../../services/analyticsService'
 import { activeQuickRange, lastDays, QUICK_RANGES, rangeError } from '../../utils/dashboard'
 import { formatLongDate, formatNumber, formatPercent, formatVnd } from '../../utils/format'
 import '../../styles/admin.css'
+import '../../styles/admin-operations-mobile.css'
 
 function DashboardSkeleton() {
   return (
@@ -85,7 +86,7 @@ export function AdminDashboardPage() {
   const setField = (field) => (e) => setRange((prev) => ({ ...prev, [field]: e.target.value }))
 
   return (
-    <div>
+    <div className="admin-dashboard-page">
       <div className="admin-title-row">
         <div>
           <h1>Tổng quan</h1>
