@@ -11,6 +11,10 @@
   text-transform: none;
 }
 
+.admin-users-page .admin-overlay .modal h3 {
+  padding-inline-end: 48px;
+}
+
 .staff-checkin-main {
   grid-template-areas: "scan result" "scan history";
   grid-template-rows: max-content 1fr;
@@ -45,6 +49,10 @@
 }
 
 @media (max-width: 639px) {
+  .admin-users-page .admin-overlay .modal h3 {
+    font-size: clamp(24px, 7.2vw, 32px);
+  }
+
   .admin-users-table {
     display: block;
     min-width: 0;
