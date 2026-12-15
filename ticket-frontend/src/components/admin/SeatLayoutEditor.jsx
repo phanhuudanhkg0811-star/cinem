@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { countByType, SEAT_TYPES, seatKey, getNextSeatType } from '../../utils/room'
-import { Icon } from '../common/Icons'
 import '../../styles/admin.css'
+import '../../styles/admin-catalog-mobile.css'
 
 /**
  * Visual Interactive Seat Matrix Editor.
@@ -15,7 +15,8 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
   // 'cycle' (click to toggle types) | 'brush' (paint with selected type)
   const [mode, setMode] = useState('cycle')
   const [brush, setBrush] = useState('VIP')
-  const [isMouseDown, setIsMouseDown] = useState(false)
+  const painting = useRef(false)
+  const paintedOnPress = useRef(false)
 
   const counts = countByType(seats)
   const active = seats.length - counts.BLOCKED
@@ -36,11 +37,16 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
     row.seats.push(seat)
   })
 
-  // Global mouse up handler for drag-to-paint
   useEffect(() => {
-    const handleMouseUp = () => setIsMouseDown(false)
-    window.addEventListener('mouseup', handleMouseUp)
-    return () => window.removeEventListener('mouseup', handleMouseUp)
+    const stopPainting = () => { painting.current = false }
+    window.addEventListener('pointerup', stopPainting)
+    window.addEventListener('pointercancel', stopPainting)
+    window.addEventListener('blur', stopPainting)
+    return () => {
+      window.removeEventListener('pointerup', stopPainting)
+      window.removeEventListener('pointercancel', stopPainting)
+      window.removeEventListener('blur', stopPainting)
+    }
   }, [])
 
   // Helper to paint multiple seats
@@ -55,8 +61,10 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
     [onPaint, onPaintBatch]
   )
 
-  // Handle single seat click
-  const handleSeatClick = (seat) => {
+  const handleSeatClick = (event, seat) => {
+    // Mouse brush strokes already paint on press; keyboard clicks have detail 0.
+    if (paintedOnPress.current && event.detail > 0) return
+
     if (mode === 'cycle') {
       const nextType = getNextSeatType(seat.seatType)
       onPaint(seat, nextType)
@@ -65,9 +73,15 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
     }
   }
 
-  // Handle mouse drag over seat
-  const handleSeatMouseEnter = (seat) => {
-    if (isMouseDown && mode === 'brush') {
+  const handleSeatPress = (event, seat) => {
+    const startsStroke = mode === 'brush' && event.pointerType === 'mouse' && event.button === 0
+    paintedOnPress.current = startsStroke
+    painting.current = startsStroke
+    if (startsStroke) onPaint(seat, brush)
+  }
+
+  const handleSeatEnter = (event, seat) => {
+    if (painting.current && event.pointerType === 'mouse' && (event.buttons & 1)) {
       onPaint(seat, brush)
     }
   }
@@ -143,6 +157,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
               type="button"
               className={`btn btn-sm ${mode === 'cycle' ? 'btn-gold' : 'btn-ghost'}`}
               onClick={() => setMode('cycle')}
+              aria-pressed={mode === 'cycle'}
               style={{
                 fontSize: 12,
                 padding: '4px 10px',
@@ -151,12 +166,13 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
                 border: 'none'
               }}
             >
-              🔄 Click Xoay Vòng (Standard ➔ VIP ➔ Sweetbox ➔ Lối đi)
+              Đổi loại ghế
             </button>
             <button
               type="button"
               className={`btn btn-sm ${mode === 'brush' ? 'btn-gold' : 'btn-ghost'}`}
               onClick={() => setMode('brush')}
+              aria-pressed={mode === 'brush'}
               style={{
                 fontSize: 12,
                 padding: '4px 10px',
@@ -165,7 +181,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
                 border: 'none'
               }}
             >
-              🖌️ Cọ Tô (Kéo Chuột)
+              Tô ghế
             </button>
           </div>
         </div>
@@ -180,7 +196,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
             title="Đổi các hàng giữa thành ghế VIP"
             style={{ fontSize: 11, padding: '3px 8px' }}
           >
-            ⭐ Hàng giữa VIP
+            Hàng giữa VIP
           </button>
           <button
             type="button"
@@ -189,7 +205,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
             title="Đổi hàng cuối cùng thành ghế đôi Sweetbox"
             style={{ fontSize: 11, padding: '3px 8px' }}
           >
-            💕 Hàng cuối Sweetbox
+            Hàng cuối Sweetbox
           </button>
           <button
             type="button"
@@ -198,7 +214,7 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
             title="Đặt lại toàn bộ sơ đồ thành ghế Thường"
             style={{ fontSize: 11, padding: '3px 8px' }}
           >
-            ⬜ Đặt lại chuẩn
+            Đặt lại ghế thường
           </button>
         </div>
       </div>
@@ -233,27 +249,11 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
         </span>
       </div>
 
-      {/* Interactive Helper Banner */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          fontSize: 12,
-          color: 'var(--text)',
-          padding: '8px 12px',
-          borderRadius: 8,
-          background: 'color-mix(in srgb, var(--gold) 12%, var(--surface))',
-          border: '1px dashed color-mix(in srgb, var(--gold) 40%, transparent)'
-        }}
-      >
-        <Icon name="sparkles" style={{ width: 14, height: 14, color: 'var(--gold)', flexShrink: 0 }} />
-        <span>
-          {mode === 'cycle'
-            ? '💡 Chế độ Xoay Vòng: Click vào từng ô ghế để đổi: Thường (xám) ➔ VIP (vàng) ➔ Sweetbox (đỏ) ➔ Lối đi (khóa). Click vào chữ cái đầu hàng (ví dụ [A]) để đổi cả hàng.'
-            : `💡 Chế độ Cọ Vẽ: Nhấp hoặc giữ chuột kéo qua các ghế để tô hàng loạt thành "${SEAT_TYPES.find((t) => t.value === brush)?.label}". Click vào chữ cái đầu hàng để tô cả hàng.`}
-        </span>
-      </div>
+      <p className="admin-muted">
+        {mode === 'cycle'
+          ? 'Chọn từng ghế để đổi loại, hoặc chọn chữ đầu hàng để đổi cả hàng.'
+          : 'Chọn loại ghế rồi chạm ghế hoặc tên hàng. Dùng chuột để tô nhiều ghế liên tiếp.'}
+      </p>
 
       {/* Matrix Grid Canvas */}
       <div className="seat-scroll" style={{ userSelect: 'none' }}>
@@ -327,14 +327,11 @@ export function SeatLayoutEditor({ seats, onPaint, onPaintBatch }) {
                       className={`seat seat-${seat.seatType}`}
                       style={{
                         gridColumn: seat.seatColumn,
-                        transition: 'transform 0.1s ease, border-color 0.1s ease',
-                        outline: 'none'
+                        transition: 'transform 0.1s ease, border-color 0.1s ease'
                       }}
-                      onMouseDown={() => {
-                        setIsMouseDown(true)
-                        handleSeatClick(seat)
-                      }}
-                      onMouseEnter={() => handleSeatMouseEnter(seat)}
+                      onPointerDown={(event) => handleSeatPress(event, seat)}
+                      onPointerEnter={(event) => handleSeatEnter(event, seat)}
+                      onClick={(event) => handleSeatClick(event, seat)}
                       aria-label={`${seat.seatCode}: ${type?.label ?? seat.seatType}`}
                       title={`${seat.seatCode} (${type?.label ?? seat.seatType}) - Nhấp để đổi loại`}
                     >

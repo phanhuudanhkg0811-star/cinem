@@ -21,6 +21,7 @@ import {
 } from '../../utils/schedule'
 import { ROOM_STATUS_LABELS } from '../../utils/room'
 import '../../styles/admin.css'
+import '../../styles/admin-catalog-mobile.css'
 
 const HOURS = Array.from({ length: TIMELINE_END_HOUR - TIMELINE_START_HOUR + 1 }, (_, i) => TIMELINE_START_HOUR + i)
 
@@ -31,13 +32,14 @@ function ShowtimeBlock({ item, date, onSelect }) {
   const mainWidth = Math.max(end - start, 6)
   const bufferWidth = Math.max(blocked - end, 0)
   const cancelled = item.status === 'CANCELLED'
+  const status = SHOWTIME_STATUS_LABELS[item.status] ?? item.status
   const label = `${item.movieTitle}, ${formatTime(item.startTime)} - ${formatTime(item.endTime)}${cancelled ? ', đã hủy' : ''}`
 
   return (
     <button
       type="button"
       className={`tl-block ${cancelled ? 'cancelled' : ''}`}
-      style={{ left: start, width: mainWidth + bufferWidth }}
+      style={{ '--showtime-left': start + 'px', '--showtime-width': (mainWidth + bufferWidth) + 'px' }}
       onClick={() => onSelect(item)}
       aria-label={label}
       title={label}
@@ -46,8 +48,12 @@ function ShowtimeBlock({ item, date, onSelect }) {
         <strong>{item.movieTitle}</strong>
         <small>
           {formatTime(item.startTime)} - {formatTime(item.endTime)}
+          {start >= (24 - TIMELINE_START_HOUR) * 60 && (
+            <span className="showtime-agenda-next-day"> hôm sau</span>
+          )}
         </small>
       </span>
+      <span className="showtime-agenda-status">{status}</span>
       {bufferWidth > 0 && <span className="tl-buffer" style={{ width: bufferWidth }} aria-hidden="true" />}
     </button>
   )
@@ -205,7 +211,7 @@ export function AdminShowtimesPage() {
       </div>
 
       <div hidden={activeTab === 'optimization'}>
-        <div className="admin-toolbar">
+        <div className="admin-toolbar showtime-date-toolbar">
         <button type="button" className="icon-btn" onClick={() => changeDate(shiftDate(date, -1))} aria-label="Ngày trước">
           <Icon name="chevron-left" />
         </button>
@@ -255,6 +261,7 @@ export function AdminShowtimesPage() {
                   <div className={`tl-track ${room.status !== 'ACTIVE' ? 'inactive' : ''}`} style={{ width: TIMELINE_MINUTES }}>
                     {items
                       .filter((item) => item.roomId === room.id)
+                      .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
                       .map((item) => (
                         <ShowtimeBlock key={item.id} item={item} date={date} onSelect={setSelected} />
                       ))}

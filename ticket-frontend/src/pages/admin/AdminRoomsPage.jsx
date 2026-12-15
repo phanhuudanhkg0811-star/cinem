@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useState } from 'react'
 import { Toast } from '../../components/common/Toast'
+import { Icon } from '../../components/common/Icons'
 import { ErrorState } from '../../components/common/StateViews'
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog'
 import { RoomFormModal, RoomLayoutModal } from '../../components/admin/RoomFormModal'
@@ -9,6 +10,7 @@ import { useToast } from '../../hooks/useToast'
 import { changeRoomStatus, getRooms } from '../../services/catalogService'
 import { ROOM_STATUS_LABELS, ROOM_TYPE_LABELS } from '../../utils/room'
 import '../../styles/admin.css'
+import '../../styles/admin-catalog-mobile.css'
 
 export function AdminRoomsPage() {
   const [toastMessage, showToast] = useToast()
@@ -73,7 +75,7 @@ export function AdminRoomsPage() {
         <ErrorState message={error.message} onRetry={reload} />
       ) : (
         <div className="table-wrap" aria-busy={loading}>
-          <table className="admin-table">
+          <table className="admin-table admin-catalog-table admin-catalog-rooms" role="table" aria-label="Danh sách phòng chiếu">
             <thead>
               <tr>
                 <th>Tên phòng</th>
@@ -102,7 +104,7 @@ export function AdminRoomsPage() {
               {!loading &&
                 rooms.map((room) => (
                   <Fragment key={room.id}>
-                    <tr style={previewRoom?.id === room.id ? { background: 'rgba(229, 169, 60, 0.04)' } : undefined}>
+                    <tr className={previewRoom?.id === room.id ? 'catalog-record is-expanded' : 'catalog-record'} role="row">
                       <td className="cell-title">
                         <button
                           type="button"
@@ -128,10 +130,10 @@ export function AdminRoomsPage() {
                           </span>
                         </button>
                       </td>
-                      <td>{ROOM_TYPE_LABELS[room.roomType] ?? room.roomType}</td>
-                      <td>{room.format}</td>
-                      <td>{room.totalSeats}</td>
-                      <td>
+                      <td className="catalog-room-type">{ROOM_TYPE_LABELS[room.roomType] ?? room.roomType}</td>
+                      <td className="catalog-room-format">{room.format}</td>
+                      <td className="catalog-room-seats">{room.totalSeats}<span className="catalog-mobile-label"> ghế</span></td>
+                      <td className="catalog-status">
                         <span className={`status-badge status-${room.status}`}>
                           {ROOM_STATUS_LABELS[room.status] ?? room.status}
                         </span>
@@ -142,19 +144,21 @@ export function AdminRoomsPage() {
                           className={`btn btn-sm ${previewRoom?.id === room.id ? 'btn-gold' : 'btn-ghost'}`}
                           onClick={() => setPreviewRoom((prev) => (prev?.id === room.id ? null : room))}
                           title="Xem nhanh sơ đồ ghế thực tế của phòng này"
+                          aria-expanded={previewRoom?.id === room.id}
                         >
-                          {previewRoom?.id === room.id ? 'Ẩn sơ đồ' : '👁️ Xem sơ đồ'}
-                        </button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(room)}>
-                          Sửa tên/loại
+                          <Icon name={previewRoom?.id === room.id ? 'eye-off' : 'eye'} />
+                          {previewRoom?.id === room.id ? 'Ẩn sơ đồ' : 'Xem sơ đồ'}
                         </button>
                         <button
                           type="button"
-                          className="btn btn-ghost btn-sm"
-                          style={{ color: 'var(--gold)', borderColor: 'rgba(229, 169, 60, 0.3)' }}
+                          className="btn btn-ghost btn-sm catalog-edit-seats"
                           onClick={() => setLayoutRoom(room)}
                         >
-                          🎨 Thiết kế ghế
+                          <Icon name="edit" />
+                          Thiết kế ghế
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(room)}>
+                          Sửa tên/loại
                         </button>
                         {room.status === 'MAINTENANCE' ? (
                           <button
@@ -178,8 +182,8 @@ export function AdminRoomsPage() {
                       </td>
                     </tr>
                     {previewRoom?.id === room.id && (
-                      <tr>
-                        <td colSpan={6} style={{ padding: '0 12px 16px', background: 'transparent' }}>
+                      <tr className="catalog-room-preview" role="row">
+                        <td colSpan={6} role="cell">
                           <RoomMatrixPreview
                             room={room}
                             onEditLayout={(r) => setLayoutRoom(r)}

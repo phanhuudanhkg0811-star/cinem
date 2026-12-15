@@ -16,6 +16,7 @@ import {
 } from '../../services/catalogService'
 import { FORMATS, formatReleaseDate, posterOf, STATUS_LABELS } from '../../utils/movie'
 import '../../styles/admin.css'
+import '../../styles/admin-catalog-mobile.css'
 
 const PAGE_SIZE = 10
 
@@ -130,7 +131,7 @@ export function AdminMoviesPage() {
         </button>
       </div>
 
-      <div className="admin-toolbar">
+      <div className="admin-toolbar catalog-movie-filters">
         <div className="filter-search">
           <Icon name="search" />
           <input
@@ -200,17 +201,20 @@ export function AdminMoviesPage() {
         <ErrorState message={error.message} onRetry={reload} />
       ) : (
         <div className="table-wrap" aria-busy={loading}>
-          <table className="admin-table">
+          <table className="admin-table admin-catalog-table admin-catalog-movies" role="table" aria-label="Danh sách phim">
             <thead>
               <tr>
                 <th className="col-check">
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={toggleAll}
-                    aria-label="Chọn tất cả phim trong trang"
-                    disabled={items.length === 0}
-                  />
+                  <label className="catalog-select-all">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      aria-label="Chọn tất cả phim trong trang"
+                      disabled={items.length === 0}
+                    />
+                    <span>Chọn tất cả trên trang</span>
+                  </label>
                 </th>
                 <th>Poster</th>
                 <th>Tên phim</th>
@@ -239,7 +243,7 @@ export function AdminMoviesPage() {
               )}
               {!loading &&
                 items.map((m) => (
-                  <tr key={m.id}>
+                  <tr key={m.id} className="catalog-record" role="row">
                     <td className="col-check">
                       <input
                         type="checkbox"
@@ -248,15 +252,15 @@ export function AdminMoviesPage() {
                         aria-label={`Chọn ${m.title}`}
                       />
                     </td>
-                    <td>
+                    <td className="catalog-poster">
                       <img className="thumb" src={posterOf(m)} alt="" loading="lazy" />
                     </td>
                     <td className="cell-title">{m.title}</td>
-                    <td>{(m.genres || []).map((g) => g.name).join(', ')}</td>
-                    <td>{m.durationMinutes} phút</td>
-                    <td>{formatReleaseDate(m.releaseDate)}</td>
-                    <td>{(m.formats || []).join(', ')}</td>
-                    <td>
+                    <td className="catalog-genres">{(m.genres || []).map((g) => g.name).join(', ')}</td>
+                    <td className="catalog-duration">{m.durationMinutes} phút</td>
+                    <td className="catalog-release">{formatReleaseDate(m.releaseDate)}</td>
+                    <td className="catalog-format">{(m.formats || []).join(', ')}</td>
+                    <td className="catalog-status">
                       <span className={`status-badge status-${m.status}`}>{STATUS_LABELS[m.status]}</span>
                     </td>
                     <td className="col-actions">
