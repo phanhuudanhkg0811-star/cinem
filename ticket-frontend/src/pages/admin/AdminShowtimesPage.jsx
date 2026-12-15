@@ -194,7 +194,7 @@ export function AdminShowtimesPage() {
   )
 
   return (
-    <div>
+    <div className="admin-catalog-view">
       <div className="admin-title-row">
         <div>
           <h1>Lịch chiếu</h1>

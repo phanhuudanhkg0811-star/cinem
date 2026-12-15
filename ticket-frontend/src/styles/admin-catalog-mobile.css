@@ -1,3 +1,13 @@
+.admin-catalog-view .admin-title-row h1,
+.admin-catalog-view .admin-overlay .modal h3,
+.admin-catalog-view .matrix-preview-title {
+  font-family: var(--body);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .catalog-select-all {
   display: inline-flex;
   align-items: center;

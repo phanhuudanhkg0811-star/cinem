@@ -52,7 +52,7 @@ export function AdminRoomsPage() {
   }
 
   return (
-    <div>
+    <div className="admin-catalog-view">
       <div className="admin-title-row">
         <div>
           <h1>Phòng chiếu & Sơ đồ ghế</h1>

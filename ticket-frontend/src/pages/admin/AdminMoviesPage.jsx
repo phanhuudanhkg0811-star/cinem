@@ -120,7 +120,7 @@ export function AdminMoviesPage() {
   }
 
   return (
-    <div>
+    <div className="admin-catalog-view">
       <div className="admin-title-row">
         <div>
           <h1>Quản lý phim</h1>
