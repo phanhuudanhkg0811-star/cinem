@@ -24,7 +24,7 @@ SentenceTransformer('intfloat/multilingual-e5-small', device='cpu', cache_folder
 ENV RAG_EMBED_LOCAL_ONLY=true
 
 COPY . ./RAG
-RUN chmod +x ./RAG/docker-entrypoint.sh
+RUN sed -i 's/\r$//' ./RAG/docker-entrypoint.sh && chmod +x ./RAG/docker-entrypoint.sh
 
 EXPOSE 8001
 
