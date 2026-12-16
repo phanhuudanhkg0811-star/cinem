@@ -16,11 +16,11 @@ under [`docs/testing/evidence/uc17/`](docs/testing/evidence/uc17/).
 | Backend | Java 21, Spring Boot 4.1.1, Maven Wrapper | Port `8080`, context path `/api` |
 | Database | PostgreSQL 16 with pgvector | Host port `5433`, database `cinem_db` |
 | Cache and locks | Redis 7 | Port `6379`; seat holds use a 300-second TTL |
-| CinemBot | Python service in `RAG/` | Port `8001`; PostgreSQL/pgvector retrieval |
+| CinemBot | Python service in `RAG/` | Internal port `8001` in Docker; PostgreSQL/pgvector retrieval |
 | UC17 forecast | FastAPI service in `ML/serving/` | Port `8002`; read-only demand forecasting |
 | AI | Google Gemini | Review summaries, CinemBot answers, optional UC17 explanation |
 | Payments | VNPAY integration plus internal mock page | Sandbox/mock flows only |
-| Orchestration | Docker Compose | PostgreSQL, Redis, UC17 forecast, backend, frontend |
+| Orchestration | Docker Compose | PostgreSQL, Redis, UC17 forecast, CinemBot RAG, backend, frontend |
 
 Authentication uses stateless JWT with the application roles
 `ROLE_CUSTOMER`, `ROLE_STAFF`, and `ROLE_ADMIN`.
@@ -52,7 +52,7 @@ cinem/
 - Docker and Docker Compose
 - Java 21 JDK for local backend development
 - Node.js 22 for local frontend development
-- Python 3.10+ for RAG or standalone UC17 development
+- Python 3.10+ only to develop RAG or UC17 outside Docker
 
 ### 1. Configure the environment
 
@@ -63,6 +63,10 @@ cp .env.example .env             # Windows: Copy-Item .env.example .env
 # Fill in local values; never commit .env.
 ```
 
+Set `GEMINI_API_KEY` in `.env` (or in `RAG/.env`): CinemBot and the review
+summaries need it. Leave `RAG_BASE_URL` unset so the backend uses the RAG
+container.
+
 ### 2. Start the complete stack
 
 ```bash
@@ -70,10 +74,22 @@ make up                           # or: docker compose up -d --build
 make db-seed
 ```
 
-Compose starts PostgreSQL, Redis, the internal `uc17-forecast` service, the
-Spring Boot backend, and the frontend. The forecast container is intentionally
-not published to the host; the backend reaches it at
-`http://uc17-forecast:8002`.
+Compose starts PostgreSQL, Redis, the internal `uc17-forecast` and `rag`
+services, the Spring Boot backend, and the frontend. The forecast and RAG
+containers are intentionally not published to the host; the backend reaches
+them at `http://uc17-forecast:8002` and `http://rag:8001`.
+
+The first `make up` builds the RAG image (CPU PyTorch plus the
+`intfloat/multilingual-e5-small` embedding model baked in, about 2 GB), so it
+takes several minutes; later starts are fast. On its first start the RAG
+container ingests movies, reviews, knowledge documents, and pricing into
+pgvector if the index is empty. After `make db-seed`, or whenever that data
+changes, refresh the index:
+
+```bash
+make rag-ingest                   # docker compose exec rag python -m RAG ingest
+make logs-rag                     # follow the RAG logs
+```
 
 Access the host-published services at:
 
@@ -82,9 +98,10 @@ Access the host-published services at:
 - PostgreSQL: `localhost:5433` (`cinem_db`)
 - Redis: `localhost:6379`
 
-### 3. Start CinemBot RAG (UC06)
+### 3. Develop CinemBot RAG outside Docker (optional)
 
-RAG runs outside the default Compose stack:
+The full Compose stack already runs CinemBot. To edit RAG code without
+rebuilding the image, run it on the host instead:
 
 ```bash
 python -m venv RAG/.venv
@@ -92,12 +109,13 @@ python -m venv RAG/.venv
 # Bash:       source RAG/.venv/bin/activate
 python -m pip install -r RAG/requirements.txt
 python -m RAG ingest
-python -m RAG serve
 ```
 
-The service listens on `127.0.0.1:8001`. When the backend is in Docker, set
-`RAG_BASE_URL=http://host.docker.internal:8001` and serve RAG on
-`0.0.0.0:8001`. See [`RAG/README.md`](RAG/README.md).
+Then add `RAG_BASE_URL=http://host.docker.internal:8001` to `.env`, run
+`docker compose up -d backend` so the backend picks it up, and start RAG with
+`make dev-rag` (it stops the `rag` container and serves on `0.0.0.0:8001`).
+Remove the line and run `docker compose up -d` again to return to the
+container. See [`RAG/README.md`](RAG/README.md).
 
 ### 4. Run UC17 forecast standalone (only outside full Compose)
 
@@ -130,6 +148,9 @@ and [`docs/testing/evidence/uc17/`](docs/testing/evidence/uc17/).
 | Start only database and Redis | `make dev-db` |
 | Run backend locally | `make dev-backend` |
 | Run frontend locally | `make dev-frontend` |
+| Run RAG locally | `make dev-rag` |
+| Re-ingest CinemBot data | `make rag-ingest` |
+| Follow RAG logs | `make logs-rag` |
 | Apply migrations | `make db-migrate` |
 | Load demo data | `make db-seed` |
 | Load analytics/UC17 history | `make db-seed-analytics` |

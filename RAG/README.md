@@ -6,7 +6,35 @@
 Yêu cầu Python **3.10+**. Chạy các lệnh dưới đây từ thư mục **`cinem/`**.
 Môi trường đã kiểm tra trên máy này dùng **Python 3.13**.
 
-## Cài đặt
+## Chạy bằng Docker (mặc định)
+
+RAG là service `rag` trong `docker-compose.yml`, chạy cùng toàn bộ hệ thống:
+
+```bash
+make up            # docker compose up -d --build
+make rag-ingest    # nạp lại dữ liệu khi phim/review/chính sách/giá thay đổi
+make logs-rag      # xem log
+```
+
+- Image dùng PyTorch bản CPU và **đóng gói sẵn model** `intfloat/multilingual-e5-small`
+  nên container không cần tải model khi chạy (`RAG_EMBED_LOCAL_ONLY=true`).
+  Lần build đầu mất vài phút, image khoảng 2 GB.
+- Container kết nối `postgres:5432` (biến `RAG_DATABASE_URL` do compose đặt) và gọi
+  backend tại `http://backend:8080/api`; backend gọi RAG tại `http://rag:8001`.
+  Cổng `8001` không mở ra máy host.
+- `GEMINI_API_KEY` được đọc từ `cinem/.env`, hoặc từ `RAG/.env` nếu có (ưu tiên `RAG/.env`).
+- Lần khởi động đầu, nếu bảng `knowledge_embeddings` còn trống, container tự chạy
+  ingest trước khi phục vụ (tắt bằng `RAG_AUTO_INGEST=false`). Sau `make db-seed`
+  hoặc khi dữ liệu thay đổi, chạy `make rag-ingest`.
+- Sửa code RAG thì build lại: `docker compose up -d --build rag`.
+
+Khi đang phát triển RAG, có thể chạy trên máy thay cho container để khỏi build lại:
+cài theo mục dưới, thêm `RAG_BASE_URL=http://host.docker.internal:8001` vào
+`cinem/.env`, chạy `docker compose up -d backend`, rồi `make dev-rag` (lệnh này
+dừng container `rag` và chạy server tại `0.0.0.0:8001`). Xóa dòng đó và chạy
+`docker compose up -d` để quay về container.
+
+## Cài đặt (chạy trên máy, không dùng Docker)
 
 ```bash
 python -m venv RAG/.venv
@@ -211,13 +239,15 @@ for source in result["sources"]:
 Kết quả có `question`, `answer`, `sources`. Mỗi nguồn có số trích dẫn,
 ID đoạn, đường dẫn, văn bản, khoảng ký tự `[start:end]` và điểm cosine.
 `--min-score` mặc định `0.45`; điểm là độ tương đồng, không phải xác suất đúng.
-Không có đoạn đạt ngưỡng thì trả thông báo thiếu dữ liệu và không gọi LLM.
+Không có đoạn đạt ngưỡng thì câu hỏi được xử lý như intent `OTHER`: Gemini trả lời
+với vai CinemBot, không kèm nguồn và không được nêu số liệu.
 `--max-context-chars` mặc định `6000`, giới hạn tổng văn bản nguồn đưa vào câu trả lời.
 Ngưỡng tương đồng cần điều chỉnh theo dữ liệu; LLM vẫn cần được kiểm tra với nguồn.
 Điểm cosine E5 thường khá cao ngay cả giữa đoạn ít liên quan, nên ngưỡng `0.45`
 không đủ để xác định câu hỏi có thể trả lời hay không; cần hiệu chỉnh trên bộ câu hỏi
 thực tế và kiểm tra nội dung nguồn.
-`chat` tra cứu từng câu độc lập, chưa lưu lịch sử hội thoại.
+Lệnh CLI `chat` tra cứu từng câu độc lập. Qua HTTP `/ask`, backend gửi kèm `history`
+(tối đa 20 tin gần nhất) để router hiểu câu hỏi nối tiếp như "phim đó", "suất đó".
 
 `PgVectorStore` lưu nội dung chunk, source, source_type, hash, model và vector trong
 `knowledge_embeddings`. Truy vấn dùng cosine `<=>` và lọc theo `embedding_model`.
@@ -240,7 +270,7 @@ Các kịch bản tối thiểu cần kiểm tra:
 - `Ghế VIP phòng IMAX bao nhiêu tiền và vì sao?` → `PRICING` và `KNOWLEDGE`.
 - `Khán giả khen chê phim Mai thế nào?` → ưu tiên `REVIEW`.
 - `Mã QR không quét được thì sao?` → `KNOWLEDGE` và citation đúng FAQ.
-- Câu hỏi không có dữ liệu → `sources: []`, không gọi Gemini.
+- Câu hỏi không có dữ liệu → `sources: []`, trả lời kiểu `OTHER` (không nêu số liệu).
 - Gemini giả lập trả `[5]` khi chỉ có 2 nguồn → kết quả an toàn, `sources: []`.
 
 Chạy toàn bộ test bằng:
@@ -262,7 +292,13 @@ python -m unittest discover -s RAG/tests -v
 | `citations.py` | Kiểm tra citation của câu trả lời với nguồn cuối cùng |
 | `gemini.py` | HTTP client Gemini chỉ sinh câu trả lời |
 | `pipeline.py` | Điều phối ingest, hỏi đáp và nguồn trích dẫn |
-| `__main__.py` | CLI `ingest`, `ask`, `chat` |
+| `__main__.py` | CLI `ingest`, `ask`, `chat`, `serve` |
+| `router.py` | Phân loại intent, trích thực thể, xử lý câu hỏi nối tiếp |
+| `live.py` | Gọi API backend cho lịch chiếu, ghế trống, báo giá |
+| `catalog.py` | Danh mục phim và lịch chiếu theo ngày từ database |
+| `smalltalk.py` | Câu trả lời cho xã giao và câu hỏi ngoài lề (intent `OTHER`) |
+| `server.py` | HTTP API `/ask`, `/health` cho backend |
+| `Dockerfile`, `docker-entrypoint.sh` | Image Docker và lệnh khởi động (tự ingest khi index trống) |
 | `tests/test_rag.py` | Kiểm thử pipeline, nạp `.env` và mock Gemini |
 
 ## Kiểm thử

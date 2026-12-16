@@ -1,4 +1,4 @@
-.PHONY: help dev up down restart logs db-shell db-check-rag-pgvector clean
+.PHONY: help dev up down restart logs db-shell db-check-rag-pgvector clean rag-ingest dev-rag logs-rag
 
 help: ## Hiển thị danh sách commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -16,6 +16,10 @@ dev-backend: ## Chạy backend (cần Java 21)
 
 dev-frontend: ## Chạy frontend (cần Node.js)
 	cd ticket-frontend && npm run dev
+
+dev-rag: ## Chạy RAG trên máy (cần RAG/.venv); backend Docker cần RAG_BASE_URL=http://host.docker.internal:8001
+	docker compose stop rag
+	RAG/.venv/bin/python -m RAG serve --host 0.0.0.0 --port 8001
 
 # ---- Docker Compose (chạy tất cả) ----
 
@@ -36,6 +40,12 @@ logs-backend: ## Xem logs backend
 
 logs-frontend: ## Xem logs frontend
 	docker compose logs -f frontend
+
+logs-rag: ## Xem logs CinemBot RAG
+	docker compose logs -f rag
+
+rag-ingest: ## Nạp lại dữ liệu phim/review/chính sách/giá vào pgvector cho CinemBot
+	docker compose exec rag python -m RAG ingest
 
 # ---- Database & Supabase ----
 
