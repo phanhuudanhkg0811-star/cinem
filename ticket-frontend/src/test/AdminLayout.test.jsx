@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AdminLayout } from '../components/admin/AdminLayout'
 import { useAuth } from '../hooks/useAuth'
@@ -35,7 +35,7 @@ describe('AdminLayout logout', () => {
       </MemoryRouter>
     )
 
-    fireEvent.click(screen.getAllByRole('button')[1])
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Đăng xuất' }))
 
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
     expect(await screen.findByText('Admin Login Screen')).toBeInTheDocument()
@@ -55,7 +55,8 @@ describe('AdminLayout logout', () => {
       </MemoryRouter>
     )
 
-    fireEvent.click(screen.getAllByRole('button')[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Mở menu quản trị' }))
+    fireEvent.click(within(screen.getByRole('complementary')).getByRole('button', { name: 'Đăng xuất' }))
 
     expect(await screen.findByText('Admin Login Screen')).toBeInTheDocument()
     expect(screen.queryByText('Admin Dashboard')).not.toBeInTheDocument()
