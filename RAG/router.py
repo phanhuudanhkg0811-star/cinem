@@ -112,6 +112,11 @@ def _today() -> date:
     return datetime.now(VN).date()
 
 
+# A bare "mai" ("Rosetta mai chiếu mấy giờ?") means tomorrow, except the movie
+# "Mai" ("phim Mai") and "khuyen mai" typed without accents.
+_BARE_TOMORROW = re.compile(r"(?<!phim )(?<!khuyen )(?<!\w)mai(?!\w)")
+
+
 def _parse_date(text: str) -> str | None:
     today = _today()
     if _contains(text, ("hôm nay", "hom nay", "ngày nay", "ngay nay", "bữa nay", "bua nay",
@@ -119,7 +124,7 @@ def _parse_date(text: str) -> str | None:
                         "trưa nay", "trua nay", "đêm nay", "dem nay")):
         return today.isoformat()
     if _contains(text, ("ngày mai", "ngay mai", "tối mai", "toi mai", "chiều mai", "chieu mai",
-                        "sáng mai", "sang mai", "trưa mai", "trua mai")):
+                        "sáng mai", "sang mai", "trưa mai", "trua mai")) or _BARE_TOMORROW.search(text):
         return (today + timedelta(days=1)).isoformat()
     match = re.search(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b", text)
     if match:
@@ -194,11 +199,19 @@ def _title_key(title: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", fold(title)).split())
 
 
+def _distinctive_word_title(title: str, key: str) -> bool:
+    """A one-word title that cannot be an ordinary Vietnamese word."""
+
+    return len(key) >= 4 and fold(title.strip()).lower() == title.strip().lower()
+
+
 def _match_title(folded_text: str, titles: Iterable[tuple[int, str]]) -> tuple[int, str] | None:
     """Return the longest known title found in the question.
 
-    Multi-word titles match anywhere; a one-word title ("Mai") must follow
-    "phim" so that "ngày mai" (tomorrow) is not read as a movie.
+    Multi-word titles and one-word foreign titles ("Rosetta", "Digger") match
+    anywhere. A one-word title that could be a Vietnamese word ("Mai", "Nhà":
+    accented or shorter than four letters) must follow "phim", so that
+    "ngày mai" (tomorrow) is not read as a movie.
     """
 
     text = " ".join(re.sub(r"[^\w\s]", " ", folded_text).split())
@@ -208,7 +221,7 @@ def _match_title(folded_text: str, titles: Iterable[tuple[int, str]]) -> tuple[i
         if not key:
             continue
         pattern = rf"(?<!\w){re.escape(key)}(?!\w)"
-        if " " not in key:
+        if " " not in key and not _distinctive_word_title(title, key):
             pattern = rf"(?<!\w)phim {re.escape(key)}(?!\w)"
         if re.search(pattern, text) and (best is None or len(key) > len(best[2])):
             best = (movie_id, title, key)

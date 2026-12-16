@@ -266,3 +266,35 @@ class MovieExtractionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BareTitleAndTomorrowTests(unittest.TestCase):
+    TITLES = [(18, "Rosetta"), (7, "Digger"), (3, "Mai"), (5, "Người Nhện: Khởi Đầu Mới")]
+
+    def _entities(self, question):
+        from RAG.router import extract_entities
+        return extract_entities(question, self.TITLES)
+
+    def test_one_word_foreign_title_matches_without_phim(self):
+        for question in ("Rosetta mai chiếu mấy giờ?", "rosetta có suất tối nay không",
+                         "Digger dài bao lâu"):
+            with self.subTest(question=question):
+                self.assertIsNotNone(self._entities(question)["movie_id"])
+
+    def test_vietnamese_word_title_still_needs_phim(self):
+        self.assertIsNone(self._entities("ngày mai chiếu gì")["movie_id"])
+        self.assertIsNone(self._entities("mai có suất nào không")["movie_id"])
+        self.assertEqual(self._entities("phim Mai chiếu mấy giờ")["movie_id"], 3)
+
+    def test_bare_mai_means_tomorrow(self):
+        from datetime import timedelta
+        from RAG.router import _today
+        tomorrow = (_today() + timedelta(days=1)).isoformat()
+        for question in ("Rosetta mai chiếu mấy giờ?", "mai có suất nào không", "mai chiếu phim gì"):
+            with self.subTest(question=question):
+                self.assertEqual(self._entities(question)["date"], tomorrow)
+
+    def test_mai_that_is_not_tomorrow(self):
+        self.assertIsNone(self._entities("phim Mai chiếu mấy giờ")["date"])
+        self.assertIsNone(self._entities("có khuyen mai gì không")["date"])
+        self.assertIsNone(self._entities("có khuyến mãi gì không")["date"])
