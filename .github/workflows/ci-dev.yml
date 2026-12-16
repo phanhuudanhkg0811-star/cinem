@@ -87,3 +87,30 @@ jobs:
       # or test database containers are configured.
       # - name: "Run tests"
       #   run: ./mvnw test -B
+
+  # ===========================================================================
+  # JOB 3: CinemBot RAG Unit Tests (Python)
+  # ===========================================================================
+  # The tests mock SentenceTransformer, PostgreSQL, the Backend API and Gemini,
+  # so no requirements (PyTorch, models), database or API key are needed.
+  rag:
+    name: "RAG - Unit Tests"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up Python 3.13"
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: "Run RAG unit tests"
+        env:
+          # Never reach a real service from CI, even if a test forgets a mock.
+          GEMINI_API_KEY: ""
+          GOOGLE_API_KEY: ""
+          RAG_DATABASE_URL: "postgresql://ci:ci@127.0.0.1:1/none"
+          CINEM_BACKEND_BASE_URL: "http://127.0.0.1:1/api"
+        run: python -m unittest discover -s RAG/tests -v

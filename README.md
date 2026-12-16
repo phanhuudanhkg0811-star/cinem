@@ -172,6 +172,11 @@ cd ../cinem-backend && ./mvnw compile test-compile
 cd .. && python -m unittest discover -s RAG/tests -v
 ```
 
+CI (`.github/workflows/ci-dev.yml`) runs the frontend lint/build, the backend
+compile, and the RAG unit tests on every push and pull request to `dev`.
+The RAG tests mock every external service, so they need no requirements,
+database, or API key.
+
 The frontend Vitest suite is run with `cd ticket-frontend && npm test`. Backend
 unit and integration tests use `cd cinem-backend && ./mvnw test`. The historical
 PA4 black-box suite is documented in
