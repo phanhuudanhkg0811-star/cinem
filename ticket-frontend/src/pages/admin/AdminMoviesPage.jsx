@@ -64,7 +64,9 @@ export function AdminMoviesPage() {
   const { data: genres } = useQuery(genresFetcher)
 
   const items = data?.items ?? []
-  const allSelected = items.length > 0 && items.every((m) => selected.includes(m.id))
+  // Archived movies cannot change status, so they are never part of a bulk selection.
+  const selectable = items.filter((m) => m.status !== 'ARCHIVED')
+  const allSelected = selectable.length > 0 && selectable.every((m) => selected.includes(m.id))
 
   const genreFilterOptions = [
     { value: '', label: 'Mọi thể loại' },
@@ -75,12 +77,13 @@ export function AdminMoviesPage() {
     setter(val)
     setPage(1)
     setSelected([])
+    setActionError('')
   }
 
   const toggleRow = (id) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
 
-  const toggleAll = () => setSelected(allSelected ? [] : items.map((m) => m.id))
+  const toggleAll = () => setSelected(allSelected ? [] : selectable.map((m) => m.id))
 
   const applyBulk = async () => {
     setBusy(true)
@@ -145,6 +148,7 @@ export function AdminMoviesPage() {
               onChange={(e) => {
                 setText(e.target.value)
                 setSelected([])
+                setActionError('')
               }}
               placeholder="Tìm theo tên phim..."
               aria-label="Tìm theo tên phim"
@@ -184,16 +188,18 @@ export function AdminMoviesPage() {
           />
         </div>
       )}
-      <label className="film-all">
-        <input
-          type="checkbox"
-          checked={allSelected}
-          onChange={toggleAll}
-          aria-label="Chọn tất cả phim trong trang"
-          disabled={!items.length}
-        />
-        Chọn tất cả trên trang
-      </label>
+      {status !== 'ARCHIVED' && (
+        <label className="film-all">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={toggleAll}
+            aria-label="Chọn tất cả phim trong trang"
+            disabled={!selectable.length}
+          />
+          Chọn tất cả trên trang
+        </label>
+      )}
       {selected.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Thao tác hàng loạt">
           <span>Đã chọn {selected.length} phim</span>
@@ -233,12 +239,14 @@ export function AdminMoviesPage() {
               <article key={m.id}>
                 <div className="film-cover">
                   <img src={posterOf(m)} loading="lazy" alt="" />
-                  <input
-                    type="checkbox"
-                    aria-label={'Chọn ' + m.title}
-                    checked={selected.includes(m.id)}
-                    onChange={() => toggleRow(m.id)}
-                  />
+                  {m.status !== 'ARCHIVED' && (
+                    <input
+                      type="checkbox"
+                      aria-label={'Chọn ' + m.title}
+                      checked={selected.includes(m.id)}
+                      onChange={() => toggleRow(m.id)}
+                    />
+                  )}
                   {m.ageRating && <span>{m.ageRating}</span>}
                 </div>
                 <h2 title={m.title}>{m.title}</h2>
