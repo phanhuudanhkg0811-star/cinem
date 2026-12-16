@@ -82,7 +82,7 @@ public class BookingServiceImpl implements BookingService {
     public BookingOrderResponse createBooking(CreateBookingRequest request, Long userId) {
         log.info("Processing direct booking for showtimeId={}, seatCount={}, userId={}",
                 request.showtimeId(), request.seatIds().size(), userId);
-        return createBookingInternal(request, userId, "PAID");
+        return createBookingInternal(request, userId, "PAID", false);
     }
 
     @Override
@@ -90,11 +90,11 @@ public class BookingServiceImpl implements BookingService {
     public BookingOrderResponse initiatePendingBooking(CreateBookingRequest request, Long userId) {
         log.info("Initiating pending booking for showtimeId={}, seatCount={}, userId={}, clientToken={}",
                 request.showtimeId(), request.seatIds().size(), userId, request.clientToken());
-        return createBookingInternal(request, userId, "PENDING_PAYMENT");
+        return createBookingInternal(request, userId, "PENDING_PAYMENT", true);
     }
 
     private BookingOrderResponse createBookingInternal(CreateBookingRequest request, Long userId,
-            String initialStatus) {
+            String initialStatus, boolean requireActiveSeatHold) {
         Showtime showtime = showtimeRepository.findByIdWithDetails(request.showtimeId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy suất chiếu với ID: " + request.showtimeId()));
@@ -119,11 +119,20 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        // 1.1 Kiểm tra quyền sở hữu Lock trên Redis: Đảm bảo không bị người khác giữ
+        // 1.1 Kiểm tra quyền sở hữu Lock trên Redis (B011):
+        // - Online checkout (PENDING_PAYMENT) bắt buộc ghế phải đang được chính clientToken giữ chỗ.
+        // - Direct staff booking (PAID) vẫn chặn nếu ghế đang bị khách hàng khác giữ.
         Map<Long, String> activeLocks = seatLockService.getActiveLocks(showtime.getId());
+        String clientToken = request.clientToken();
         for (PhysicalSeat seat : seats) {
             String lockHolder = activeLocks.get(seat.getId());
-            if (lockHolder != null && (request.clientToken() == null || !request.clientToken().equals(lockHolder))) {
+            if (lockHolder == null) {
+                if (requireActiveSeatHold) {
+                    throw new ConflictException(
+                            "Phiên giữ ghế " + seat.getSeatCode()
+                                    + " đã hết hạn hoặc ghế chưa được giữ chỗ. Vui lòng chọn lại ghế trước khi thanh toán.");
+                }
+            } else if (clientToken == null || clientToken.isBlank() || !clientToken.equals(lockHolder)) {
                 throw new ConflictException(
                         "Ghế " + seat.getSeatCode() + " đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.");
             }
