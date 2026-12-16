@@ -1,56 +1,81 @@
-import { useState } from 'react'
-import { ChevronDown, ChevronUp, FileText } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import {
+  Armchair,
+  CalendarClock,
+  ChevronDown,
+  ChevronUp,
+  Clapperboard,
+  Database,
+  MessageSquareQuote,
+  ShieldCheck,
+  Ticket
+} from 'lucide-react'
+import { SOURCE_KINDS, sourceKind } from './botFormat'
 
-function formatSimilarity(score) {
-  if (typeof score !== 'number' || Number.isNaN(score)) return null
-  return `Độ tương đồng: ${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`
+const KIND_ICONS = {
+  showtimes: CalendarClock,
+  price: Ticket,
+  seats: Armchair,
+  review: MessageSquareQuote,
+  movie: Clapperboard,
+  policy: ShieldCheck,
+  other: Database
 }
 
-function formatSourceKind(sourceType) {
-  return typeof sourceType === 'string' && sourceType.startsWith('API_')
-    ? 'Nguồn trực tiếp từ Backend'
-    : null
-}
+/**
+ * The sources behind an answer, labelled by kind ("Lịch chiếu", "Bảng giá"...).
+ * Open state is owned by the message so a [1] in the answer can open it.
+ */
+export function BotSourcesAccordion({ sources, expanded, onToggle, activeCitation }) {
+  const listRef = useRef(null)
 
-export function BotSourcesAccordion({ sources }) {
-  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    if (!expanded || activeCitation == null) return
+    const item = listRef.current?.querySelector(`[data-citation="${activeCitation}"]`)
+    item?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [expanded, activeCitation])
 
   if (!Array.isArray(sources) || sources.length === 0) {
     return null
   }
+
+  const kinds = [...new Set(sources.map(sourceKind))]
 
   return (
     <div className="bot-sources">
       <button
         type="button"
         className="bot-sources__toggle"
-        onClick={() => setExpanded((prev) => !prev)}
+        onClick={onToggle}
         aria-expanded={expanded}
       >
         <span className="bot-sources__toggle-label">
-          <FileText size={13} aria-hidden="true" />
-          <span>Nguồn trích dẫn ({sources.length})</span>
+          <span>Nguồn</span>
+          <span className="bot-sources__kinds">{kinds.map((kind) => SOURCE_KINDS[kind]).join(' · ')}</span>
         </span>
         {expanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
       </button>
 
       {expanded && (
-        <ul className="bot-sources__list">
+        <ul className="bot-sources__list" ref={listRef}>
           {sources.map((src, index) => {
-            const key = src.chunk_id || `${src.citation || index}-${index}`
-            const matchPct = formatSimilarity(src.score)
-            const sourceKind = formatSourceKind(src.source_type)
+            const citation = src.citation ?? index + 1
+            const kind = sourceKind(src)
+            const Icon = KIND_ICONS[kind]
             return (
-              <li key={key} className="bot-sources__item">
+              <li
+                key={src.chunk_id || `${citation}-${index}`}
+                data-citation={citation}
+                className={`bot-sources__item${activeCitation === citation ? ' is-active' : ''}`}
+              >
                 <div className="bot-sources__item-head">
-                  <span className="bot-sources__citation">[{src.citation ?? index + 1}]</span>
-                  <span className="bot-sources__origin">
-                    {src.label || src.source || 'Dữ liệu phim Cinem'}
+                  <span className="bot-sources__citation">{citation}</span>
+                  <span className={`bot-sources__kind bot-sources__kind--${kind}`}>
+                    <Icon size={11} aria-hidden="true" />
+                    {SOURCE_KINDS[kind]}
                   </span>
-                  {(sourceKind || matchPct) && (
-                    <span className="bot-sources__score">{sourceKind || matchPct}</span>
-                  )}
                 </div>
+                {src.label && <p className="bot-sources__origin">{src.label}</p>}
                 {src.text && <p className="bot-sources__excerpt">{src.text}</p>}
               </li>
             )
