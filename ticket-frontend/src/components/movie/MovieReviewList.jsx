@@ -36,7 +36,7 @@ function StarRating({ stars }) {
   )
 }
 
-function ReviewItem({ review }) {
+function ReviewItem({ review, canDelete, onDeleteRequested }) {
   const initial = (review.userName || 'K').charAt(0).toUpperCase()
 
   return (
@@ -64,7 +64,19 @@ function ReviewItem({ review }) {
           </div>
         </div>
 
-        <StarRating stars={review.ratingStars} />
+        <div className="review-item-actions">
+          <StarRating stars={review.ratingStars} />
+          {canDelete && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm review-delete-btn"
+              onClick={() => onDeleteRequested(review)}
+              aria-label="Xoá đánh giá này"
+            >
+              Xoá
+            </button>
+          )}
+        </div>
       </div>
 
       <p className="review-item-text">{review.reviewText}</p>
@@ -78,8 +90,19 @@ export function MovieReviewList({
   loading,
   page,
   totalPages,
-  onPageChange
+  onPageChange,
+  currentUser,
+  onDeleteRequested
 }) {
+  // Authors can delete their own review; admins can moderate any review.
+  const canDeleteReview = (review) =>
+    Boolean(
+      onDeleteRequested &&
+        currentUser &&
+        (currentUser.role === 'ROLE_ADMIN' ||
+          (currentUser.id != null && String(currentUser.id) === String(review.userId)))
+    )
+
   const total = summary?.totalReviews || 0
   const avg = summary?.averageRating != null ? Number(summary.averageRating).toFixed(1) : null
   const distribution = summary?.starDistribution || {}
@@ -129,7 +152,14 @@ export function MovieReviewList({
             <p>Hãy là một trong những khán giả đầu tiên trải nghiệm tại rạp và để lại cảm nhận của bạn!</p>
           </div>
         ) : (
-          reviews.map((rev) => <ReviewItem key={rev.id} review={rev} />)
+          reviews.map((rev) => (
+            <ReviewItem
+              key={rev.id}
+              review={rev}
+              canDelete={canDeleteReview(rev)}
+              onDeleteRequested={onDeleteRequested}
+            />
+          ))
         )}
       </div>
 

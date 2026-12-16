@@ -684,6 +684,25 @@ button.chip:hover {
   min-width: 170px;
 }
 
+.review-form-actions {
+  gap: 10px;
+}
+
+.review-delete-btn {
+  color: #fca5a5;
+}
+
+.review-delete-btn:hover:not(:disabled) {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.review-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 /* Alerts */
 .review-alert {
   display: flex;

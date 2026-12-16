@@ -12,5 +12,11 @@ public interface MovieReviewService {
     MovieReviewsResponseDTO getMovieReviews(Long movieId, int page, int limit);
 
     ReviewEligibilityDTO checkReviewEligibility(Long movieId, Long userId);
+
+    /**
+     * Delete a review and recompute the movie's rating average and review count.
+     * The author can delete their own review; an admin can delete any review.
+     */
+    void deleteReview(Long movieId, Long reviewId, Long userId, boolean isAdmin);
 }
 

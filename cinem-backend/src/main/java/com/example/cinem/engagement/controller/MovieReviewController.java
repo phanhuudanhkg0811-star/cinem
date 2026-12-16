@@ -9,6 +9,7 @@ import com.example.cinem.engagement.dto.ReviewEligibilityDTO;
 import com.example.cinem.engagement.dto.ReviewResponseDTO;
 import com.example.cinem.engagement.service.MovieReviewService;
 import com.example.cinem.engagement.service.ReviewAiSummaryService;
+import com.example.cinem.identity.entity.Role;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,18 @@ public class MovieReviewController {
         ReviewResponseDTO response = movieReviewService.submitReview(movieId, currentUser.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Gửi đánh giá thành công! Cảm ơn bạn đã đóng góp ý kiến cho Cinem.", response));
+    }
+
+    @DeleteMapping("/{reviewId}")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Void>> deleteReview(
+            @PathVariable Long movieId,
+            @PathVariable Long reviewId,
+            @AuthenticationPrincipal UserPrincipal currentUser
+    ) {
+        boolean isAdmin = currentUser.getRole() == Role.ROLE_ADMIN;
+        movieReviewService.deleteReview(movieId, reviewId, currentUser.getId(), isAdmin);
+        return ResponseEntity.ok(ApiResponse.ok("Đã xoá đánh giá.", null));
     }
 
     @GetMapping

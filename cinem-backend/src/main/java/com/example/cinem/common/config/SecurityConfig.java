@@ -73,6 +73,11 @@ public class SecurityConfig {
                                 "/api/v1/movies/*/reviews"
                         ).authenticated()
                         .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/v1/movies/*/reviews/*",
+                                "/api/v1/movies/*/reviews/*"
+                        ).authenticated()
+                        .requestMatchers(
                                 "/v1/auth/**",
                                 "/api/v1/auth/**",
                                 "/v1/fnb/**",

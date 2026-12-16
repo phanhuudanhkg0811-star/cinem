@@ -4,6 +4,7 @@ import com.example.cinem.catalog.entity.Movie;
 import com.example.cinem.catalog.repository.MovieRepository;
 import com.example.cinem.common.exception.BadRequestException;
 import com.example.cinem.common.exception.ForbiddenException;
+import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.engagement.dto.CreateReviewRequest;
 import com.example.cinem.engagement.dto.ReviewResponseDTO;
 import com.example.cinem.engagement.entity.MovieReview;
@@ -143,5 +144,109 @@ class MovieReviewServiceTest {
         assertThat(mockMovie.getRatingAverage()).isEqualTo(5.0);
         assertThat(mockMovie.getReviewCount()).isEqualTo(1);
     }
-}
 
+    private MovieReview existingReview(Long id, User author, int stars) {
+        return MovieReview.builder()
+                .id(id)
+                .movie(mockMovie)
+                .user(author)
+                .ratingStars(stars)
+                .reviewText("Phim hay, đáng xem lại lần nữa.")
+                .isVerifiedBuyer(true)
+                .build();
+    }
+
+    @Test
+    @DisplayName("Should recompute rating stats from a wrapped native query row after an edit")
+    void testUpdateRecomputesStatsFromWrappedRow() {
+        mockMovie.setRatingAverage(5.0);
+        mockMovie.setReviewCount(2);
+        MovieReview review = existingReview(10L, mockUser, 5);
+        when(movieRepository.findById(1L)).thenReturn(Optional.of(mockMovie));
+        when(userRepository.findById(4L)).thenReturn(Optional.of(mockUser));
+        when(ticketRepository.hasCheckedInTicketForMovie(4L, 1L)).thenReturn(true);
+        when(movieReviewRepository.findByMovieIdAndUserId(1L, 4L)).thenReturn(Optional.of(review));
+        when(movieReviewRepository.save(review)).thenReturn(review);
+        // Hibernate may wrap the single aggregate row of a native query.
+        when(movieReviewRepository.calculateAverageAndCount(1L))
+                .thenReturn(new Object[]{new Object[]{3.5, 2L}});
+
+        movieReviewService.submitReview(1L, 4L, new CreateReviewRequest(2, "Xem lại thấy không hay bằng lần đầu."));
+
+        assertThat(review.getRatingStars()).isEqualTo(2);
+        assertThat(mockMovie.getRatingAverage()).isEqualTo(3.5);
+        assertThat(mockMovie.getReviewCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Author deletes own review: stats recomputed after flush and AI cache evicted")
+    void testDeleteOwnReviewRecomputesStats() {
+        mockMovie.setRatingAverage(4.5);
+        mockMovie.setReviewCount(2);
+        MovieReview review = existingReview(10L, mockUser, 5);
+        when(movieReviewRepository.findById(10L)).thenReturn(Optional.of(review));
+        when(movieReviewRepository.calculateAverageAndCount(1L)).thenReturn(new Object[]{4.0, 1L});
+
+        movieReviewService.deleteReview(1L, 10L, 4L, false);
+
+        var inOrder = inOrder(movieReviewRepository);
+        inOrder.verify(movieReviewRepository).delete(review);
+        inOrder.verify(movieReviewRepository).flush();
+        inOrder.verify(movieReviewRepository).calculateAverageAndCount(1L);
+        verify(movieRepository).save(mockMovie);
+        verify(reviewAiSummaryService).evictCache(1L);
+        assertThat(mockMovie.getRatingAverage()).isEqualTo(4.0);
+        assertThat(mockMovie.getReviewCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Deleting the last review resets stats to zero")
+    void testDeleteLastReviewResetsStats() {
+        mockMovie.setRatingAverage(5.0);
+        mockMovie.setReviewCount(1);
+        when(movieReviewRepository.findById(10L)).thenReturn(Optional.of(existingReview(10L, mockUser, 5)));
+        when(movieReviewRepository.calculateAverageAndCount(1L)).thenReturn(new Object[]{0.0, 0L});
+
+        movieReviewService.deleteReview(1L, 10L, 4L, false);
+
+        assertThat(mockMovie.getRatingAverage()).isEqualTo(0.0);
+        assertThat(mockMovie.getReviewCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("Should forbid deleting another user's review")
+    void testDeleteOthersReviewForbidden() {
+        User other = User.builder().id(99L).fullName("Người khác").build();
+        when(movieReviewRepository.findById(10L)).thenReturn(Optional.of(existingReview(10L, other, 1)));
+
+        assertThatThrownBy(() -> movieReviewService.deleteReview(1L, 10L, 4L, false))
+                .isInstanceOf(ForbiddenException.class);
+
+        verify(movieReviewRepository, never()).delete(any());
+        verify(movieRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Admin can delete any review")
+    void testAdminDeletesAnyReview() {
+        User other = User.builder().id(99L).fullName("Người khác").build();
+        MovieReview review = existingReview(10L, other, 1);
+        when(movieReviewRepository.findById(10L)).thenReturn(Optional.of(review));
+        when(movieReviewRepository.calculateAverageAndCount(1L)).thenReturn(new Object[]{0.0, 0L});
+
+        movieReviewService.deleteReview(1L, 10L, 1L, true);
+
+        verify(movieReviewRepository).delete(review);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when the review belongs to another movie")
+    void testDeleteReviewOfOtherMovieNotFound() {
+        when(movieReviewRepository.findById(10L)).thenReturn(Optional.of(existingReview(10L, mockUser, 5)));
+
+        assertThatThrownBy(() -> movieReviewService.deleteReview(2L, 10L, 4L, false))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(movieReviewRepository, never()).delete(any());
+    }
+}

@@ -193,15 +193,40 @@ public class MovieReviewServiceImpl implements MovieReviewService {
         );
     }
 
-    private void updateMovieRatingStats(Movie movie) {
-        Object[] stats = movieReviewRepository.calculateAverageAndCount(movie.getId());
-        if (stats != null && stats.length >= 2) {
-            double avg = stats[0] instanceof Number num ? num.doubleValue() : 0.0;
-            int count = stats[1] instanceof Number num ? num.intValue() : 0;
-            movie.setRatingAverage(Math.round(avg * 10.0) / 10.0);
-            movie.setReviewCount(count);
-            movieRepository.save(movie);
+    @Override
+    @Transactional
+    public void deleteReview(Long movieId, Long reviewId, Long userId, boolean isAdmin) {
+        MovieReview review = movieReviewRepository.findById(reviewId)
+                .filter(found -> found.getMovie() != null && movieId.equals(found.getMovie().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đánh giá với mã: " + reviewId));
+
+        boolean isAuthor = review.getUser() != null && review.getUser().getId().equals(userId);
+        if (!isAuthor && !isAdmin) {
+            throw new ForbiddenException("Bạn chỉ có thể xoá đánh giá do chính mình viết.");
         }
+
+        log.info("Deleting review id={} of movieId={} by userId={} (admin={})", reviewId, movieId, userId, isAdmin);
+        Movie movie = review.getMovie();
+        movieReviewRepository.delete(review);
+
+        updateMovieRatingStats(movie);
+        reviewAiSummaryService.evictCache(movieId);
+    }
+
+    private void updateMovieRatingStats(Movie movie) {
+        // The stats are read with a native query: flush pending saves/deletes
+        // so the aggregate sees the review that was just written or removed.
+        movieReviewRepository.flush();
+        Object[] rawStats = movieReviewRepository.calculateAverageAndCount(movie.getId());
+        // A single-row native query may come back wrapped as Object[]{Object[]{avg, count}}.
+        Object[] stats = (rawStats != null && rawStats.length > 0 && rawStats[0] instanceof Object[] nested)
+                ? nested
+                : rawStats;
+        double avg = stats != null && stats.length > 0 && stats[0] instanceof Number num ? num.doubleValue() : 0.0;
+        int count = stats != null && stats.length > 1 && stats[1] instanceof Number num ? num.intValue() : 0;
+        movie.setRatingAverage(Math.round(avg * 10.0) / 10.0);
+        movie.setReviewCount(count);
+        movieRepository.save(movie);
     }
 
     private ReviewResponseDTO toResponseDTO(MovieReview review) {

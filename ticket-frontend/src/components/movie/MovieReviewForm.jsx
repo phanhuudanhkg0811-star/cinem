@@ -10,10 +10,31 @@ const STAR_LABELS = {
   5: '5 sao - Tuyệt phẩm!'
 }
 
+const MIN_REVIEW_LENGTH = 10
+const MAX_REVIEW_LENGTH = 1000
+
+/** Prefer the field-level validation messages the backend returns in `data`. */
+function getSubmitErrorMessage(err) {
+  const body = err?.response?.data
+  const fieldErrors = body?.data && typeof body.data === 'object' ? Object.values(body.data) : []
+  const fieldMessages = fieldErrors.filter((msg) => typeof msg === 'string' && msg.trim())
+  if (fieldMessages.length > 0) {
+    return fieldMessages.join(' ')
+  }
+  if (body?.message) {
+    return body.message
+  }
+  if (!err?.response) {
+    return 'Không kết nối được máy chủ. Đánh giá chưa được gửi, vui lòng thử lại.'
+  }
+  return 'Không thể gửi đánh giá. Vui lòng thử lại.'
+}
+
 export function MovieReviewForm({
   user,
   eligibility,
-  onReviewSubmitted
+  onReviewSubmitted,
+  onDeleteRequested
 }) {
   const [rating, setRating] = useState(() => eligibility?.existingReview?.ratingStars || 5)
   const [hoverRating, setHoverRating] = useState(0)
@@ -54,6 +75,10 @@ export function MovieReviewForm({
   }
 
   const activeStar = hoverRating || rating
+  // The backend validates the trimmed text, so count the same way here.
+  const trimmedLength = comment.trim().length
+  const tooShort = trimmedLength > 0 && trimmedLength < MIN_REVIEW_LENGTH
+  const tooLong = trimmedLength > MAX_REVIEW_LENGTH
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -65,13 +90,16 @@ export function MovieReviewForm({
       return
     }
 
-    if (!comment || comment.trim().length < 10) {
-      setErrorMsg('Nội dung đánh giá phải có tối thiểu 10 ký tự để chia sẻ cảm nhận hữu ích.')
+    if (trimmedLength < MIN_REVIEW_LENGTH) {
+      setErrorMsg(
+        `Nội dung đánh giá quá ngắn (${trimmedLength}/${MIN_REVIEW_LENGTH} ký tự). ` +
+          'Vui lòng viết thêm để chia sẻ cảm nhận hữu ích.'
+      )
       return
     }
 
-    if (comment.trim().length > 1000) {
-      setErrorMsg('Nội dung đánh giá không vượt quá 1000 ký tự.')
+    if (tooLong) {
+      setErrorMsg(`Nội dung đánh giá không vượt quá ${MAX_REVIEW_LENGTH} ký tự.`)
       return
     }
 
@@ -87,9 +115,7 @@ export function MovieReviewForm({
           : 'Gửi đánh giá thành công! Đánh giá của bạn đã được gắn huy hiệu Khán giả tại rạp.'
       )
     } catch (err) {
-      const serverMsg =
-        err.response?.data?.message || err.message || 'Không thể gửi đánh giá. Vui lòng thử lại.'
-      setErrorMsg(serverMsg)
+      setErrorMsg(getSubmitErrorMessage(err))
     } finally {
       setIsSubmitting(false)
     }
@@ -112,14 +138,12 @@ export function MovieReviewForm({
 
       {errorMsg && (
         <div className="review-alert error" role="alert">
-          <span className="alert-icon">⚠️</span>
           <span>{errorMsg}</span>
         </div>
       )}
 
       {successMsg && (
         <div className="review-alert success" role="status">
-          <span className="alert-icon">✅</span>
           <span>{successMsg}</span>
         </div>
       )}
@@ -148,8 +172,10 @@ export function MovieReviewForm({
           <label className="form-label" htmlFor="reviewComment">
             Cảm nghĩ chân thực của bạn:
           </label>
-          <span className={`char-counter ${comment.length > 950 ? 'near-limit' : ''}`}>
-            {comment.length}/1000 ký tự (tối thiểu 10)
+          <span
+            className={`char-counter ${trimmedLength > MAX_REVIEW_LENGTH - 50 || tooShort ? 'near-limit' : ''}`}
+          >
+            {trimmedLength}/{MAX_REVIEW_LENGTH} ký tự (tối thiểu {MIN_REVIEW_LENGTH})
           </span>
         </div>
         <textarea
@@ -157,17 +183,39 @@ export function MovieReviewForm({
           className="review-textarea"
           rows={4}
           value={comment}
-          onChange={(e) => setComment(e.target.value)}
+          onChange={(e) => {
+            setComment(e.target.value)
+            if (errorMsg) setErrorMsg('')
+          }}
           placeholder="Chia sẻ cảm xúc của bạn về nội dung, diễn xuất, âm thanh, hình ảnh hoặc điều bạn tâm đắc nhất ở bộ phim..."
           disabled={isSubmitting}
+          aria-invalid={tooShort || tooLong}
+          aria-describedby={tooShort || tooLong ? 'reviewCommentHint' : undefined}
         />
+        {(tooShort || tooLong) && (
+          <p id="reviewCommentHint" className="char-counter near-limit">
+            {tooShort
+              ? `Cần thêm ${MIN_REVIEW_LENGTH - trimmedLength} ký tự nữa để gửi đánh giá.`
+              : `Đã vượt quá ${trimmedLength - MAX_REVIEW_LENGTH} ký tự cho phép.`}
+          </p>
+        )}
       </div>
 
       <div className="review-form-actions">
+        {eligibility?.existingReview && onDeleteRequested && (
+          <button
+            type="button"
+            className="btn btn-ghost review-delete-btn"
+            onClick={() => onDeleteRequested(eligibility.existingReview)}
+            disabled={isSubmitting}
+          >
+            Xoá đánh giá
+          </button>
+        )}
         <button
           type="submit"
           className="btn btn-gold review-submit-btn"
-          disabled={isSubmitting || comment.trim().length < 10}
+          disabled={isSubmitting}
         >
           {isSubmitting ? (
             <>

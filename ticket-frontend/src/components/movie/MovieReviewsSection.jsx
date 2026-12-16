@@ -1,9 +1,10 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { reviewService } from '../../services/reviewService'
 import { useQuery } from '../../hooks/useQuery'
 import { MovieReviewForm } from './MovieReviewForm'
 import { MovieReviewList } from './MovieReviewList'
 import { AiReviewSummary } from './AiReviewSummary'
+import { ConfirmDialog } from '../admin/ConfirmDialog'
 
 export function MovieReviewsSection({ movieId, user, onRatingUpdated }) {
   const [page, setPage] = useState(1)
@@ -25,14 +26,57 @@ export function MovieReviewsSection({ movieId, user, onRatingUpdated }) {
     enabled: Boolean(movieId)
   })
 
-  const handleReviewSubmitted = async (payload) => {
-    const saved = await reviewService.submitReview(movieId, payload)
+  const [pendingDelete, setPendingDelete] = useState(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteNotice, setDeleteNotice] = useState('')
+
+  // The backend recomputes the average after every create, edit or delete:
+  // pass the fresh average up so the movie header stays in sync.
+  const averageRating = reviewsData?.summary?.averageRating
+  useEffect(() => {
+    if (averageRating != null && onRatingUpdated) {
+      onRatingUpdated(Number(averageRating))
+    }
+  }, [averageRating, onRatingUpdated])
+
+  const refreshAfterChange = () => {
     reloadReviews()
     reloadEligibility()
     setSummaryRefreshToken((prev) => prev + 1)
     setPage(1)
-    if (saved?.ratingStars != null && onRatingUpdated) {
-      onRatingUpdated(saved.ratingStars)
+  }
+
+  const handleReviewSubmitted = async (payload) => {
+    await reviewService.submitReview(movieId, payload)
+    setDeleteNotice('')
+    refreshAfterChange()
+  }
+
+  const requestDelete = (review) => {
+    setDeleteError('')
+    setDeleteNotice('')
+    setPendingDelete(review)
+  }
+
+  const cancelDelete = useCallback(() => {
+    if (!isDeleting) setPendingDelete(null)
+  }, [isDeleting])
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return
+    setIsDeleting(true)
+    setDeleteError('')
+    try {
+      await reviewService.deleteReview(movieId, pendingDelete.id)
+      setPendingDelete(null)
+      setDeleteNotice('Đã xoá đánh giá. Điểm trung bình và số lượt đánh giá đã được cập nhật.')
+      refreshAfterChange()
+    } catch (err) {
+      setPendingDelete(null)
+      setDeleteError(err.response?.data?.message || 'Không thể xoá đánh giá. Vui lòng thử lại.')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -58,7 +102,20 @@ export function MovieReviewsSection({ movieId, user, onRatingUpdated }) {
         user={user}
         eligibility={eligibility}
         onReviewSubmitted={handleReviewSubmitted}
+        onDeleteRequested={requestDelete}
       />
+
+      {deleteError && (
+        <div className="review-alert error" role="alert">
+          <span>{deleteError}</span>
+        </div>
+      )}
+
+      {deleteNotice && (
+        <div className="review-alert success" role="status">
+          <span>{deleteNotice}</span>
+        </div>
+      )}
 
       {/* Reviews List & Statistics */}
       <MovieReviewList
@@ -68,7 +125,21 @@ export function MovieReviewsSection({ movieId, user, onRatingUpdated }) {
         page={page}
         totalPages={reviewsData?.reviews?.totalPages || 1}
         onPageChange={setPage}
+        currentUser={user}
+        onDeleteRequested={requestDelete}
       />
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Xoá đánh giá?"
+          message="Đánh giá sẽ bị xoá vĩnh viễn, điểm trung bình và số lượt đánh giá của phim sẽ được tính lại."
+          confirmLabel="Xoá đánh giá"
+          tone="danger"
+          busy={isDeleting}
+          onConfirm={confirmDelete}
+          onCancel={cancelDelete}
+        />
+      )}
     </section>
   )
 }

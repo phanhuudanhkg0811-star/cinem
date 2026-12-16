@@ -16,16 +16,10 @@ export const reviewService = {
       const response = await apiClient.get(`/v1/movies/${movieId}/reviews`, {
         params: { page, limit }
       })
-      const data = response.data?.data
-      if (data && data.reviews && data.reviews.items && data.reviews.items.length > 0) {
-        return data
-      }
-      // If backend has no reviews or returned empty items, fallback to mock data
-      if (MOCK_MOVIE_REVIEWS[numericId]) {
-        return getMockReviewsResponse(numericId, page, limit)
-      }
+      // An empty list from the backend is real data (e.g. after the last
+      // review was deleted), so it must not be replaced with mock reviews.
       return (
-        data || {
+        response.data?.data || {
           summary: { averageRating: 0, totalReviews: 0, starDistribution: {} },
           reviews: { items: [], totalPages: 1 }
         }
@@ -66,33 +60,23 @@ export const reviewService = {
    * @param {{ ratingStars: number, reviewText: string }} data
    */
   async submitReview(movieId, { ratingStars, reviewText }) {
-    const numericId = Number(movieId)
-    try {
-      const response = await apiClient.post(`/v1/movies/${movieId}/reviews`, {
-        ratingStars: Number(ratingStars),
-        reviewText: reviewText.trim()
-      })
-      return response.data?.data
-    } catch {
-      // Offline fallback: insert into local mock reviews so UI updates instantly
-      const newReview = {
-        id: Date.now(),
-        movieId: numericId,
-        userId: 4,
-        userName: 'Bạn (Khán giả đã xem)',
-        userAvatar: null,
-        ratingStars: Number(ratingStars),
-        reviewText: reviewText.trim(),
-        isVerifiedBuyer: true,
-        sentimentScore: 0.9,
-        createdAt: new Date().toISOString()
-      }
-      if (!MOCK_MOVIE_REVIEWS[numericId]) {
-        MOCK_MOVIE_REVIEWS[numericId] = []
-      }
-      MOCK_MOVIE_REVIEWS[numericId].unshift(newReview)
-      return newReview
-    }
+    // No mock fallback here: a rejected review (profanity, length, gating)
+    // must reach the form as an error instead of looking saved.
+    const response = await apiClient.post(`/v1/movies/${movieId}/reviews`, {
+      ratingStars: Number(ratingStars),
+      reviewText: reviewText.trim()
+    })
+    return response.data?.data
+  },
+
+  /**
+   * Delete a review (own review, or any review for admins).
+   * The backend recomputes the movie's average rating and review count.
+   * @param {number|string} movieId
+   * @param {number|string} reviewId
+   */
+  async deleteReview(movieId, reviewId) {
+    await apiClient.delete(`/v1/movies/${movieId}/reviews/${reviewId}`)
   },
 
   /**
