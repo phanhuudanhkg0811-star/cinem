@@ -1,9 +1,10 @@
+import { LocalDateField } from './LocalDateField'
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../common/Icons'
 import { useQuery } from '../../hooks/useQuery'
 import { createShowtime, manageMovies } from '../../services/catalogService'
 import { getBaseMatrix } from '../../services/pricingService'
-import { formatPrice, formatTime } from '../../utils/movie'
+import { formatTime } from '../../utils/movie'
 import { BUFFER_MINUTES, toInstantMs } from '../../utils/schedule'
 import '../../styles/admin.css'
 
@@ -21,7 +22,6 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
   const [form, setForm] = useState({
     date,
     roomId: activeRooms[0] ? String(activeRooms[0].id) : '',
-    movieId: '',
     startTime: '10:00'
   })
   const [fieldErrors, setFieldErrors] = useState({})
@@ -29,6 +29,9 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
   const [busy, setBusy] = useState(false)
   // Null until the admin types a price; until then the price follows the selected room's base matrix.
   const [customPrice, setCustomPrice] = useState(null)
+  const [movie, setMovie] = useState(null)
+  const [movieSearch, setMovieSearch] = useState('')
+  const [query, setQuery] = useState('')
 
   // A matrix that fails to load is ignored: the default price stays and the form still works.
   const matrixFetcher = useCallback(() => getBaseMatrix().catch(() => null), [])
@@ -41,9 +44,15 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
 
   const basePrice = customPrice ?? String(standardPriceFor(form.roomId) ?? DEFAULT_BASE_PRICE)
 
-  const moviesFetcher = useCallback(() => manageMovies({ page: 1, limit: 50 }), [])
-  const { data: movieData, error: movieError } = useQuery(moviesFetcher)
+  const moviesFetcher = useCallback(() => manageMovies({ page: 1, limit: 50, query }), [query])
+  const { data: movieData, error: movieError, loading: moviesLoading } = useQuery(moviesFetcher)
   const movies = (movieData?.items ?? []).filter((m) => m.status !== 'ARCHIVED')
+  const movieOptions = movie && !movies.some((item) => item.id === movie.id) ? [movie, ...movies] : movies
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(movieSearch.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [movieSearch])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -55,8 +64,11 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
 
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
 
-  const movie = movies.find((m) => String(m.id) === form.movieId)
   const startMs = form.date && form.startTime ? toInstantMs(form.date, form.startTime) : NaN
+  const beyondClosing =
+    movie &&
+    startMs + (movie.durationMinutes + BUFFER_MINUTES) * 60000 >
+      toInstantMs(form.date, '00:00') + 25 * 3600000
   const preview =
     movie && Number.isFinite(startMs)
       ? {
@@ -72,7 +84,7 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
     const errors = {}
     if (!form.date) errors.date = 'Vui lòng chọn ngày.'
     if (!form.roomId) errors.roomId = 'Vui lòng chọn phòng.'
-    if (!form.movieId) errors.movieId = 'Vui lòng chọn phim.'
+    if (!movie) errors.movieId = 'Vui lòng chọn phim.'
     if (!form.startTime) errors.startTime = 'Vui lòng chọn giờ bắt đầu.'
     if (!basePrice || Number(basePrice) <= 0) errors.basePrice = 'Giá vé phải lớn hơn 0.'
     if (Object.keys(errors).length) {
@@ -82,7 +94,7 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
     setBusy(true)
     try {
       await createShowtime({
-        movieId: Number(form.movieId),
+        movieId: Number(movie.id),
         roomId: Number(form.roomId),
         date: form.date,
         startTime: form.startTime,
@@ -135,16 +147,31 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
             </p>
           )}
 
-          <label className="fld">
-            <span>Ngày chiếu *</span>
-            <input type="date" value={form.date} onChange={(e) => set('date', e.target.value)} />
-            {err('date')}
+          <label className="fld span-2">
+            <span>Tìm phim theo tên</span>
+            <input type="search" value={movieSearch} onChange={(e) => setMovieSearch(e.target.value)} />
           </label>
 
-          <label className="fld">
-            <span>Giờ bắt đầu *</span>
-            <input type="time" value={form.startTime} onChange={(e) => set('startTime', e.target.value)} />
-            {err('startTime')}
+          <label className="fld span-2">
+            <span>Phim *</span>
+            <select
+              value={movie ? String(movie.id) : ''}
+              onChange={(e) =>
+                setMovie(movieOptions.find((item) => String(item.id) === e.target.value) ?? null)
+              }
+            >
+              <option value="">-- Chọn phim --</option>
+              {movieOptions.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title} ({m.durationMinutes} phút)
+                </option>
+              ))}
+            </select>
+            {moviesLoading && <small role="status">Đang tìm phim…</small>}
+            {!moviesLoading && !movieError && query && movies.length === 0 && (
+              <small role="status">Không có phim khớp với tên đã nhập.</small>
+            )}
+            {err('movieId')}
           </label>
 
           <label className="fld">
@@ -153,7 +180,7 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
               <option value="">-- Chọn phòng --</option>
               {activeRooms.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({r.format})
+                  {r.name.includes(r.format) ? r.name : `${r.name} (${r.format})`}
                 </option>
               ))}
             </select>
@@ -172,30 +199,37 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
             {err('basePrice')}
           </label>
 
-          <label className="fld span-2">
-            <span>Phim *</span>
-            <select value={form.movieId} onChange={(e) => set('movieId', e.target.value)}>
-              <option value="">-- Chọn phim --</option>
-              {movies.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.title} ({m.durationMinutes} phút)
-                </option>
-              ))}
-            </select>
-            {err('movieId')}
+          <label className="fld">
+            <span>Ngày chiếu *</span>
+            <LocalDateField type="date" value={form.date} onChange={(e) => set('date', e.target.value)} />
+            {err('date')}
           </label>
 
-          <p className="span-2 showtime-preview" aria-live="polite">
-            {preview ? (
-              <>
-                Kết thúc lúc <strong>{preview.end}</strong>. Phòng được giữ đến <strong>{preview.blocked}</strong> (gồm{' '}
-                {BUFFER_MINUTES} phút dọn phòng).
-                {basePrice ? ` Giá vé ${formatPrice(Number(basePrice))}.` : ''}
-              </>
-            ) : (
-              <span className="admin-muted">Chọn phim và giờ bắt đầu để xem giờ kết thúc.</span>
-            )}
-          </p>
+          <label className="fld">
+            <span>Giờ bắt đầu *</span>
+            <LocalDateField
+              type="time"
+              value={form.startTime}
+              onChange={(e) => set('startTime', e.target.value)}
+            />
+            {err('startTime')}
+          </label>
+
+          <dl className="span-2 showtime-preview showtime-form-times" aria-live="polite">
+            <div>
+              <dt>Kết thúc phim</dt>
+              <dd>{preview?.end ?? '—'}</dd>
+            </div>
+            <div>
+              <dt>Dọn phòng xong</dt>
+              <dd>{preview?.blocked ?? '—'}</dd>
+            </div>
+          </dl>
+          {beyondClosing && (
+            <p className="span-2 form-banner" role="status">
+              Cần dọn xong trước hoặc lúc 01:00 hôm sau.
+            </p>
+          )}
 
           <div className="modal-actions span-2">
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} disabled={busy}>

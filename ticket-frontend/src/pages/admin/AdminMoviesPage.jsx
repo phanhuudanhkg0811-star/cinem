@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Plus, Pencil, Archive, SlidersHorizontal } from 'lucide-react'
 import { Icon } from '../../components/common/Icons'
 import { CustomSelect } from '../../components/common/CustomSelect'
 import { Toast } from '../../components/common/Toast'
@@ -8,16 +9,11 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog'
 import { MovieFormModal } from '../../components/admin/MovieFormModal'
 import { useQuery } from '../../hooks/useQuery'
 import { useToast } from '../../hooks/useToast'
-import {
-  archiveMovie,
-  changeMovieStatus,
-  getGenres,
-  manageMovies
-} from '../../services/catalogService'
+import { archiveMovie, changeMovieStatus, getGenres, manageMovies } from '../../services/catalogService'
 import { FORMATS, formatReleaseDate, posterOf, STATUS_LABELS } from '../../utils/movie'
 import '../../styles/admin.css'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = 12
 
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: 'Mọi trạng thái' },
@@ -43,6 +39,7 @@ export function AdminMoviesPage() {
   const [format, setFormat] = useState('')
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState([])
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [bulkStatus, setBulkStatus] = useState('NOW_SHOWING')
   const [editing, setEditing] = useState(null) // null | 'new' | movie
   const [archiving, setArchiving] = useState(null)
@@ -67,7 +64,9 @@ export function AdminMoviesPage() {
   const { data: genres } = useQuery(genresFetcher)
 
   const items = data?.items ?? []
-  const allSelected = items.length > 0 && items.every((m) => selected.includes(m.id))
+  // Archived movies cannot change status, so they are never part of a bulk selection.
+  const selectable = items.filter((m) => m.status !== 'ARCHIVED')
+  const allSelected = selectable.length > 0 && selectable.every((m) => selected.includes(m.id))
 
   const genreFilterOptions = [
     { value: '', label: 'Mọi thể loại' },
@@ -78,13 +77,13 @@ export function AdminMoviesPage() {
     setter(val)
     setPage(1)
     setSelected([])
+    setActionError('')
   }
 
   const toggleRow = (id) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
 
-  const toggleAll = () =>
-    setSelected(allSelected ? [] : items.map((m) => m.id))
+  const toggleAll = () => setSelected(allSelected ? [] : selectable.map((m) => m.id))
 
   const applyBulk = async () => {
     setBusy(true)
@@ -121,55 +120,86 @@ export function AdminMoviesPage() {
   return (
     <div>
       <div className="admin-title-row">
-        <div>
-          <h1>Quản lý phim</h1>
-          <p className="admin-muted">Thêm, sửa, đổi trạng thái và lưu trữ phim trong danh mục.</p>
-        </div>
+        <h1>Phim</h1>
         <button type="button" className="btn btn-gold btn-sm" onClick={() => setEditing('new')}>
-          Thêm phim
+          <Plus size={18} /> Thêm phim
         </button>
       </div>
 
-      <div className="admin-toolbar">
-        <div className="filter-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Tìm theo tên phim..."
-            aria-label="Tìm theo tên phim"
+      <div className="film-controls">
+        <div className="studio-tabs" role="group" aria-label="Lọc theo trạng thái">
+          {STATUS_FILTER_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={status === o.value}
+              onClick={() => changeFilter(setStatus)(o.value)}
+            >
+              {o.value ? o.label : 'Tất cả'}
+            </button>
+          ))}
+        </div>
+        <div className="admin-toolbar">
+          <div className="filter-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value)
+                setSelected([])
+                setActionError('')
+              }}
+              placeholder="Tìm theo tên phim..."
+              aria-label="Tìm theo tên phim"
+            />
+          </div>
+          <button
+            className="studio-icon"
+            type="button"
+            aria-expanded={filtersOpen}
+            data-filtered={Boolean(genreId || format)}
+            aria-label="Lọc thể loại và định dạng"
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            <SlidersHorizontal size={18} />
+          </button>
+        </div>
+      </div>
+      {filtersOpen && (
+        <div className="admin-toolbar film-filters">
+          <CustomSelect
+            className="admin-filter-select"
+            value={genreId}
+            onChange={changeFilter(setGenreId)}
+            options={genreFilterOptions}
+            placeholder="Mọi thể loại"
+            ariaLabel="Lọc theo thể loại"
+            showSublabelInTrigger={false}
+          />
+          <CustomSelect
+            className="admin-filter-select"
+            value={format}
+            onChange={changeFilter(setFormat)}
+            options={FORMAT_FILTER_OPTIONS}
+            placeholder="Mọi định dạng"
+            ariaLabel="Lọc theo định dạng"
+            showSublabelInTrigger={false}
           />
         </div>
-        <CustomSelect
-          className="admin-filter-select"
-          value={status}
-          onChange={changeFilter(setStatus)}
-          options={STATUS_FILTER_OPTIONS}
-          placeholder="Mọi trạng thái"
-          ariaLabel="Lọc theo trạng thái"
-          showSublabelInTrigger={false}
-        />
-        <CustomSelect
-          className="admin-filter-select"
-          value={genreId}
-          onChange={changeFilter(setGenreId)}
-          options={genreFilterOptions}
-          placeholder="Mọi thể loại"
-          ariaLabel="Lọc theo thể loại"
-          showSublabelInTrigger={false}
-        />
-        <CustomSelect
-          className="admin-filter-select"
-          value={format}
-          onChange={changeFilter(setFormat)}
-          options={FORMAT_FILTER_OPTIONS}
-          placeholder="Mọi định dạng"
-          ariaLabel="Lọc theo định dạng"
-          showSublabelInTrigger={false}
-        />
-      </div>
-
+      )}
+      {status !== 'ARCHIVED' && (
+        <label className="film-all">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={toggleAll}
+            aria-label="Chọn tất cả phim trong trang"
+            disabled={!selectable.length}
+          />
+          Chọn tất cả trên trang
+        </label>
+      )}
       {selected.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Thao tác hàng loạt">
           <span>Đã chọn {selected.length} phim</span>
@@ -199,80 +229,59 @@ export function AdminMoviesPage() {
       {error ? (
         <ErrorState message={error.message} onRetry={reload} />
       ) : (
-        <div className="table-wrap" aria-busy={loading}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th className="col-check">
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={toggleAll}
-                    aria-label="Chọn tất cả phim trong trang"
-                    disabled={items.length === 0}
-                  />
-                </th>
-                <th>Poster</th>
-                <th>Tên phim</th>
-                <th>Thể loại</th>
-                <th>Thời lượng</th>
-                <th>Khởi chiếu</th>
-                <th>Định dạng</th>
-                <th>Trạng thái</th>
-                <th className="col-actions">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading && (
-                <tr>
-                  <td colSpan={9} className="table-note">
-                    Đang tải...
-                  </td>
-                </tr>
-              )}
-              {!loading && items.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="table-note">
-                    Không có phim nào khớp với bộ lọc.
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                items.map((m) => (
-                  <tr key={m.id}>
-                    <td className="col-check">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(m.id)}
-                        onChange={() => toggleRow(m.id)}
-                        aria-label={`Chọn ${m.title}`}
-                      />
-                    </td>
-                    <td>
-                      <img className="thumb" src={posterOf(m)} alt="" loading="lazy" />
-                    </td>
-                    <td className="cell-title">{m.title}</td>
-                    <td>{(m.genres || []).map((g) => g.name).join(', ')}</td>
-                    <td>{m.durationMinutes} phút</td>
-                    <td>{formatReleaseDate(m.releaseDate)}</td>
-                    <td>{(m.formats || []).join(', ')}</td>
-                    <td>
-                      <span className={`status-badge status-${m.status}`}>{STATUS_LABELS[m.status]}</span>
-                    </td>
-                    <td className="col-actions">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(m)}>
-                        Sửa
-                      </button>
-                      {m.status !== 'ARCHIVED' && (
-                        <button type="button" className="btn btn-ghost btn-sm danger" onClick={() => setArchiving(m)}>
-                          Lưu trữ
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+        <div className="film-grid" aria-busy={loading}>
+          {loading ? (
+            <p>Đang tải...</p>
+          ) : !items.length ? (
+            <p>Không có phim nào khớp với bộ lọc.</p>
+          ) : (
+            items.map((m) => (
+              <article key={m.id}>
+                <div className="film-cover">
+                  <img src={posterOf(m)} loading="lazy" alt="" />
+                  {m.status !== 'ARCHIVED' && (
+                    <input
+                      type="checkbox"
+                      aria-label={'Chọn ' + m.title}
+                      checked={selected.includes(m.id)}
+                      onChange={() => toggleRow(m.id)}
+                    />
+                  )}
+                  {m.ageRating && <span>{m.ageRating}</span>}
+                </div>
+                <h2 title={m.title}>{m.title}</h2>
+                <small>
+                  {m.durationMinutes} phút · {(m.genres || []).map((g) => g.name).join(', ')}
+                </small>
+                <small>
+                  {formatReleaseDate(m.releaseDate)} · {m.formats?.join(', ')}
+                </small>
+                <div className="film-actions">
+                  <span className={'studio-state ' + m.status}>{STATUS_LABELS[m.status]}</span>
+                  <button
+                    className="studio-icon"
+                    type="button"
+                    title="Sửa phim"
+                    aria-label={'Sửa phim ' + m.title}
+                    onClick={() => setEditing(m)}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  {m.status !== 'ARCHIVED' && (
+                    <button
+                      className="studio-icon"
+                      type="button"
+                      title="Lưu trữ"
+                      aria-label={'Lưu trữ ' + m.title}
+                      onClick={() => setArchiving(m)}
+                    >
+                      <Archive size={16} />
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))
+          )}
         </div>
       )}
 
