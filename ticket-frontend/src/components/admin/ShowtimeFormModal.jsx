@@ -180,7 +180,7 @@ export function ShowtimeFormModal({ date, rooms, onClose, onSaved }) {
               <option value="">-- Chọn phòng --</option>
               {activeRooms.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({r.format})
+                  {r.name.includes(r.format) ? r.name : `${r.name} (${r.format})`}
                 </option>
               ))}
             </select>
