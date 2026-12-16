@@ -369,12 +369,51 @@ _FILLER_ONLY = re.compile(
 )
 
 
-def small_talk_kind(question: str) -> str | None:
-    """Return ack/thanks/bye/capability/greeting/chitchat, or ``None`` for a real question."""
+# --- Off-topic prices ---------------------------------------------------------
+# "Giá vàng/xăng/iPhone hôm nay?" contains "giá" and "hôm nay" but is not about
+# tickets. The word right after "giá" decides: ticket questions follow it with a
+# cinema word, a time, an audience or a question word ("giá vé", "giá hôm nay",
+# "giá cho học sinh", "giá bao nhiêu"); anything else is another product.
+_CINEMA_ANCHORS = _phrases(
+    "ve", "ghe", "suat", "phim", "phong", "rap", "vip", "imax", "standard", "sweetbox",
+    "2d", "3d", "4dx", "ghe doi", "combo", "bap", "lich chieu", "cinem",
+)
+_PRICE_NEXT_OK = frozenset("""
+    bao la the nao sao vay nhu nhe a nhieu hom ngay toi sang trua chieu dem mai nay cuoi
+    thu chu cn le tet cho o tai cua hien bay gio luc khi truoc sau re cao thap mac dat
+    tre hoc sinh nguoi thanh member khach moi tien khoang tam tu ap chung co uu giam
+    khuyen tot goc niem yet khac online mot hai cap doi thuong dinh tri
+    ve ghe suat phong phim vip imax standard sweetbox xem rap combo bap
+""".split())
+_PRICE_TOKEN = re.compile(r"(?<!\w)gia(?: (\w+))?(?!\w)")
+_EXCHANGE_RATE = _phrases("ty gia")
 
-    if not question.strip() or len(question.split()) > _SMALL_TALK_MAX_WORDS:
+
+def _off_topic_price(folded: str) -> bool:
+    """True for a price question about something other than tickets."""
+
+    text = _REVIEW_WORDS.sub(" ", folded)
+    if _CINEMA_ANCHORS.search(text):
+        return False
+    if _EXCHANGE_RATE.search(text):
+        return True
+    for match in _PRICE_TOKEN.finditer(text):
+        following = match.group(1)
+        if following and not following[0].isdigit() and following not in _PRICE_NEXT_OK:
+            return True
+    return False
+
+
+def small_talk_kind(question: str) -> str | None:
+    """Return ack/thanks/bye/capability/greeting/chitchat/off_topic, or ``None`` for a real question."""
+
+    if not question.strip():
         return None
     folded = " ".join(re.sub(r"[^\w\s]", " ", fold(normalize_question(question))).split())
+    if _off_topic_price(folded):
+        return "off_topic"
+    if len(question.split()) > _SMALL_TALK_MAX_WORDS:
+        return None
     if not folded:
         return "ack"
     if _DOMAIN_WORDS.search(folded):

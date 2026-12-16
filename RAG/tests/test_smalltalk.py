@@ -54,6 +54,38 @@ class SmallTalkRoutingTests(unittest.TestCase):
                 self.assertFalse(is_safe_reply(reply))
 
 
+class OffTopicPriceTests(unittest.TestCase):
+    def test_non_cinema_price_questions_go_to_other(self):
+        router = IntentRouter()
+        for question in ("Giá vàng hôm nay bao nhiêu?", "giá xăng tối nay", "giá bitcoin bao nhiêu",
+                         "tỷ giá đô hôm nay", "giá iPhone 16 bao nhiêu tiền", "giá cà phê hôm nay"):
+            with self.subTest(question=question):
+                decision = router.classify(question, history=["Phim Rosetta chiếu mấy giờ tối nay?"])
+                self.assertEqual(decision.intent, OTHER)
+                self.assertEqual(decision.entities, {"other_kind": "off_topic"})
+                self.assertEqual(small_talk_kind(question), "off_topic")
+
+    def test_cinema_price_questions_still_route_to_price(self):
+        router = IntentRouter()
+        for question in ("giá vé hôm nay bao nhiêu", "giá hôm nay bao nhiêu", "giá ghế VIP tối nay",
+                         "giá cho học sinh hôm nay", "giá cuối tuần bao nhiêu", "giá phòng IMAX tối nay",
+                         "giá suất 19h hôm nay", "giá sinh viên tối nay", "giá bao nhiêu tối nay"):
+            with self.subTest(question=question):
+                self.assertNotEqual(router.classify(question).intent, OTHER)
+                self.assertIsNone(small_talk_kind(question))
+
+    def test_follow_up_price_keeps_cinema_context(self):
+        decision = IntentRouter().classify("suất đó giá bao nhiêu",
+                                           history=["Phim Rosetta chiếu mấy giờ tối nay?"])
+        self.assertEqual(decision.intent, "DYNAMIC_PRICE")
+
+    def test_off_topic_has_its_own_canned_reply(self):
+        from RAG.smalltalk import canned_reply
+        reply = canned_reply("off_topic")
+        self.assertIn("phim", reply)
+        self.assertNotEqual(reply, GREETING_REPLY)
+
+
 class NoDataAnswerTests(unittest.TestCase):
     def test_detects_answers_that_only_say_data_is_missing(self):
         for answer in ("Dữ liệu hiện tại chưa đủ để trả lời câu hỏi về giờ mở cửa [1], [2].",

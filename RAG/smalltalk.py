@@ -15,6 +15,7 @@ GREETING_REPLY = "Xin chào! Mình là CinemBot, trợ lý của rạp Cinem. " 
 THANKS_REPLY = "Không có gì ạ! Bạn cần hỏi thêm gì về phim hay vé thì cứ nhắn mình nhé."
 ACK_REPLY = "Dạ, bạn cần hỏi thêm gì về phim hay vé thì cứ nhắn mình nhé."
 BYE_REPLY = "Tạm biệt bạn, chúc bạn xem phim vui vẻ!"
+OFF_TOPIC_REPLY = "Xin lỗi, mình chỉ hỗ trợ các câu hỏi về phim và vé tại rạp Cinem thôi. " + config.HELP_HINT
 CAPABILITY_REPLY = (
     "Mình là CinemBot, trợ lý của rạp Cinem. Mình có thể giúp bạn:\n"
     "- Xem phim đang chiếu, sắp chiếu và gợi ý phim theo thể loại, đánh giá\n"
@@ -30,6 +31,8 @@ _CANNED = {
     "capability": CAPABILITY_REPLY,
     "greeting": GREETING_REPLY,
     "chitchat": GREETING_REPLY,
+    # Questions about other products or prices ("giá vàng hôm nay").
+    "off_topic": OFF_TOPIC_REPLY,
     # Unclassified message with nothing found in the knowledge base.
     "unmatched": config.NO_EVIDENCE,
 }
