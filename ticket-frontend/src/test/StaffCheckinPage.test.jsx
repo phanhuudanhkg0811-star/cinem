@@ -112,6 +112,31 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Vé TCK-USED đã được soát vào rạp trước đó.')
   })
 
+  it('keeps keyboard focus on the result and returns it to the code field for the next ticket', async () => {
+    ticketService.manualCheckin.mockResolvedValueOnce({
+      admitted: false,
+      outcome: 'NOT_FOUND',
+      message: 'Không tìm thấy vé.'
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/staff/checkin']}>
+        <Routes>
+          <Route path="/staff/checkin" element={<StaffCheckinPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    fireEvent.change(screen.getByLabelText(/Nhập mã vé/), { target: { value: 'TCK-NONE' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
+
+    const next = await screen.findByRole('button', { name: 'Quét tiếp' })
+    expect(next).toHaveFocus()
+
+    fireEvent.click(next)
+    await waitFor(() => expect(screen.getByLabelText(/Nhập mã vé/)).toHaveFocus())
+  })
+
   it('opens the camera on request and waits for the next scan after a result', async () => {
     ticketService.checkin.mockResolvedValueOnce({
       admitted: false,

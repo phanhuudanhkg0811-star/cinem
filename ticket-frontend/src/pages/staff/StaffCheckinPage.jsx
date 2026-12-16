@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AdminLayout } from '../../components/admin/AdminLayout'
 import { posterOf, formatTime } from '../../utils/movie'
 import { SEAT_TYPES } from '../../utils/room'
@@ -113,7 +113,8 @@ function ResultCard({ result, onNext, onFnbChange, gateId }) {
       )}
       <div className="tear" />
       <div className="stub-action">
-        <button className="btn btn-gold" type="button" onClick={onNext}>
+        {/* Focus lands here so Enter (or a USB scanner's Enter) moves straight to the next ticket. */}
+        <button className="btn btn-gold" type="button" onClick={onNext} autoFocus>
           <ScanLine size={19} />
           Quét tiếp
         </button>
@@ -212,12 +213,23 @@ export function StaffCheckinPage() {
   const [history, setHistory] = useState([])
   // Only accept another QR after staff have acknowledged the current result.
   const lastPayloadRef = useRef('')
+  const manualInputRef = useRef(null)
+  // Set when the code field should take focus again once the reader is back and idle.
+  const refocusManual = useRef(false)
+
+  useEffect(() => {
+    if (result || busy || !refocusManual.current) return
+    refocusManual.current = false
+    manualInputRef.current?.focus()
+  }, [result, busy])
 
   const handleNext = useCallback(() => {
     lastPayloadRef.current = ''
+    // With the camera on, a focused field would open the phone keyboard over the preview.
+    refocusManual.current = !cameraOn
     setResult(null)
     setRequestError('')
-  }, [])
+  }, [cameraOn])
 
   const handleFnbChange = useCallback((data) => {
     if (!data) return
@@ -286,6 +298,7 @@ export function StaffCheckinPage() {
     e.preventDefault()
     const code = manualCode.trim()
     if (!code || busy) return
+    refocusManual.current = true
     submit(() => ticketService.manualCheckin(code, gateId.trim()))
     setManualCode('')
   }
@@ -404,6 +417,7 @@ export function StaffCheckinPage() {
                 <div className="gate-entry">
                   <input
                     id="manual-code"
+                    ref={manualInputRef}
                     value={manualCode}
                     onChange={(e) => setManualCode(e.target.value.toUpperCase())}
                     autoComplete="off"
