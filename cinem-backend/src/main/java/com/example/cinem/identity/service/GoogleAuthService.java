@@ -3,6 +3,7 @@ package com.example.cinem.identity.service;
 import com.example.cinem.common.exception.UnauthorizedException;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -13,6 +14,7 @@ import org.springframework.web.client.RestClient;
 public class GoogleAuthService {
 
     private final String clientId;
+    private final boolean allowMockTokens;
     private final RestClient restClient;
 
     public record GoogleUserInfo(
@@ -24,9 +26,16 @@ public class GoogleAuthService {
             @JsonProperty("aud") String aud
     ) {}
 
+    public GoogleAuthService(String clientId) {
+        this(clientId, false);
+    }
+
+    @Autowired
     public GoogleAuthService(
-            @Value("${cinem.google.client-id:cinem-google-client-id-placeholder.apps.googleusercontent.com}") String clientId) {
+            @Value("${cinem.google.client-id:cinem-google-client-id-placeholder.apps.googleusercontent.com}") String clientId,
+            @Value("${cinem.google.allow-mock-tokens:false}") boolean allowMockTokens) {
         this.clientId = clientId;
+        this.allowMockTokens = allowMockTokens;
         this.restClient = RestClient.builder()
                 .baseUrl("https://oauth2.googleapis.com")
                 .build();
@@ -41,8 +50,12 @@ public class GoogleAuthService {
             throw new UnauthorizedException("Google ID Token không được để trống.");
         }
 
-        // Support mock tokens for automated testing
+        // Mock tokens are only accepted when explicitly enabled for automated/local testing
         if (idTokenString.startsWith("mock-google-token-")) {
+            if (!allowMockTokens) {
+                log.warn("Rejected mock Google token because cinem.google.allow-mock-tokens is disabled");
+                throw new UnauthorizedException("Google ID Token không hợp lệ hoặc đã hết hạn.");
+            }
             String mockEmail = idTokenString.replace("mock-google-token-", "") + "@gmail.com";
             return new GoogleUserInfo("mock-sub-" + mockEmail, mockEmail, "true", "Mock Google User", "https://avatar.iran.liara.run/public", clientId);
         }

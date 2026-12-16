@@ -14,10 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -105,5 +107,37 @@ class BotControllerTest {
         mockMvc.perform(get("/bot/history")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/bot/history")).andExpect(status().isUnauthorized());
         verifyNoInteractions(historyService);
+    }
+
+    @Test
+    @DisplayName("B017: POST /bot/chat returns HTTP 503 (not 500) when RAG service is unavailable")
+    void chat_ragUnavailable_returns503() throws Exception {
+        when(botService.ask(any(BotChatRequest.class), isNull()))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Dịch vụ CinemBot RAG chưa sẵn sàng. Hãy khởi động 'python -m RAG serve'."));
+
+        mockMvc.perform(post("/bot/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Chính sách hoàn vé?\",\"topK\":4}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Dịch vụ CinemBot RAG chưa sẵn sàng. Hãy khởi động 'python -m RAG serve'."));
+    }
+
+    @Test
+    @DisplayName("B017: POST /bot/chat preserves ResponseStatusException status code (502 Bad Gateway)")
+    void chat_ragEmptyBody_returns502() throws Exception {
+        when(botService.ask(any(BotChatRequest.class), isNull()))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "CinemBot không nhận được phản hồi từ dịch vụ RAG."));
+
+        mockMvc.perform(post("/bot/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Phim hôm nay?\",\"topK\":4}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("CinemBot không nhận được phản hồi từ dịch vụ RAG."));
     }
 }

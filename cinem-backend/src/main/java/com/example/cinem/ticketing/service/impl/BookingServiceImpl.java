@@ -565,8 +565,13 @@ public class BookingServiceImpl implements BookingService {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
 
-        boolean isPrivilegedRole = currentRole != null
-                && ("STAFF".equalsIgnoreCase(currentRole) || "ADMIN".equalsIgnoreCase(currentRole));
+        boolean isPrivilegedRole = currentRole != null && (
+                "ROLE_STAFF".equalsIgnoreCase(currentRole)
+                        || "STAFF".equalsIgnoreCase(currentRole)
+                        || "ROLE_ADMIN".equalsIgnoreCase(currentRole)
+                        || "ADMIN".equalsIgnoreCase(currentRole)
+                        || "ROLE_MANAGER".equalsIgnoreCase(currentRole)
+                        || "MANAGER".equalsIgnoreCase(currentRole));
         boolean isOwner = currentUserId != null
                 && bookingOrder.getUserId() != null
                 && bookingOrder.getUserId().equals(currentUserId);

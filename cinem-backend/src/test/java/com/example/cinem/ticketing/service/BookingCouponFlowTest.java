@@ -417,9 +417,20 @@ class BookingCouponFlowTest {
         BookingOrderResponse ownerRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 4L, "CUSTOMER", null, null);
         assertThat(ownerRes.orderCode()).isEqualTo("CNM-SEC-1");
 
-        // Staff role -> Allowed
+        // Staff role (both unprefixed and Spring Security ROLE_ enum name) -> Allowed
         BookingOrderResponse staffRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 3L, "STAFF", null, null);
         assertThat(staffRes.orderCode()).isEqualTo("CNM-SEC-1");
+
+        // P1: BookingController passes principal.getRole().name() ("ROLE_STAFF" / "ROLE_ADMIN")
+        BookingOrderResponse roleStaffRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 3L, "ROLE_STAFF", null, null);
+        assertThat(roleStaffRes.orderCode()).isEqualTo("CNM-SEC-1");
+
+        BookingOrderResponse roleAdminRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 1L, "ROLE_ADMIN", null, null);
+        assertThat(roleAdminRes.orderCode()).isEqualTo("CNM-SEC-1");
+
+        // Wrong ROLE_CUSTOMER without matching email/phone -> Still Forbidden
+        assertThatThrownBy(() -> service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 99L, "ROLE_CUSTOMER", null, null))
+                .isInstanceOf(ForbiddenException.class);
     }
 
     @Test
