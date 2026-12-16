@@ -24,10 +24,10 @@ export function buildBotHistory(messages) {
 }
 
 export const BOT_QUICK_PROMPTS = [
-  'Phim nào được khán giả khen diễn xuất?',
-  'Có phim khoa học viễn tưởng nào hay không?',
-  'Khán giả nhận xét gì về các phim đang chiếu?',
-  'Phim nào có điểm đánh giá cao nhất?'
+  'Hôm nay chiếu phim gì?',
+  'Giá vé VIP tối nay?',
+  'Phim nào được đánh giá cao nhất?',
+  'Chính sách hoàn vé?'
 ]
 
 /**

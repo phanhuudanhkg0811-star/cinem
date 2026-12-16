@@ -4,9 +4,9 @@ import { CinemBotMascot } from './CinemBotMascot'
 
 const GREETINGS = [
   'Hello! Bạn cần tui giúp gì không?',
-  'Chưa biết xem phim gì? Tui gợi ý cho!',
+  'Hôm nay chiếu gì? Hỏi tui lịch chiếu nè!',
+  'Muốn biết giá vé hay ghế trống? Hỏi tui!',
   'Muốn coi review trước khi chọn phim?',
-  'Bạn đang tìm phim thể loại gì?',
   'Có phim nào bạn đang phân vân không?'
 ]
 const INTRO_GREETING_COUNT = 3
