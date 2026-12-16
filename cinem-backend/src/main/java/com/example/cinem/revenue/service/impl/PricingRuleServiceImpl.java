@@ -14,6 +14,7 @@ import com.example.cinem.revenue.entity.BasePriceEntry;
 import com.example.cinem.revenue.entity.CustomerType;
 import com.example.cinem.revenue.entity.PricingRule;
 import com.example.cinem.revenue.entity.PricingRuleType;
+import com.example.cinem.revenue.event.PricingChangedEvent;
 import com.example.cinem.revenue.repository.BasePriceEntryRepository;
 import com.example.cinem.revenue.repository.PricingRuleRepository;
 import com.example.cinem.revenue.service.PriceCalculator;
@@ -36,6 +37,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +56,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     private final PricingRuleRepository ruleRepository;
     private final BasePriceEntryRepository matrixRepository;
     private final PricingAuditWriter audit;
+    private final ApplicationEventPublisher eventPublisher;
 
     // ---------- rules ----------
 
@@ -79,6 +82,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         rule.setUpdatedAt(Instant.now());
         PricingRule saved = ruleRepository.save(rule);
         audit.record(userId, "PRICING_RULE_CREATED", RULES, String.valueOf(saved.getId()), "Created " + describe(saved));
+        eventPublisher.publishEvent(new PricingChangedEvent(RULES));
         return toDto(saved);
     }
 
@@ -108,6 +112,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         existing.setUpdatedAt(Instant.now());
         PricingRule saved = ruleRepository.save(existing);
         audit.record(userId, "PRICING_RULE_UPDATED", RULES, String.valueOf(saved.getId()), "Updated " + describe(saved));
+        eventPublisher.publishEvent(new PricingChangedEvent(RULES));
         return toDto(saved);
     }
 
@@ -128,6 +133,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 RULES,
                 String.valueOf(saved.getId()),
                 (active ? "Activated " : "Deactivated ") + describe(saved));
+        eventPublisher.publishEvent(new PricingChangedEvent(RULES));
         return toDto(saved);
     }
 
@@ -202,6 +208,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                         + changed.stream()
                                 .map(e -> e.getRoomType() + "/" + e.getSeatType() + "=" + e.getAmount())
                                 .collect(Collectors.joining(", ")));
+        eventPublisher.publishEvent(new PricingChangedEvent(MATRIX));
         return toMatrixDto(entries);
     }
 

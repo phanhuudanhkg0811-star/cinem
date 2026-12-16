@@ -23,10 +23,12 @@ import com.example.cinem.revenue.entity.BasePriceEntry;
 import com.example.cinem.revenue.entity.CustomerType;
 import com.example.cinem.revenue.entity.PricingRule;
 import com.example.cinem.revenue.entity.PricingRuleType;
+import com.example.cinem.revenue.event.PricingChangedEvent;
 import com.example.cinem.revenue.repository.BasePriceEntryRepository;
 import com.example.cinem.revenue.repository.PricingRuleRepository;
 import com.example.cinem.revenue.service.impl.PricingRuleServiceImpl;
 import java.time.LocalDate;
+import org.springframework.context.ApplicationEventPublisher;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,6 +47,7 @@ class PricingRuleServiceTest {
     private PricingRuleRepository ruleRepository;
     private BasePriceEntryRepository matrixRepository;
     private PricingAuditWriter audit;
+    private ApplicationEventPublisher eventPublisher;
     private PricingRuleServiceImpl service;
     private List<PricingRule> active;
     private List<BasePriceEntry> matrix;
@@ -54,6 +57,7 @@ class PricingRuleServiceTest {
         ruleRepository = mock(PricingRuleRepository.class);
         matrixRepository = mock(BasePriceEntryRepository.class);
         audit = mock(PricingAuditWriter.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
         active = new ArrayList<>();
         matrix = new ArrayList<>();
         long id = 1;
@@ -81,7 +85,7 @@ class PricingRuleServiceTest {
         });
         when(matrixRepository.findAll()).thenAnswer(i -> matrix);
         when(matrixRepository.saveAll(anyList())).thenAnswer(i -> i.getArgument(0));
-        service = new PricingRuleServiceImpl(ruleRepository, matrixRepository, audit);
+        service = new PricingRuleServiceImpl(ruleRepository, matrixRepository, audit, eventPublisher);
     }
 
     private static PricingRuleRequest timeSlot(
@@ -237,6 +241,7 @@ class PricingRuleServiceTest {
         assertThat(dto.id()).isEqualTo(99L);
         assertThat(dto.createdBy()).isEqualTo(7L);
         assertThat(dto.active()).isTrue();
+        verify(eventPublisher).publishEvent(new PricingChangedEvent("pricing_rules"));
     }
 
     @Test
@@ -407,6 +412,7 @@ class PricingRuleServiceTest {
                 .hasMessageContaining("Hãy giảm mức ưu đãi");
         verify(matrixRepository, never()).saveAll(anyList());
         verify(audit, never()).record(any(), anyString(), anyString(), any(), anyString());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
@@ -415,6 +421,7 @@ class PricingRuleServiceTest {
         var req = new BaseMatrixUpdateRequest(List.of(new BaseMatrixDTO.Cell("ROOM_2D", "STANDARD", 60000)));
         service.updateMatrix(req, 1L);
         verify(matrixRepository).saveAll(anyList());
+        verify(eventPublisher).publishEvent(new PricingChangedEvent("pricing_base_matrix"));
     }
 
     @Test
