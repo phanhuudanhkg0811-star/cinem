@@ -418,4 +418,55 @@ class BookingCouponFlowTest {
         BookingOrderResponse staffRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 3L, "STAFF", null, null);
         assertThat(staffRes.orderCode()).isEqualTo("CNM-SEC-1");
     }
+
+    @Test
+    @DisplayName("B011: initiatePendingBooking rejects checkout when seat was never held in Redis")
+    void initiatePendingBooking_withoutSeatHold_throwsConflict() {
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of());
+
+        CreateBookingRequest request = new CreateBookingRequest(
+                10L, List.of(1L), "tok-user-1", "VNPAY",
+                "Khach A", "a@cinem.vn", "0900000000", null, null
+        );
+
+        assertThatThrownBy(() -> service.initiatePendingBooking(request, 42L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("hết hạn hoặc ghế chưa được giữ chỗ");
+        verify(bookingOrderRepository, never()).saveAndFlush(any());
+        verify(ticketRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("B011: initiatePendingBooking rejects checkout when clientToken is blank even if seat is held")
+    void initiatePendingBooking_blankClientToken_throwsConflict() {
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "tok-user-1"));
+
+        CreateBookingRequest request = new CreateBookingRequest(
+                10L, List.of(1L), "   ", "VNPAY",
+                "Khach A", "a@cinem.vn", "0900000000", null, null
+        );
+
+        assertThatThrownBy(() -> service.initiatePendingBooking(request, 42L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("đang được khách hàng khác giữ chỗ");
+        verify(bookingOrderRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("B011: initiatePendingBooking succeeds when seat is actively held by matching clientToken")
+    void initiatePendingBooking_withMatchingHold_createsPendingOrder() {
+        when(seatLockService.getActiveLocks(10L)).thenReturn(Map.of(1L, "tok-user-1"));
+
+        CreateBookingRequest request = new CreateBookingRequest(
+                10L, List.of(1L), "tok-user-1", "VNPAY",
+                "Khach A", "a@cinem.vn", "0900000000", null, null
+        );
+
+        BookingOrderResponse res = service.initiatePendingBooking(request, 42L);
+
+        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(res.totalAmount()).isEqualTo(100000);
+        verify(bookingOrderRepository).saveAndFlush(any(BookingOrder.class));
+        verify(seatLockService, never()).releaseLocksForBooking(anyLong(), anyList());
+    }
 }
