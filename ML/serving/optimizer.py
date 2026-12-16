@@ -204,6 +204,16 @@ def _special_days_frame(predictor: DemandPredictor) -> pd.DataFrame:
     return frame
 
 
+def _has_uc17_slot(clock: Any) -> bool:
+    """UC17 has no feature bucket before 10:00; such showtimes stay unscored."""
+
+    try:
+        slot_for_clock(clock)
+    except ValueError:
+        return False
+    return True
+
+
 def _score_locked_items(
     existing: list[dict[str, Any]],
     history_rows: Sequence[Mapping[str, Any]] | None,
@@ -212,7 +222,11 @@ def _score_locked_items(
 ) -> None:
     """Fill missing locked predictions when the caller supplies model context."""
 
-    missing = [item for item in existing if item["predicted_occupancy"] is None]
+    missing = [
+        item
+        for item in existing
+        if item["predicted_occupancy"] is None and _has_uc17_slot(item["start_local"].time())
+    ]
     if not missing or predictor is None or history_rows is None or not predictor.ready:
         return
 
