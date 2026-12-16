@@ -65,7 +65,7 @@ export function OffersGrid({ onCopyCode }) {
               <p>{o.desc}</p>
               <div className="offer-code">
                 <span>{o.code}</span>
-                <button type="button" onClick={() => onCopyCode(o.code)}>
+                <button type="button" disabled={!o.code} onClick={() => onCopyCode(o.code)}>
                   Sao chép
                 </button>
               </div>

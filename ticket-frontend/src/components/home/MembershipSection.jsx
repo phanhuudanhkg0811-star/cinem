@@ -3,8 +3,8 @@ import { useAuth } from '../../hooks/useAuth'
 
 export function MembershipSection() {
   const { user } = useAuth()
-  const tier = (user?.membershipTier || 'SILVER').toUpperCase()
-  const points = user?.currentPoints ?? 0
+  const tier = (user?.loyalty?.tier ?? user?.membershipTier ?? 'SILVER').toUpperCase()
+  const points = user?.loyalty?.points ?? user?.currentPoints ?? 0
 
   return (
     <section className="block" id="thanh-vien" aria-labelledby="mbTitle">
@@ -20,7 +20,7 @@ export function MembershipSection() {
             </div>
             <div>
               <div className="tier">Silver</div>
-              <div className="perk">Tích 5% mỗi giao dịch</div>
+              <div className="perk">Tích 5% số tiền thực trả</div>
             </div>
           </div>
 
@@ -34,7 +34,7 @@ export function MembershipSection() {
             </div>
             <div>
               <div className="tier">Gold</div>
-              <div className="perk">Tích 7% &bull; Bắp miễn phí tháng sinh nhật</div>
+              <div className="perk">Tích 5% &bull; Từ 150 điểm</div>
             </div>
           </div>
 
@@ -49,7 +49,7 @@ export function MembershipSection() {
             <div className="row">
               <div>
                 <div className="tier">Platinum</div>
-                <div className="perk">Tích 10% &bull; Miễn phụ thu IMAX</div>
+                <div className="perk">Tích 5% &bull; Từ 500 điểm</div>
               </div>
             </div>
           </div>
@@ -60,7 +60,8 @@ export function MembershipSection() {
             Thành viên Cinem
           </h2>
           <p className="sec-sub">
-            Mỗi giao dịch đều được tích điểm, 1 điểm bằng 1.000đ. Dùng điểm đổi bắp nước hoặc trừ thẳng vào giá vé.
+            Mọi hạng thành viên đều tích điểm từ 5% số tiền thực trả. Cứ 1.000đ trong phần này được 1 điểm,
+            làm tròn đến điểm gần nhất. Dùng điểm để đổi voucher ưu đãi.
           </p>
 
           <ul className="tiers">
@@ -70,11 +71,11 @@ export function MembershipSection() {
             </li>
             <li>
               <strong>Gold</strong>
-              <span>Chi tiêu từ 2.000.000đ trong năm</span>
+              <span>Từ 150 điểm</span>
             </li>
             <li>
               <strong>Platinum</strong>
-              <span>Chi tiêu từ 5.000.000đ trong năm</span>
+              <span>Từ 500 điểm</span>
             </li>
           </ul>
 

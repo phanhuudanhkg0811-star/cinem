@@ -216,6 +216,22 @@ class FnbServiceTest {
     }
 
     @Test
+    void validateCoupon_obeysCheckoutChannelAndKeepsLegacyPreviewsCompatible() {
+        Coupon coupon = Coupon.builder().code("WEB10").status("ACTIVE").isActive(true)
+                .discountType("PERCENTAGE").discountValue(10)
+                .applicableChannels(CouponPolicyHelper.CHANNEL_WEB_BOOKING).build();
+        when(couponRepository.findByCodeIgnoreCase("WEB10")).thenReturn(Optional.of(coupon));
+
+        ApplyCouponRequest pos = new ApplyCouponRequest("WEB10", 100000, CouponPolicyHelper.CHANNEL_CONCESSION_POS);
+        assertThatThrownBy(() -> fnbService.validateCoupon(pos, 7L))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("kênh giao dịch");
+        ApplyCouponRequest web = new ApplyCouponRequest("WEB10", 100000, CouponPolicyHelper.CHANNEL_WEB_BOOKING);
+        assertThat(fnbService.validateCoupon(web, 7L).discountAmount()).isEqualTo(10000);
+        assertThat(fnbService.validateCoupon(new ApplyCouponRequest("WEB10", 100000), 7L).discountAmount())
+                .isEqualTo(10000);
+    }
+
+    @Test
     void getAvailableCoupons_excludesAlreadyRedeemedCouponsForMember() {
         Coupon used = Coupon.builder()
                 .id(5L).code("NOEL30").discountType("PERCENTAGE").discountValue(30)

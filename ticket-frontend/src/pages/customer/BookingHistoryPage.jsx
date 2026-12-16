@@ -20,6 +20,8 @@ import { Pagination } from '../../components/common/Pagination'
 import { ErrorState } from '../../components/common/StateViews'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuery } from '../../hooks/useQuery'
+import { displayableTickets, paymentLabel } from '../../utils/ticketPresentation'
+import { isCancelled, isFulfilled } from '../../utils/fnbHandover'
 import { ticketService } from '../../services/ticketService'
 import { fnbService } from '../../services/fnbService'
 import '../../styles/ticket-stub.css'
@@ -34,7 +36,8 @@ const TICKET_STATUS_TABS = [
 const FNB_STATUS_TABS = [
   { id: 'ALL', label: 'Tất cả' },
   { id: 'PENDING', label: 'Chờ nhận món' },
-  { id: 'FULFILLED', label: 'Đã nhận món' }
+  { id: 'FULFILLED', label: 'Đã nhận món' },
+  { id: 'CANCELLED', label: 'Đã hủy' }
 ]
 
 export function BookingHistoryPage() {
@@ -134,8 +137,7 @@ export function BookingHistoryPage() {
   }
 
   const getViewingBadge = (order) => {
-    const vStatus = order.viewingStatus || (order.status === 'PAID' ? 'UPCOMING' : 'CANCELLED')
-    switch (vStatus) {
+    switch (order.viewingStatus) {
       case 'CANCELLED':
         return <span className="status-badge cancelled">Đã hủy</span>
       case 'WATCHED':
@@ -321,8 +323,12 @@ export function BookingHistoryPage() {
                     {ticketOrders.map((order) => {
                       const movie = order.movie || {}
                       const showtime = order.showtime || {}
-                      const tickets = order.tickets || []
-                      const isWatched = order.viewingStatus === 'WATCHED'
+                      const tickets = Array.isArray(order.tickets) ? order.tickets.filter(Boolean) : []
+                      const canViewTicket = displayableTickets(order).length > 0
+                      const isWatched = canViewTicket && order.viewingStatus === 'WATCHED'
+                      const paymentClass = order.status === 'PAID'
+                        ? 'paid'
+                        : order.status === 'PENDING_PAYMENT' ? 'upcoming' : 'cancelled'
 
                       return (
                         <div key={order.orderId || order.orderCode} className="order-card">
@@ -336,8 +342,8 @@ export function BookingHistoryPage() {
                               </span>
                             </div>
                             <div className="order-badges">
-                              <span className="status-badge paid">{order.status}</span>
-                              {getViewingBadge(order)}
+                              <span className={`status-badge ${paymentClass}`}>{paymentLabel(order.status)}</span>
+                              {canViewTicket && getViewingBadge(order)}
                             </div>
                           </div>
 
@@ -405,15 +411,19 @@ export function BookingHistoryPage() {
                                 {formatPrice(order.totalAmount)}
                               </div>
 
-                              <button
-                                type="button"
-                                className="btn btn-gold btn-sm"
-                                onClick={() => setSelectedOrderForStub(order)}
-                                style={{ gap: 6, fontWeight: 700 }}
-                              >
-                                <Ticket size={16} />
-                                <span>Xem vé điện tử</span>
-                              </button>
+                              {canViewTicket ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-gold btn-sm"
+                                  onClick={() => setSelectedOrderForStub({ order })}
+                                  style={{ gap: 6, fontWeight: 700 }}
+                                >
+                                  <Ticket size={16} />
+                                  <span>Xem vé điện tử</span>
+                                </button>
+                              ) : order.status === 'PAID' && (
+                                <span>Chưa có vé điện tử khả dụng</span>
+                              )}
 
                               {/* UC09 Verified Review shortcut for watched movies */}
                               {isWatched && movie.id && (
@@ -495,7 +505,7 @@ export function BookingHistoryPage() {
                 {!fnbLoading && !fnbError && fnbOrders.length > 0 && (
                   <div className="orders-list">
                     {fnbOrders.map((order) => {
-                      const isFulfilled = order.fulfillmentStatus === 'FULFILLED'
+                      const cancelled = isCancelled(order)
                       const items = order.items || []
 
                       return (
@@ -512,7 +522,9 @@ export function BookingHistoryPage() {
                               </span>
                             </div>
                             <div className="order-badges">
-                              {isFulfilled ? (
+                              {cancelled ? (
+                                <span className="status-badge cancelled">Đã hủy</span>
+                              ) : isFulfilled(order) ? (
                                 <span className="status-badge" style={{ background: 'rgba(34, 197, 94, 0.2)', color: 'var(--ink-green)', border: '1px solid rgba(34, 197, 94, 0.4)' }}>
                                   Đã nhận món
                                 </span>
@@ -575,15 +587,17 @@ export function BookingHistoryPage() {
                                 {formatPrice(order.totalAmount)}
                               </div>
 
-                              <button
-                                type="button"
-                                className="btn btn-gold btn-sm"
-                                onClick={() => setSelectedFnbForReceipt(order)}
-                                style={{ gap: 6, fontWeight: 700 }}
-                              >
-                                <Popcorn size={16} />
-                                <span>Xem mã nhận món &amp; QR</span>
-                              </button>
+                              {!cancelled && (
+                                <button
+                                  type="button"
+                                  className="btn btn-gold btn-sm"
+                                  onClick={() => setSelectedFnbForReceipt(order)}
+                                  style={{ gap: 6, fontWeight: 700 }}
+                                >
+                                  <Popcorn size={16} />
+                                  <span>Xem mã nhận món &amp; QR</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -599,7 +613,8 @@ export function BookingHistoryPage() {
         {/* Modal Ticket Stub (Vé Xem Phim) */}
         {selectedOrderForStub && (
           <TicketStub
-            order={selectedOrderForStub}
+            order={selectedOrderForStub.order}
+            isGuest={selectedOrderForStub.isGuest}
             onClose={() => setSelectedOrderForStub(null)}
           />
         )}
@@ -617,7 +632,7 @@ export function BookingHistoryPage() {
           <GuestOrderLookupModal
             onClose={() => setShowLookupModal(false)}
             onFoundFnbOrder={(fnbOrder) => setSelectedFnbForReceipt(fnbOrder)}
-            onFoundBookingOrder={(bookingOrder) => setSelectedOrderForStub(bookingOrder)}
+            onFoundBookingOrder={(order) => setSelectedOrderForStub({ order, isGuest: true })}
           />
         )}
       </div>

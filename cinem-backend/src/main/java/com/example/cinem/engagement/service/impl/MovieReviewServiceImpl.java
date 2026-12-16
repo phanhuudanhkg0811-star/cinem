@@ -90,7 +90,7 @@ public class MovieReviewServiceImpl implements MovieReviewService {
         // 4. Update average rating and review count in movies table
         updateMovieRatingStats(movie);
 
-        // 5. Evict Redis L1 AI review summary cache so updated feedback is reflected
+        // Edits keep the review count unchanged, so invalidate both summary cache levels.
         reviewAiSummaryService.evictCache(movieId);
 
         return toResponseDTO(saved);

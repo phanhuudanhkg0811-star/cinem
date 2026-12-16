@@ -74,7 +74,7 @@ public class FnbServiceImpl implements FnbService {
         int discount = CouponPolicyHelper.validateAndComputeDiscount(
                 coupon,
                 request.orderAmount(),
-                null,
+                request.channel(),
                 userId,
                 Instant.now());
 

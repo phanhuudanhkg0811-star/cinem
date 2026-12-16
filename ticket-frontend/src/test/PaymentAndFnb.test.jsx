@@ -132,7 +132,7 @@ describe('UC04 & UC19 - FnbSelectionPage Checkout Coupon & PaymentCallbackPage U
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
 
     await waitFor(() => {
-      expect(fnbService.validateCoupon).toHaveBeenCalledWith('CINEM20', 90000)
+      expect(fnbService.validateCoupon).toHaveBeenCalledWith('CINEM20', 90000, 'WEB_BOOKING')
     })
     expect(await screen.findByText('ĐÃ ÁP DỤNG')).toBeInTheDocument()
 

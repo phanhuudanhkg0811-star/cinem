@@ -3,9 +3,10 @@ import { Popcorn } from 'lucide-react'
 import { staffFnbService } from '../../services/staffFnbService'
 import { playAdmitFeedback, playDenyFeedback } from '../../utils/scanFeedback'
 import { formatShowtime } from '../../utils/staff'
-import { fnbErrorMessage, fulfilledText, isFulfilled } from '../../utils/fnbHandover'
+import { fnbErrorMessage, fulfilledText, isCancelled, isFulfilled } from '../../utils/fnbHandover'
 
 export function FnbStatusBadge({ order }) {
+  if (isCancelled(order)) return <span className="fnb-badge fnb-badge-cancelled">Đã hủy</span>
   return isFulfilled(order) ? (
     <span className="fnb-badge fnb-badge-done" title={order.fulfilledAt ? formatShowtime(order.fulfilledAt) : undefined}>
       {fulfilledText(order)}
@@ -49,7 +50,7 @@ export function FnbHandoverAction({ order, onChange }) {
   return (
     <div className="fnb-action">
       <FnbStatusBadge order={order} />
-      {!isFulfilled(order) && (
+      {order?.fulfillmentStatus === 'PENDING' && (
         <button type="button" className="staff-btn staff-btn-primary fnb-confirm" onClick={confirm} disabled={busy}>
           <Popcorn aria-hidden="true" />
           {busy ? 'Đang xác nhận...' : 'Xác nhận đã giao bắp nước'}

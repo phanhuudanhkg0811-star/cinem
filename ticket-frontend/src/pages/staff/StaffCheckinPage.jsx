@@ -229,6 +229,7 @@ export function StaffCheckinPage() {
     refocusManual.current = !cameraOn
     setResult(null)
     setRequestError('')
+    setCameraError('')
   }, [cameraOn])
 
   const handleFnbChange = useCallback((data) => {

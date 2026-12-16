@@ -220,6 +220,33 @@ class StaffFnbServiceTest {
     }
 
     @Test
+    void fulfillRejectsCancelledOrdersWithoutChangingState() {
+        for (FnbOrder order : List.of(standaloneFnb, bookingFnb)) {
+            order.setFulfillmentStatus("CANCELLED");
+
+            assertThatThrownBy(() -> service.fulfill(order.getPosReceiptCode(), STAFF_ID))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessage("Đơn bắp nước đã bị hủy, không thể giao.");
+
+            assertThat(order.getFulfillmentStatus()).isEqualTo("CANCELLED");
+            assertThat(order.getFulfilledAt()).isNull();
+        }
+        verify(fnbOrderRepository, never()).save(any());
+        verify(auditLogWriter, never()).record(any(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void historyAcceptsCancelledStatus() {
+        bookingFnb.setFulfillmentStatus("CANCELLED");
+        Page<FnbOrder> page = new PageImpl<>(List.of(bookingFnb), PageRequest.of(0, 20), 1);
+        when(fnbOrderRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+
+        PageResponse<FnbPickupDTO> result = service.listOrders("CANCELLED", null, null, null, 1, 20);
+
+        assertThat(result.items()).extracting(FnbPickupDTO::fulfillmentStatus).containsExactly("CANCELLED");
+    }
+
+    @Test
     @DisplayName("First confirmation marks FULFILLED, stores staff and time, and writes an audit entry")
     void fulfillFirstTime() {
         FnbPickupDTO dto = service.fulfill("fnb-book1111", STAFF_ID);

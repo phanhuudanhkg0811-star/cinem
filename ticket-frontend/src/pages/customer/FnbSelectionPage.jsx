@@ -7,6 +7,7 @@ import { ticketingService } from '../../services/ticketingService'
 import { paymentService } from '../../services/paymentService'
 import { CINEMAS, vnd, fmtDate, FNB as FALLBACK_FNB } from '../../services/mockData'
 import { useAuth } from '../../hooks/useAuth'
+import { useFnbCart } from '../../hooks/useFnbCart'
 import { getClientToken } from '../../utils/sessionToken'
 
 export function FnbSelectionPage() {
@@ -28,7 +29,6 @@ export function FnbSelectionPage() {
   const [seatMapError, setSeatMapError] = useState(false)
   const [seatMapRetry, setSeatMapRetry] = useState(0)
   const [fnbItems, setFnbItems] = useState([])
-  const [cart, setCart] = useState({}) // { [itemId]: qty }
   const [selectedCategory, setSelectedCategory] = useState('ALL') // 'ALL' | 'COMBO' | 'POPCORN' | 'DRINK'
   const [remainingSeconds, setRemainingSeconds] = useState(300)
   const [isTimeoutModalOpen, setIsTimeoutModalOpen] = useState(false)
@@ -44,10 +44,10 @@ export function FnbSelectionPage() {
   const checkoutIdempotencyRef = useRef({ fingerprint: '', key: '' })
 
   // Coupon / Voucher states
-  const [couponCodeInput, setCouponCodeInput] = useState('')
-  const [appliedCoupon, setAppliedCoupon] = useState(null)
-  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false)
-  const [couponError, setCouponError] = useState('')
+  const {
+    cart, handleInc, handleDec, handleRemoveItem, handleClearFnb,
+    couponCode, setCouponCode, applyCoupon, appliedCoupon, isApplyingCoupon, couponError
+  } = useFnbCart(user, 'WEB_BOOKING')
   const [availableCoupons, setAvailableCoupons] = useState([])
   const [couponTab, setCouponTab] = useState('INPUT') // 'INPUT' | 'LIST'
 
@@ -186,35 +186,6 @@ export function FnbSelectionPage() {
     }
   }, [])
 
-  // Cart operations
-  const handleInc = (id) => {
-    setCart((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }))
-  }
-
-  const handleDec = (id) => {
-    setCart((prev) => {
-      const next = { ...prev }
-      if (next[id] > 1) {
-        next[id] -= 1
-      } else {
-        delete next[id]
-      }
-      return next
-    })
-  }
-
-  const handleRemoveItem = (id) => {
-    setCart((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
-  }
-
-  const handleClearFnb = () => {
-    setCart({})
-  }
-
   // Filter items by category
   const filteredItems = useMemo(() => {
     if (selectedCategory === 'ALL') return fnbItems
@@ -257,7 +228,7 @@ export function FnbSelectionPage() {
 
   // Proceed actions
   const handleSkipFnb = () => {
-    setCart({})
+    if (totalFnbCount) handleClearFnb()
     setIsCheckoutOpen(true)
   }
 
@@ -265,69 +236,20 @@ export function FnbSelectionPage() {
     setIsCheckoutOpen(true)
   }
 
-  // Apply coupon / voucher code
-  const handleApplyCoupon = async (e) => {
-    if (e) e.preventDefault()
-    if (!user) {
-      setCouponError('Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.')
-      return
-    }
-    const cleanCode = couponCodeInput.trim().toUpperCase()
-    if (!cleanCode) {
-      setCouponError('Vui lòng nhập mã giảm giá')
-      return
-    }
-
-    setIsApplyingCoupon(true)
-    setCouponError('')
-
-    try {
-      const res = await fnbService.validateCoupon(cleanCode, subtotal)
-      setAppliedCoupon(res)
-      showToast(`Áp dụng mã ${res.code} thành công: -${vnd(res.discountAmount)}`)
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Mã giảm giá không hợp lệ hoặc đã hết hạn.'
-      setCouponError(msg)
-      setAppliedCoupon(null)
-    } finally {
-      setIsApplyingCoupon(false)
-    }
+  const handleApplyCoupon = async (code) => {
+    const res = await applyCoupon(subtotal, code)
+    if (res) showToast(`Áp dụng mã ${res.code} thành công: -${vnd(res.discountAmount)}`)
   }
 
-  // Apply directly from voucher list tab
-  const handleApplyDirectly = async (code) => {
-    if (!user) {
-      setCouponError('Vui lòng đăng nhập tài khoản thành viên để sử dụng mã ưu đãi.')
-      return
-    }
-    setCouponCodeInput(code)
-    setIsApplyingCoupon(true)
-    setCouponError('')
-
-    try {
-      const res = await fnbService.validateCoupon(code, subtotal)
-      setAppliedCoupon(res)
-      showToast(`Áp dụng mã ${res.code} thành công: -${vnd(res.discountAmount)}`)
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Mã giảm giá không hợp lệ hoặc đã hết hạn.'
-      setCouponError(msg)
-      setAppliedCoupon(null)
-    } finally {
-      setIsApplyingCoupon(false)
-    }
-  }
-
-  // Remove applied coupon
   const handleRemoveCoupon = () => {
-    setAppliedCoupon(null)
-    setCouponCodeInput('')
-    setCouponError('')
+    setCouponCode('')
     showToast('Đã hủy áp dụng mã giảm giá')
   }
 
   // Confirm booking & payment
   const handleConfirmPayment = async (e) => {
     e.preventDefault()
+    if (isApplyingCoupon) return
 
     if (!user) {
       const errors = {}
@@ -981,7 +903,7 @@ export function FnbSelectionPage() {
                       <Icon name="crown" style={{ width: 16, height: 16 }} />
                       <span>
                         {user
-                          ? `Tích lũy ngay ${vnd(grandTotal * 0.05)} điểm thưởng (5%) cho tài khoản!`
+                          ? `Tích lũy ngay ${Math.round((grandTotal * 0.05) / 1000)} điểm thưởng (5%) cho tài khoản!`
                           : 'Đăng nhập để nhận ngay 5% điểm thưởng tích lũy cho đơn này.'}
                       </span>
                     </div>
@@ -1424,11 +1346,8 @@ export function FnbSelectionPage() {
                             <input
                               type="text"
                               placeholder="Nhập mã voucher (VD: CINEM20, VIPMEMBER...)"
-                              value={couponCodeInput}
-                              onChange={(e) => {
-                                setCouponCodeInput(e.target.value.toUpperCase())
-                                if (couponError) setCouponError('')
-                              }}
+                              value={couponCode}
+                              onChange={(e) => setCouponCode(e.target.value)}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   e.preventDefault()
@@ -1451,8 +1370,8 @@ export function FnbSelectionPage() {
                             />
                             <button
                               type="button"
-                              onClick={handleApplyCoupon}
-                              disabled={isApplyingCoupon || !couponCodeInput.trim()}
+                              onClick={() => handleApplyCoupon()}
+                              disabled={isApplyingCoupon || !couponCode.trim()}
                               className="btn btn-ghost"
                               style={{
                                 height: 42,
@@ -1468,12 +1387,6 @@ export function FnbSelectionPage() {
                               {isApplyingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
                             </button>
                           </div>
-                          {couponError && (
-                            <div style={{ fontSize: 12, color: '#ef4444', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-                              <Icon name="x" style={{ width: 13, height: 13 }} />
-                              {couponError}
-                            </div>
-                          )}
                         </div>
                       ) : (
                         <div
@@ -1531,7 +1444,7 @@ export function FnbSelectionPage() {
                                   <button
                                     type="button"
                                     disabled={!meetsMinOrder || isApplyingCoupon}
-                                    onClick={() => handleApplyDirectly(c.code)}
+                                    onClick={() => handleApplyCoupon(c.code)}
                                     className="btn btn-ghost btn-sm"
                                     style={{
                                       height: 32,
@@ -1546,12 +1459,18 @@ export function FnbSelectionPage() {
                                       opacity: meetsMinOrder ? 1 : 0.5
                                     }}
                                   >
-                                    {isApplyingCoupon && couponCodeInput === c.code ? '...' : 'Áp dụng'}
+                                    {isApplyingCoupon && couponCode === c.code ? '...' : 'Áp dụng'}
                                   </button>
                                 </div>
                               )
                             })
                           )}
+                        </div>
+                      )}
+                      {couponError && (
+                        <div style={{ fontSize: 12, color: '#ef4444', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <Icon name="x" style={{ width: 13, height: 13 }} />
+                          {couponError}
                         </div>
                       )}
                     </div>
@@ -1671,7 +1590,7 @@ export function FnbSelectionPage() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isApplyingCoupon}
                   className="btn btn-gold"
                   style={{
                     width: '100%',

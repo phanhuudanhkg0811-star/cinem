@@ -4,6 +4,10 @@ export function isFulfilled(order) {
   return order?.fulfillmentStatus === 'FULFILLED'
 }
 
+export function isCancelled(order) {
+  return order?.fulfillmentStatus === 'CANCELLED'
+}
+
 export function fulfilledText(order) {
   const time = order?.fulfilledAt ? formatClock(order.fulfilledAt).slice(0, 5) : ''
   return `Đã giao${time ? ` lúc ${time}` : ''}${order?.fulfilledByName ? ` bởi ${order.fulfilledByName}` : ''}`

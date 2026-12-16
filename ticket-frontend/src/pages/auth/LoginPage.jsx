@@ -1,13 +1,32 @@
 import { useCallback, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { GoogleAuthButton } from '../../components/common/GoogleAuthButton'
 import { authErrorMessage, isAuthEmail } from '../../utils/authForm'
 import { Icon } from '../../components/common/Icons'
 import { useAuth } from '../../hooks/useAuth'
 import { STAFF_HOME } from '../../utils/staff'
 
+function loginDestination(from) {
+  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || /^\/auth/i.test(from)) return '/'
+  try {
+    const url = new URL(from, window.location.origin)
+    const path = decodeURIComponent(url.pathname)
+    if (url.origin !== window.location.origin || path.startsWith('//') || path.includes('\\') || /^\/auth/i.test(path)) {
+      return '/'
+    }
+    return url.pathname + url.search + url.hash
+  } catch {
+    return '/'
+  }
+}
+
 export function LoginPage() {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const returnTo = loginDestination(state?.from)
+  const finishLogin = useCallback((user) => {
+    navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : returnTo, { replace: true })
+  }, [navigate, returnTo])
   const { login, loginWithGoogle } = useAuth()
 
   const [email, setEmail] = useState('')
@@ -24,13 +43,13 @@ export function LoginPage() {
     setInvalidEmail(false)
     try {
       const user = await loginWithGoogle(credential)
-      navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : '/')
+      finishLogin(user)
     } catch (error) {
       setErrorMsg(authErrorMessage(error, 'Đăng nhập Google thất bại. Vui lòng thử lại.', { showApiMessage: false }))
     } finally {
       setIsLoading(false)
     }
-  }, [loginWithGoogle, navigate])
+  }, [loginWithGoogle, finishLogin])
 
   const handleStandardLogin = async (e) => {
     e.preventDefault()
@@ -52,8 +71,7 @@ export function LoginPage() {
 
     try {
       const user = await login(email.trim(), password, rememberMe)
-      // Staff accounts exist to run the gate, so send them straight to the check-in station.
-      navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : '/')
+      finishLogin(user)
     } catch (err) {
       setErrorMsg(authErrorMessage(err, 'Email hoặc mật khẩu không chính xác.'))
     } finally {
@@ -99,7 +117,7 @@ export function LoginPage() {
             </h1>
 
             <p style={{ color: 'rgba(249, 250, 251, 0.8)', fontSize: 15, lineHeight: 1.6, marginBottom: 24 }}>
-              Đăng nhập để nhận điểm thưởng mỗi lần đặt vé, đổi combo bắp nước miễn phí và sở hữu vé xem suất chiếu sớm trước công chúng.
+              Đăng nhập để tích điểm khi đặt vé, theo dõi hạng thành viên và đổi điểm lấy voucher ưu đãi.
             </p>
 
             <div style={{ display: 'grid', gap: 12 }}>
@@ -107,19 +125,19 @@ export function LoginPage() {
                 <span style={{ color: 'var(--gold)' }}>
                   <Icon name="check" />
                 </span>
-                <span style={{ fontSize: 14 }}>Tích lũy 5% - 10% điểm thưởng mỗi hóa đơn</span>
+                <span style={{ fontSize: 14 }}>Mọi hạng đều tích điểm từ 5% số tiền thực trả</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ color: 'var(--gold)' }}>
-                  <Icon name="cake" />
+                  <Icon name="star" />
                 </span>
-                <span style={{ fontSize: 14 }}>Quà tặng vé & combo bắp nước tháng sinh nhật</span>
+                <span style={{ fontSize: 14 }}>Lên hạng Gold từ 150 điểm</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ color: 'var(--gold)' }}>
                   <Icon name="sparkles" />
                 </span>
-                <span style={{ fontSize: 14 }}>Ưu tiên nhận vé Premiere sớm</span>
+                <span style={{ fontSize: 14 }}>Lên hạng Platinum từ 500 điểm</span>
               </div>
             </div>
           </div>

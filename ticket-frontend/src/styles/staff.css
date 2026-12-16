@@ -621,6 +621,12 @@
   border: 1px solid var(--amber);
 }
 
+.fnb-badge-cancelled {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
 .fnb-badge-done {
   background: color-mix(in srgb, var(--emerald) 20%, var(--surface));
   color: var(--text);

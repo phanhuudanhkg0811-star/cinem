@@ -20,7 +20,8 @@ const SOURCE_LABELS = { BOOKING: 'Kèm vé', STANDALONE: 'Mua riêng' }
 const HISTORY_STATUS_OPTIONS = [
   { value: 'ALL', label: 'Tất cả' },
   { value: 'PENDING', label: 'Chờ giao' },
-  { value: 'FULFILLED', label: 'Đã giao' }
+  { value: 'FULFILLED', label: 'Đã giao' },
+  { value: 'CANCELLED', label: 'Đã hủy' }
 ]
 
 function todayLocal() {
@@ -321,7 +322,7 @@ function HistoryTab() {
   }
 
   const handleQuickFulfill = async (order) => {
-    if (!order?.receiptCode || fulfillingCode) return
+    if (!order?.receiptCode || order.fulfillmentStatus !== 'PENDING' || fulfillingCode) return
     setFulfillingCode(order.receiptCode)
     setActionError('')
     try {
@@ -457,7 +458,7 @@ function HistoryTab() {
                             <CheckCircle2 aria-hidden="true" />
                             Hoàn tất
                           </span>
-                        ) : (
+                        ) : o.fulfillmentStatus === 'PENDING' ? (
                           <button
                             type="button"
                             className="staff-btn staff-btn-primary fnb-row-confirm"
@@ -467,7 +468,7 @@ function HistoryTab() {
                             <Popcorn aria-hidden="true" />
                             {isBusyRow ? 'Đang giao...' : 'Xác nhận giao'}
                           </button>
-                        )}
+                        ) : '—'}
                       </td>
                     </tr>
                   )

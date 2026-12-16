@@ -47,12 +47,13 @@ export function AdminMoviesPage() {
   const [actionError, setActionError] = useState('')
 
   useEffect(() => {
+    if (text.trim() === query) return
     const timer = setTimeout(() => {
       setQuery(text.trim())
       setPage(1)
     }, 400)
     return () => clearTimeout(timer)
-  }, [text])
+  }, [text, query])
 
   const fetcher = useCallback(
     () => manageMovies({ status, query, genreId, format, page, limit: PAGE_SIZE }),
@@ -73,11 +74,15 @@ export function AdminMoviesPage() {
     ...(genres ?? []).map((g) => ({ value: String(g.id), label: g.name }))
   ]
 
-  const changeFilter = (setter) => (val) => {
-    setter(val)
-    setPage(1)
+  const changePage = (nextPage) => {
+    setPage(nextPage)
     setSelected([])
     setActionError('')
+  }
+
+  const changeFilter = (setter) => (val) => {
+    setter(val)
+    changePage(1)
   }
 
   const toggleRow = (id) =>
@@ -285,7 +290,7 @@ export function AdminMoviesPage() {
         </div>
       )}
 
-      {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={setPage} />}
+      {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={changePage} />}
 
       {editing && (
         <MovieFormModal

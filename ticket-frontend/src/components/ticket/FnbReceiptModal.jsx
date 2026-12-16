@@ -14,6 +14,7 @@ import {
   UtensilsCrossed
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { isCancelled } from '../../utils/fnbHandover'
 import '../../styles/ticket-stub.css'
 
 export function FnbReceiptModal({ order, onClose }) {
@@ -22,6 +23,18 @@ export function FnbReceiptModal({ order, onClose }) {
   const receiptRef = useRef(null)
 
   if (!order) return null
+  if (isCancelled(order)) {
+    return (
+      <div className="ticket-stub-backdrop" onClick={onClose}>
+        <div className="lookup-modal-dialog" onClick={(event) => event.stopPropagation()}>
+          <button type="button" className="stub-btn-close" onClick={onClose} aria-label="Đóng">
+            <X size={18} />
+          </button>
+          <p role="status">Đơn bắp nước {order.posReceiptCode} đã hủy.</p>
+        </div>
+      </div>
+    )
+  }
 
   const formatPrice = (amount) => {
     return new Intl.NumberFormat('vi-VN', {

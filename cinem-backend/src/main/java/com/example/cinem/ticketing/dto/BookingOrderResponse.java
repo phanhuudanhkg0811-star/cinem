@@ -33,7 +33,8 @@ public record BookingOrderResponse(
             String seatCode,
             String seatType,
             Integer unitPrice,
-            String qrPayload
+            String qrPayload,
+            String status
     ) {}
 
     public record BookingFnbLineDTO(

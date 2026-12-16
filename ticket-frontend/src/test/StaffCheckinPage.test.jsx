@@ -7,7 +7,12 @@ import { ticketService } from '../services/ticketService'
 
 vi.mock('@yudiel/react-qr-scanner', () => ({
   prepareZXingModule: vi.fn(),
-  Scanner: ({ onScan }) => <button onClick={() => onScan([{ rawValue: 'qr-ticket' }])}>Quét thử</button>
+  Scanner: ({ onScan, onError }) => (
+    <>
+      <button onClick={() => onScan([{ rawValue: 'qr-ticket' }])}>Quét thử</button>
+      <button onClick={() => onError(new Error('Không có quyền'))}>Lỗi camera</button>
+    </>
+  )
 }))
 
 vi.mock('../hooks/useAuth', () => ({
@@ -159,6 +164,20 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
     expect(screen.getByText('Quét thử')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Phim' })).not.toBeInTheDocument()
   })
+
+  it('clears a stale camera error after a manual check and the next ticket action', async () => {
+    ticketService.manualCheckin.mockResolvedValueOnce({ admitted: false, outcome: 'NOT_FOUND', message: 'Không tìm thấy vé.' })
+    render(<MemoryRouter initialEntries={['/staff/checkin']}><StaffCheckinPage /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: 'Bật camera' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lỗi camera' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Không mở được camera')
+    fireEvent.change(screen.getByLabelText(/Nhập mã vé/), { target: { value: 'TCK-NONE' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Quét tiếp' }))
+    expect(screen.getByLabelText(/Nhập mã vé/)).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('shows Admin back-navigation button only for ROLE_ADMIN alongside Home button', () => {
     const { rerender } = render(
       <MemoryRouter initialEntries={['/staff/checkin']}>
