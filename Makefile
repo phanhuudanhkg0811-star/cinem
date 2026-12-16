@@ -1,4 +1,4 @@
-.PHONY: help dev up down restart logs db-shell db-check-rag-pgvector clean rag-ingest dev-rag logs-rag
+.PHONY: help dev up down restart logs db-shell db-check-rag-pgvector clean rag-ingest dev-rag logs-rag rag-db-role rag-db-check
 
 help: ## Hiển thị danh sách commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -46,6 +46,12 @@ logs-rag: ## Xem logs CinemBot RAG
 
 rag-ingest: ## Nạp lại dữ liệu phim/review/chính sách/giá vào pgvector cho CinemBot
 	docker compose exec rag python -m RAG ingest
+
+rag-db-role: ## Tạo lại tài khoản DB của CinemBot (cinem_rag: chỉ đọc, chỉ ghi chỉ mục của nó)
+	docker compose run --rm rag-db-role
+
+rag-db-check: ## Chứng minh CinemBot chỉ đọc được dữ liệu, không sửa/xóa/tạo bảng được
+	docker compose run --rm --no-deps --entrypoint sh rag-db-role -c 'PGUSER=cinem_rag PGPASSWORD="$$RAG_DB_PASSWORD" psql -q -f /rag-sql/check_rag_role.sql'
 
 # ---- Database & Supabase ----
 
