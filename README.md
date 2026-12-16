@@ -87,6 +87,11 @@ pgvector if the index is empty. While running it keeps the index fresh on
 its own: it re-ingests every `RAG_REINGEST_MINUTES` (default 30), and the
 backend asks it to refresh within about a minute after a review, movie, or
 price changes (`RAG_INGEST_TOKEN`, see [`RAG/README.md`](RAG/README.md)).
+CinemBot connects to PostgreSQL as its own account, `cinem_rag`, which can
+read the data it answers from and write only its own index; it cannot change
+or drop anything else (`make rag-db-check` proves it). The one-shot
+`rag-db-role` service creates that account on every `make up`; set
+`RAG_DB_PASSWORD` in `.env`.
 After `make db-seed` or a direct database edit, refresh it immediately:
 
 ```bash

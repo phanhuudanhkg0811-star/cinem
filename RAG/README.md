@@ -44,6 +44,28 @@ Phần tìm theo nghĩa (review, mô tả phim, chính sách, bảng giá trong 
 Hai lần ingest không bao giờ chạy chồng nhau: chúng dùng chung một advisory lock của
 PostgreSQL, kể cả lệnh `make rag-ingest` chạy tay (lệnh này chờ lượt đang chạy xong).
 
+### Quyền database của bot (chỉ đọc)
+
+Bot không dùng tài khoản chủ database (`POSTGRES_USER`, là superuser). Nó đăng nhập bằng
+tài khoản riêng `cinem_rag`, do service `rag-db-role` tạo (hoặc đặt lại) mỗi lần
+`docker compose up`, trước khi `rag` chạy. Quyền của `cinem_rag`
+([`sql/rag_db_role.sql`](sql/rag_db_role.sql)):
+
+| Bảng | Quyền |
+| --- | --- |
+| `movies`, `movie_genres`, `genres`, `movie_reviews`, `knowledge_documents`, `pricing_base_matrix`, `pricing_rules`, `showtimes`, `screening_rooms` | Chỉ đọc (`SELECT`) |
+| `knowledge_embeddings` (chỉ mục tìm kiếm của chính bot) | Đọc và ghi, để ingest |
+| Mọi bảng khác (`users`, `booking_orders`, `payment_transactions`, `bot_chat_messages`...) | Không có quyền, kể cả đọc |
+
+Bot cũng không tạo, sửa hay xóa bảng được. Mỗi câu SQL bị dừng sau 30 giây.
+Mật khẩu là `RAG_DB_PASSWORD` trong `.env` (chỉ chữ và số; compose có giá trị mặc định cho
+local). Container `rag` không nhận mật khẩu của chủ database.
+
+```bash
+make rag-db-check   # thử sửa/xóa/DROP bằng tài khoản bot, phải bị chặn hết
+make rag-db-role    # đặt lại quyền, ví dụ sau khi đổi RAG_DB_PASSWORD
+```
+
 Khi đang phát triển RAG, có thể chạy trên máy thay cho container để khỏi build lại:
 cài theo mục dưới, thêm `RAG_BASE_URL=http://host.docker.internal:8001` vào
 `cinem/.env`, chạy `docker compose up -d backend`, rồi `make dev-rag` (lệnh này
@@ -316,6 +338,8 @@ python -m unittest discover -s RAG/tests -v
 | `server.py` | HTTP API `/ask`, `/health`, `/ingest` cho backend |
 | `refresh.py` | Tự nạp lại dữ liệu định kỳ và khi backend báo dữ liệu thay đổi |
 | `Dockerfile`, `docker-entrypoint.sh` | Image Docker và lệnh khởi động (tự ingest khi index trống) |
+| `sql/rag_db_role.sql`, `sql/apply-rag-role.sh` | Tạo tài khoản DB chỉ đọc `cinem_rag` cho bot |
+| `sql/check_rag_role.sql` | Kiểm tra tài khoản bot không sửa được database (`make rag-db-check`) |
 | `tests/test_rag.py` | Kiểm thử pipeline, nạp `.env` và mock Gemini |
 
 ## Kiểm thử
