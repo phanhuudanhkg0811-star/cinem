@@ -48,8 +48,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         pipeline = RAGPipeline()
         if args.command == "ingest":
-            result = pipeline.ingest(args.data, embedding_model=args.embedding_model,
-                                     chunk_size=args.chunk_size, overlap=args.overlap)
+            # Waits for a refresh the server may be running.
+            result = pipeline.refresh_index(wait=True, data_path=args.data,
+                                            embedding_model=args.embedding_model,
+                                            chunk_size=args.chunk_size, overlap=args.overlap)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "serve":
             serve(host=args.host, port=args.port)

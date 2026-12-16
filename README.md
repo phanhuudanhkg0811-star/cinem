@@ -83,8 +83,11 @@ The first `make up` builds the RAG image (CPU PyTorch plus the
 `intfloat/multilingual-e5-small` embedding model baked in, about 2 GB), so it
 takes several minutes; later starts are fast. On its first start the RAG
 container ingests movies, reviews, knowledge documents, and pricing into
-pgvector if the index is empty. After `make db-seed`, or whenever that data
-changes, refresh the index:
+pgvector if the index is empty. While running it keeps the index fresh on
+its own: it re-ingests every `RAG_REINGEST_MINUTES` (default 30), and the
+backend asks it to refresh within about a minute after a review, movie, or
+price changes (`RAG_INGEST_TOKEN`, see [`RAG/README.md`](RAG/README.md)).
+After `make db-seed` or a direct database edit, refresh it immediately:
 
 ```bash
 make rag-ingest                   # docker compose exec rag python -m RAG ingest

@@ -230,6 +230,21 @@ class RAGPipeline:
                 **_document_counts(documents), "embedding_model": embedding_model,
                 **sync_stats, "index": "postgresql:knowledge_embeddings"}
 
+    def refresh_index(self, wait: bool = True, **ingest_options) -> dict | None:
+        """Ingest while holding the shared ingest lock.
+
+        Returns the ingest stats, or ``None`` when ``wait`` is off and another
+        ingest (CLI, container start, an earlier refresh) is still running.
+        """
+
+        lock = getattr(self.store, "ingest_lock", None)
+        if lock is None:  # Stores without PostgreSQL (tests, fakes).
+            return self.ingest(**ingest_options)
+        with lock(wait=wait) as acquired:
+            if not acquired:
+                return None
+            return self.ingest(**ingest_options)
+
     def ask(self, question: str, top_k: int = config.RETRIEVAL_DEFAULT_TOP_K,
             min_score: float = config.RETRIEVAL_DEFAULT_MIN_SCORE,
             chat_model: str = config.CHAT_MODEL,

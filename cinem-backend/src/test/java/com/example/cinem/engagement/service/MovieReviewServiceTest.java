@@ -7,6 +7,7 @@ import com.example.cinem.common.exception.ForbiddenException;
 import com.example.cinem.engagement.dto.CreateReviewRequest;
 import com.example.cinem.engagement.dto.ReviewResponseDTO;
 import com.example.cinem.engagement.entity.MovieReview;
+import com.example.cinem.engagement.event.MovieReviewChangedEvent;
 import com.example.cinem.engagement.repository.MovieReviewRepository;
 import com.example.cinem.engagement.repository.ReviewAiSummaryRepository;
 import com.example.cinem.engagement.service.impl.MovieReviewServiceImpl;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -47,6 +49,8 @@ class MovieReviewServiceTest {
 
     @Mock
     private ReviewAiSummaryService reviewAiSummaryService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private ProfanityFilterService profanityFilterService;
     private MovieReviewServiceImpl movieReviewService;
@@ -63,7 +67,8 @@ class MovieReviewServiceTest {
                 ticketRepository,
                 userRepository,
                 profanityFilterService,
-                reviewAiSummaryService
+                reviewAiSummaryService,
+                eventPublisher
         );
 
         mockMovie = Movie.builder()
@@ -119,7 +124,7 @@ class MovieReviewServiceTest {
         var summaryService = new ReviewAiSummaryServiceImpl(
                 movieReviewRepository, summaries, new ObjectMapper(), redis, "", "", 30L);
         var reviews = new MovieReviewServiceImpl(movieReviewRepository, movieRepository,
-                ticketRepository, userRepository, profanityFilterService, summaryService);
+                ticketRepository, userRepository, profanityFilterService, summaryService, eventPublisher);
         mockMovie.setReviewCount(1);
         var existing = MovieReview.builder().id(10L).movie(mockMovie).user(mockUser)
                 .ratingStars(5).reviewText("Nhận xét cũ").build();
@@ -170,6 +175,8 @@ class MovieReviewServiceTest {
         // Verify movie stats updated and Redis L1 AI summary cache evicted (Plan 07)
         verify(movieRepository).save(mockMovie);
         verify(reviewAiSummaryService).evictCache(1L);
+        // CinemBot re-indexes reviews after the commit (RagIndexRefreshListener).
+        verify(eventPublisher).publishEvent(new MovieReviewChangedEvent(1L));
         assertThat(mockMovie.getRatingAverage()).isEqualTo(5.0);
         assertThat(mockMovie.getReviewCount()).isEqualTo(1);
     }

@@ -8,6 +8,7 @@ import com.example.cinem.common.exception.ForbiddenException;
 import com.example.cinem.common.exception.ResourceNotFoundException;
 import com.example.cinem.engagement.dto.*;
 import com.example.cinem.engagement.entity.MovieReview;
+import com.example.cinem.engagement.event.MovieReviewChangedEvent;
 import com.example.cinem.engagement.repository.MovieReviewRepository;
 import com.example.cinem.engagement.service.MovieReviewService;
 import com.example.cinem.engagement.service.ProfanityFilterService;
@@ -17,6 +18,7 @@ import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +41,7 @@ public class MovieReviewServiceImpl implements MovieReviewService {
     private final UserRepository userRepository;
     private final ProfanityFilterService profanityFilterService;
     private final ReviewAiSummaryService reviewAiSummaryService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -92,6 +95,7 @@ public class MovieReviewServiceImpl implements MovieReviewService {
 
         // Edits keep the review count unchanged, so invalidate both summary cache levels.
         reviewAiSummaryService.evictCache(movieId);
+        eventPublisher.publishEvent(new MovieReviewChangedEvent(movieId));
 
         return toResponseDTO(saved);
     }

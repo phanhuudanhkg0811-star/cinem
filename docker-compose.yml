@@ -78,6 +78,10 @@ services:
       RAG_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       CINEM_BACKEND_BASE_URL: http://backend:8080/api
       RAG_EMBED_LOCAL_ONLY: "true"
+      # Keep the vector index fresh: periodic re-ingest (0 = off) plus
+      # POST /ingest, which the backend calls after reviews/movies/prices change.
+      RAG_REINGEST_MINUTES: ${RAG_REINGEST_MINUTES:-30}
+      RAG_INGEST_TOKEN: ${RAG_INGEST_TOKEN:-cinem-local-ingest-token}
       TZ: Asia/Ho_Chi_Minh
     expose:
       - "8001"
@@ -113,6 +117,8 @@ services:
       # set RAG_BASE_URL=http://host.docker.internal:8001 in .env.
       RAG_BASE_URL: ${RAG_BASE_URL:-http://rag:8001}
       RAG_TIMEOUT_MS: ${RAG_TIMEOUT_MS:-60000}
+      # Must match the rag service; set your own value in .env outside local dev.
+      RAG_INGEST_TOKEN: ${RAG_INGEST_TOKEN:-cinem-local-ingest-token}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

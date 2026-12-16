@@ -2,8 +2,9 @@
 
 import hashlib
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Iterator
 
 from . import config
 from .database import _connection_settings
@@ -117,6 +118,11 @@ def _connect_postgres():
         return psycopg.connect(**settings, row_factory=dict_row)
     except psycopg.Error as exc:
         raise RagUnavailableError(f"Không kết nối được PostgreSQL cho RAG: {exc}") from exc
+
+
+# PostgreSQL advisory lock key shared by every ingest (server refresh, CLI,
+# container start), so two ingests never write knowledge_embeddings at once.
+INGEST_LOCK_KEY = 7_202_612_160
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -414,6 +420,27 @@ class PgVectorStore:
                 "Không tìm kiếm được knowledge_embeddings. Hãy kiểm tra migration pgvector."
             ) from exc
         finally:
+            connection.close()
+
+    @contextmanager
+    def ingest_lock(self, wait: bool = True) -> Iterator[bool]:
+        """Hold the ingest advisory lock; yields False if ``wait`` is off and it is taken."""
+
+        connection = self._connect()
+        try:
+            with connection.cursor() as cursor:
+                if wait:
+                    cursor.execute("SELECT pg_advisory_lock(%s)", (INGEST_LOCK_KEY,))
+                    acquired = True
+                else:
+                    cursor.execute("SELECT pg_try_advisory_lock(%s) AS acquired", (INGEST_LOCK_KEY,))
+                    row = cursor.fetchone()
+                    acquired = bool(row["acquired"] if isinstance(row, dict) else row[0])
+            # The lock belongs to the session; end the read transaction only.
+            connection.commit()
+            yield acquired
+        finally:
+            # Closing the session releases the lock.
             connection.close()
 
     def count(self, model: str | None = None) -> int:

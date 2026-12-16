@@ -14,7 +14,8 @@ def load_env(paths: tuple[Path, ...], environ=None) -> None:
     allowed = {"GEMINI_API_KEY", "GOOGLE_API_KEY", "RAG_EMBED_MODEL", "RAG_CHAT_MODEL",
                "RAG_EMBED_DEVICE", "RAG_EMBED_LOCAL_ONLY", "RAG_DATABASE_URL",
                "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER",
-               "POSTGRES_PASSWORD", "CINEM_BACKEND_BASE_URL", "CINEM_BACKEND_TIMEOUT_MS"}
+               "POSTGRES_PASSWORD", "CINEM_BACKEND_BASE_URL", "CINEM_BACKEND_TIMEOUT_MS",
+               "RAG_REINGEST_MINUTES", "RAG_INGEST_DEBOUNCE_SECONDS", "RAG_INGEST_TOKEN"}
     for path in paths:
         if not path.is_file():
             continue
@@ -56,6 +57,15 @@ GEMINI_RETRY_BACKOFF_SECONDS = 0.7
 # Whole budget for one Gemini request including retries (Backend waits 60 s
 # for the full RAG answer, which may need two Gemini requests).
 GEMINI_DEADLINE_SECONDS = float(os.getenv("RAG_GEMINI_DEADLINE_SECONDS", "25"))
+# Keep the vector index in step with the database while the server runs:
+# a periodic re-ingest (0 disables it) plus POST /ingest, which the Backend
+# calls after reviews, movies or prices change. Ingest only embeds changed
+# chunks, so an unchanged database costs a few reads.
+REINGEST_MINUTES = max(0.0, float(os.getenv("RAG_REINGEST_MINUTES", "30")))
+# Changes arriving within this window are folded into one ingest.
+INGEST_DEBOUNCE_SECONDS = max(0.0, float(os.getenv("RAG_INGEST_DEBOUNCE_SECONDS", "30")))
+# Shared secret for POST /ingest; empty disables the endpoint.
+INGEST_TOKEN = os.getenv("RAG_INGEST_TOKEN", "").strip()
 HELP_HINT = ("Bạn có thể hỏi mình về phim đang chiếu, lịch chiếu, giá vé, ghế trống "
              "hoặc chính sách đặt và đổi/hoàn vé nhé.")
 NO_EVIDENCE = "Xin lỗi, mình chưa có thông tin về vấn đề này. " + HELP_HINT
