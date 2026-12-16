@@ -94,6 +94,7 @@ Format: `<type>(<scope>): <short description>`
 Every PR and push to `dev` runs automated checks:
 1. **Frontend:** `npm ci` ➔ `npm run lint` ➔ `npm run build`
 2. **Backend:** `./mvnw compile -B` ➔ `./mvnw test-compile -B`
+3. **RAG:** `python -m unittest discover -s RAG/tests -v` (Python 3.13, no requirements needed; all external services are mocked)
 *All generated code must pass linter and compile checks successfully before submitting changes.*
 
 ---
