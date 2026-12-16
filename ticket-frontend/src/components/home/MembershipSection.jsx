@@ -66,7 +66,7 @@ export function MembershipSection() {
           <ul className="tiers">
             <li>
               <strong>Silver</strong>
-              <span>Ngay khi đăng ký (+100 PTS)</span>
+              <span>Ngay khi đăng ký</span>
             </li>
             <li>
               <strong>Gold</strong>
@@ -128,7 +128,7 @@ export function MembershipSection() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                 <Link to="/auth/register" className="btn btn-gold" style={{ minHeight: 48, padding: '0 24px' }}>
-                  Đăng ký thành viên (+100 Điểm)
+                  Đăng ký thành viên
                 </Link>
                 <Link to="/auth/login" className="btn btn-ghost" style={{ minHeight: 48, padding: '0 20px' }}>
                   Đăng nhập

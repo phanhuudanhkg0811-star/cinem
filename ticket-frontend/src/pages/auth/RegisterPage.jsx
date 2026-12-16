@@ -159,12 +159,12 @@ export function RegisterPage() {
                   SILVER VIP
                 </div>
                 <div className="perk" style={{ fontSize: 13 }}>
-                  +100 Điểm thưởng kích hoạt tức thì
+                  Tích lũy 5% giá trị mỗi đơn vé và bắp nước
                 </div>
               </div>
               <div className="row">
                 <span style={{ fontSize: 12, opacity: 0.8 }}>HẠNG THẺ KHỞI ĐẦU</span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--emerald)' }}>100 PTS</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--emerald)' }}>0 PTS</span>
               </div>
             </div>
 
@@ -213,7 +213,7 @@ export function RegisterPage() {
               Đăng Ký Thành Viên
             </h2>
             <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-              Nhận ngay <strong style={{ color: 'var(--gold)' }}>100 Điểm Thưởng</strong> vào tài khoản sau khi hoàn tất
+              Mỗi đơn hàng trực tuyến được tích <strong style={{ color: 'var(--gold)' }}>5% giá trị</strong> thành điểm thưởng
             </p>
           </div>
 
@@ -399,7 +399,7 @@ export function RegisterPage() {
               style={{ width: '100%', height: 50, justifyContent: 'center', fontSize: 15 }}
               disabled={isLoading}
             >
-              {isLoading ? 'Đang kích hoạt...' : 'Kích Hoạt Tài Khoản & Nhận 100 Điểm'}
+              {isLoading ? 'Đang kích hoạt...' : 'Kích Hoạt Tài Khoản'}
             </button>
           </form>
 
