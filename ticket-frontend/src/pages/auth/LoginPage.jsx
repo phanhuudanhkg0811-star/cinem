@@ -290,7 +290,7 @@ export function LoginPage() {
               to="/auth/register"
               style={{ color: 'var(--gold)', fontWeight: 700 }}
             >
-              Đăng ký ngay (+100 PTS)
+              Đăng ký ngay
             </Link>
           </div>
         </div>
