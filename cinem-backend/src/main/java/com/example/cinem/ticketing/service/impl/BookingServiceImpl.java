@@ -318,7 +318,8 @@ public class BookingServiceImpl implements BookingService {
                     seat.getSeatCode(),
                     seat.getSeatType(),
                     ticket.getUnitPrice(),
-                    ticket.getQrPayload()));
+                    ticket.getQrPayload(),
+                    ticket.getStatus()));
         }
 
         // 8. Create FnbOrder (PENDING status)
@@ -621,7 +622,8 @@ public class BookingServiceImpl implements BookingService {
                         t.getSeatCode(),
                         t.getSeat().getSeatType(),
                         t.getUnitPrice(),
-                        t.getQrPayload()))
+                        t.getQrPayload(),
+                        t.getStatus()))
                 .toList();
 
         List<BookingOrderResponse.BookingFnbLineDTO> fnbLineDTOs = new ArrayList<>();

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useCallback, useState, useRef } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import html2canvas from 'html2canvas'
 import jsPDF from 'jspdf'
@@ -14,42 +14,70 @@ import {
   X
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { useQuery } from '../../hooks/useQuery'
+import { displayableTickets, isDisplayableTicket, paymentLabel } from '../../utils/ticketPresentation'
 import { ticketService } from '../../services/ticketService'
 import '../../styles/ticket-stub.css'
 
-export function TicketStub({ order, initialTicketUuid = null, onClose }) {
-  const ticketsList = order?.tickets || []
-  const [activeTicketIndex, setActiveTicketIndex] = useState(0)
-  const [ticketDetail, setTicketDetail] = useState(null)
+export function TicketStub({ order, initialTicketUuid = null, isGuest = false, onClose }) {
+  const ticketsList = displayableTickets(order)
+  const [selectedCode, setSelectedCode] = useState(null)
+  const activeTicket = ticketsList.find((ticket) => ticket.ticketCode === selectedCode)
+    ?? ticketsList.find((ticket) => ticket.ticketUuid === initialTicketUuid)
+    ?? ticketsList[0]
+
+  return (
+    <div className="ticket-modal-overlay" onClick={onClose}>
+      <div className="ticket-modal-dialog" onClick={(e) => e.stopPropagation()}>
+        <div className="ticket-modal-header">
+          <div className="ticket-modal-title">
+            <Film style={{ color: 'var(--gold, #e5a93c)' }} size={22} />
+            <span>Cuống vé điện tử (E-Ticket)</span>
+          </div>
+          <button type="button" className="btn-close-modal" onClick={onClose} aria-label="Đóng">
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Seat tabs if multiple tickets in order */}
+        {ticketsList.length > 1 && (
+          <div className="stub-ticket-selector">
+            {ticketsList.map((t, idx) => (
+              <button
+                key={t.ticketUuid || idx}
+                type="button"
+                className={`stub-seat-tab ${activeTicket === t ? 'active' : ''}`}
+                onClick={() => setSelectedCode(t.ticketCode)}
+              >
+                Ghế {t.seatCode} ({t.seatType || 'STANDARD'})
+              </button>
+            ))}
+          </div>
+        )}
+
+        {activeTicket ? (
+          <TicketContent key={activeTicket.ticketCode} order={order} ticket={activeTicket} isGuest={isGuest} />
+        ) : (
+          <p role="status" className="ticket-modal-title">
+            {paymentLabel(order?.status)}{order?.status === 'PAID' && ' · Chưa có vé điện tử khả dụng'}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function TicketContent({ order, ticket, isGuest }) {
   const [isExporting, setIsExporting] = useState(false)
   const stubRef = useRef(null)
-
-  // Initialize or fetch details
-  useEffect(() => {
-    let isMounted = true
-
-    async function loadDetail() {
-      const currentUuid = initialTicketUuid || (order?.tickets && order.tickets[activeTicketIndex]?.ticketUuid)
-      if (!currentUuid) return
-
-      try {
-        const detail = await ticketService.getTicketDetail(currentUuid)
-        if (isMounted) {
-          setTicketDetail(detail)
-        }
-      } catch (err) {
-        console.warn('Could not fetch rich ticket detail, fallback to order summary:', err)
-      }
-    }
-
-    loadDetail()
-    return () => {
-      isMounted = false
-    }
-  }, [initialTicketUuid, order, activeTicketIndex])
-
-  // Select active ticket
-  const activeTicket = ticketsList[activeTicketIndex] || order?.tickets?.[0] || null
+  // Guest lookups already include the ticket status; the rich detail endpoint is for members.
+  const fetchDetail = useCallback(() => ticketService.getTicketDetail(ticket.ticketUuid), [ticket.ticketUuid])
+  const { data: detail } = useQuery(fetchDetail, { enabled: !isGuest && Boolean(ticket.ticketUuid) })
+  const ticketDetail = detail?.ticketUuid === ticket.ticketUuid ? detail : null
+  const activeTicket = ticketDetail ?? ticket
+  if (!isDisplayableTicket(activeTicket)) {
+    return <p role="status" className="ticket-modal-title">Vé điện tử không còn khả dụng</p>
+  }
 
   const movie = ticketDetail?.movie || order?.movie || {
     title: order?.movieTitle,
@@ -186,154 +214,128 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
     }
   }
 
-  const qrData = activeTicket?.qrPayload || ticketDetail?.qrPayload || 'CINEM-OFFLINE-TICKET'
-  const isCheckedIn = activeTicket?.status === 'CHECKED_IN' || ticketDetail?.status === 'CHECKED_IN'
+  const isCheckedIn = activeTicket.status === 'CHECKED_IN' || ticket.status === 'CHECKED_IN'
   const ageRating = movie.ageRating || 'P'
 
   return (
-    <div className="ticket-modal-overlay" onClick={onClose}>
-      <div className="ticket-modal-dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="ticket-modal-header">
-          <div className="ticket-modal-title">
-            <Film style={{ color: 'var(--gold, #e5a93c)' }} size={22} />
-            <span>Cuống vé điện tử (E-Ticket)</span>
+    <>
+      {/* Main Printable Ticket Stub */}
+      <div className="cinema-ticket-stub" ref={stubRef}>
+        {/* Main Body */}
+        <div className="ticket-main">
+          <div className="ticket-top-banner">
+            <div className="ticket-cinema-brand">
+              <span style={{ fontSize: '1.25rem' }}>★</span>
+              CINEM LUXE
+            </div>
+            <div className="ticket-top-meta">
+              <span className="ticket-code-pill">
+                {activeTicket.ticketCode}
+              </span>
+              {isCheckedIn ? (
+                <span className="status-badge paid" style={{ fontSize: '0.7rem' }}>
+                  <CheckCircle2 size={12} style={{ display: 'inline', marginRight: 4 }} />
+                  ĐÃ SOÁT VÉ
+                </span>
+              ) : (
+                <span className="status-badge upcoming" style={{ fontSize: '0.7rem' }}>
+                  <Clock size={12} style={{ display: 'inline', marginRight: 4 }} />
+                  HỢP LỆ
+                </span>
+              )}
+            </div>
           </div>
-          <button type="button" className="btn-close-modal" onClick={onClose} aria-label="Đóng">
-            <X size={18} />
-          </button>
+
+          <div className="ticket-movie-header">
+            <h2 className="ticket-movie-title">{movie.title || 'Tên phim chiếu rạp'}</h2>
+            <div className="ticket-badges-row">
+              <span className="ticket-tag format">{movie.format || '2D'}</span>
+              {/* Specific ticket-tag-age class prevents collision with global index.css .age */}
+              <span className={`ticket-tag-age age-${ageRating}`}>
+                {ageRating}
+              </span>
+              {movie.durationMinutes > 0 && (
+                <span className="ticket-tag lang">{movie.durationMinutes} phút</span>
+              )}
+              {movie.language && (
+                <span className="ticket-tag lang">{movie.language}</span>
+              )}
+            </div>
+          </div>
+
+          <div className="ticket-details-grid">
+            <div className="ticket-detail-item">
+              <span className="ticket-detail-label">Phòng chiếu</span>
+              <span className="ticket-detail-val">{showtime.roomName || 'Cinema Hall'}</span>
+            </div>
+            <div className="ticket-detail-item">
+              <span className="ticket-detail-label">Số ghế</span>
+              <span className="ticket-detail-val seat-highlight">
+                {activeTicket.seatCode || '—'}
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginLeft: 6 }}>
+                  ({activeTicket?.seatType || 'STANDARD'})
+                </span>
+              </span>
+            </div>
+            <div className="ticket-detail-item">
+              <span className="ticket-detail-label">Ngày chiếu</span>
+              <span className="ticket-detail-val">{formatShowDate(showtime.startTime)}</span>
+            </div>
+            <div className="ticket-detail-item">
+              <span className="ticket-detail-label">Suất chiếu</span>
+              <span className="ticket-detail-val">
+                {formatShowTime(showtime.startTime)} - {formatShowTime(showtime.endTime)}
+              </span>
+            </div>
+          </div>
+
+          {/* F&B line summary if present */}
+          {(order?.fnbSummary || (ticketDetail?.fnbLines && ticketDetail.fnbLines.length > 0)) && (
+            <div className="ticket-fnb-block">
+              <div className="ticket-fnb-title">
+                <Popcorn size={14} style={{ display: 'inline', marginRight: 5, verticalAlign: 'middle' }} />
+                Bắp nước đi kèm:
+              </div>
+              <div>
+                {ticketDetail?.fnbLines
+                  ? ticketDetail.fnbLines.map((l) => `${l.itemName} x${l.quantity}`).join(', ')
+                  : order?.fnbSummary}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Seat tabs if multiple tickets in order */}
-        {ticketsList && ticketsList.length > 1 && (
-          <div className="stub-ticket-selector">
-            {ticketsList.map((t, idx) => (
-              <button
-                key={t.ticketUuid || idx}
-                type="button"
-                className={`stub-seat-tab ${activeTicketIndex === idx ? 'active' : ''}`}
-                onClick={() => setActiveTicketIndex(idx)}
-              >
-                Ghế {t.seatCode} ({t.seatType || 'STANDARD'})
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Main Printable Ticket Stub */}
-        <div className="cinema-ticket-stub" ref={stubRef}>
-          {/* Main Body */}
-          <div className="ticket-main">
-            <div className="ticket-top-banner">
-              <div className="ticket-cinema-brand">
-                <span style={{ fontSize: '1.25rem' }}>★</span>
-                CINEM LUXE
-              </div>
-              <div className="ticket-top-meta">
-                <span className="ticket-code-pill">
-                  {activeTicket?.ticketCode || ticketDetail?.ticketCode || 'TCK-CINEM'}
-                </span>
-                {isCheckedIn ? (
-                  <span className="status-badge paid" style={{ fontSize: '0.7rem' }}>
-                    <CheckCircle2 size={12} style={{ display: 'inline', marginRight: 4 }} />
-                    ĐÃ SOÁT VÉ
-                  </span>
-                ) : (
-                  <span className="status-badge upcoming" style={{ fontSize: '0.7rem' }}>
-                    <Clock size={12} style={{ display: 'inline', marginRight: 4 }} />
-                    HỢP LỆ
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="ticket-movie-header">
-              <h2 className="ticket-movie-title">{movie.title || 'Tên phim chiếu rạp'}</h2>
-              <div className="ticket-badges-row">
-                <span className="ticket-tag format">{movie.format || '2D'}</span>
-                {/* Specific ticket-tag-age class prevents collision with global index.css .age */}
-                <span className={`ticket-tag-age age-${ageRating}`}>
-                  {ageRating}
-                </span>
-                {movie.durationMinutes > 0 && (
-                  <span className="ticket-tag lang">{movie.durationMinutes} phút</span>
-                )}
-                {movie.language && (
-                  <span className="ticket-tag lang">{movie.language}</span>
-                )}
-              </div>
-            </div>
-
-            <div className="ticket-details-grid">
-              <div className="ticket-detail-item">
-                <span className="ticket-detail-label">Phòng chiếu</span>
-                <span className="ticket-detail-val">{showtime.roomName || 'Cinema Hall'}</span>
-              </div>
-              <div className="ticket-detail-item">
-                <span className="ticket-detail-label">Số ghế</span>
-                <span className="ticket-detail-val seat-highlight">
-                  {activeTicket?.seatCode || 'A01'}
-                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginLeft: 6 }}>
-                    ({activeTicket?.seatType || 'STANDARD'})
-                  </span>
-                </span>
-              </div>
-              <div className="ticket-detail-item">
-                <span className="ticket-detail-label">Ngày chiếu</span>
-                <span className="ticket-detail-val">{formatShowDate(showtime.startTime)}</span>
-              </div>
-              <div className="ticket-detail-item">
-                <span className="ticket-detail-label">Suất chiếu</span>
-                <span className="ticket-detail-val">
-                  {formatShowTime(showtime.startTime)} - {formatShowTime(showtime.endTime)}
-                </span>
-              </div>
-            </div>
-
-            {/* F&B line summary if present */}
-            {(order?.fnbSummary || (ticketDetail?.fnbLines && ticketDetail.fnbLines.length > 0)) && (
-              <div className="ticket-fnb-block">
-                <div className="ticket-fnb-title">
-                  <Popcorn size={14} style={{ display: 'inline', marginRight: 5, verticalAlign: 'middle' }} />
-                  Bắp nước đi kèm:
-                </div>
-                <div>
-                  {ticketDetail?.fnbLines
-                    ? ticketDetail.fnbLines.map((l) => `${l.itemName} x${l.quantity}`).join(', ')
-                    : order?.fnbSummary}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Perforated Divider */}
-          <div className="ticket-perforation">
-            <div className="notch-top" />
-            <div className="perforation-line" />
-            <div className="notch-bottom" />
-          </div>
-
-          {/* Right/Stub QR Code Section */}
-          <div className="ticket-stub-side">
-            <div className="qr-code-wrapper">
-              <QRCodeSVG
-                value={qrData}
-                size={120}
-                level="M"
-                includeMargin={false}
-              />
-            </div>
-            <div className="ticket-scan-hint">Quét mã QR tại cổng soát vé vào rạp</div>
-            <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.9rem', color: 'var(--gold, #e5a93c)' }}>
-              {activeTicket?.seatCode || 'SEAT'} • {activeTicket?.ticketCode?.split('-').slice(-1)[0] || ''}
-            </div>
-            <div className="ticket-security-pill">
-              <ShieldCheck size={13} />
-              <span>Chữ ký số HMAC-SHA256</span>
-            </div>
-          </div>
+        {/* Perforated Divider */}
+        <div className="ticket-perforation">
+          <div className="notch-top" />
+          <div className="perforation-line" />
+          <div className="notch-bottom" />
         </div>
 
-        {/* Action Toolbar */}
+        {/* Right/Stub QR Code Section */}
+        <div className="ticket-stub-side">
+          {isCheckedIn ? (
+            <div className="ticket-scan-hint">Vé này đã được sử dụng.</div>
+          ) : (
+            <>
+              <div className="qr-code-wrapper">
+                <QRCodeSVG value={activeTicket.qrPayload} size={120} level="M" includeMargin={false} />
+              </div>
+              <div className="ticket-scan-hint">Quét mã QR tại cổng soát vé vào rạp</div>
+              <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.9rem', color: 'var(--gold, #e5a93c)' }}>
+                {activeTicket.seatCode} • {activeTicket.ticketCode.split('-').at(-1)}
+              </div>
+              <div className="ticket-security-pill">
+                <ShieldCheck size={13} />
+                <span>Chữ ký số HMAC-SHA256</span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Action Toolbar */}
+      {!isCheckedIn && (
         <div className="ticket-toolbar">
           <button
             type="button"
@@ -363,7 +365,7 @@ export function TicketStub({ order, initialTicketUuid = null, onClose }) {
             <span>In vé / Lưu PDF (Vector)</span>
           </button>
         </div>
-      </div>
-    </div>
+      )}
+    </>
   )
 }

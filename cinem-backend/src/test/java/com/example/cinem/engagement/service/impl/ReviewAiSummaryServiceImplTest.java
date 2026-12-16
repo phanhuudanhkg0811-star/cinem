@@ -9,17 +9,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -127,6 +132,22 @@ class ReviewAiSummaryServiceImplTest {
     }
 
     @Test
+    @ResourceLock(Resources.LOCALE)
+    void fallbackUsesDecimalPointWithVietnameseFormattingLocale() {
+        MovieReview review = MovieReview.builder().ratingStars(5).reviewText("Xuất sắc").build();
+        when(reviewRepository.findByMovieIdOrderByCreatedAtDesc(eq(4L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(review)));
+        when(summaryRepository.save(any(ReviewAiSummary.class))).thenAnswer(inv -> inv.getArgument(0));
+        Locale previous = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("vi-VN"));
+            assertThat(service.getOrGenerateSummary(4L, false).consensus()).contains("5.0/5");
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, previous);
+        }
+    }
+
+    @Test
     @DisplayName("Recomputes and updates summary when forceRefresh=true despite matching cache count")
     void getOrGenerateSummary_forceRefresh_recomputesAndUpdatesCache() {
         MovieReview review = MovieReview.builder().id(5L).ratingStars(5).reviewText("Phim rat dang xem").build();
@@ -183,6 +204,33 @@ class ReviewAiSummaryServiceImplTest {
 
         assertThat(dto.totalAnalyzedReviews()).isZero();
         assertThat(dto.consensus()).contains("Chưa có đánh giá nào");
+    }
+
+    @Test
+    void evictCacheDeletesL2InTransactionAndDefersRedisUntilCommit() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.evictCache(7L);
+            verify(summaryRepository).deleteByMovieId(7L);
+            verify(stringRedisTemplate, never()).delete(anyString());
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(stringRedisTemplate).delete("cinem:ai:review-summary:7");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void evictCacheKeepsRedisEntryOnRollback() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.evictCache(7L);
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                    sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            verify(stringRedisTemplate, never()).delete(anyString());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

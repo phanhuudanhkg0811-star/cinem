@@ -18,6 +18,7 @@ import { FnbDrawer } from '../../components/common/FnbDrawer'
 import { SearchModal } from '../../components/common/SearchModal'
 import { Toast } from '../../components/common/Toast'
 
+import { useToast } from '../../hooks/useToast'
 import { CINEMAS } from '../../services/mockData'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -26,8 +27,7 @@ export function HomePage() {
   const navigate = useNavigate()
   const [activeModal, setActiveModal] = useState(null) // 'search' | 'trailer' | 'fnb' | null
   const [trailerYt, setTrailerYt] = useState('')
-  const [toastMessage, setToastMessage] = useState('')
-  const toastTimeoutRef = useRef(null)
+  const [toastMessage, showToast] = useToast()
   const lenisRef = useRef(null)
 
   // Booking state - single cinema default
@@ -40,13 +40,6 @@ export function HomePage() {
     room: null,
     showtimeId: null
   })
-
-  // Toast helper
-  const showToast = (msg) => {
-    setToastMessage(msg)
-    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current)
-    toastTimeoutRef.current = setTimeout(() => setToastMessage(''), 2600)
-  }
 
   // Smooth scroll helper
   const scrollTo = (selector) => {
@@ -111,13 +104,13 @@ export function HomePage() {
     setActiveModal('trailer')
   }
 
-  const handleCopyCode = (code) => {
+  const handleCopyCode = async (code) => {
     try {
-      navigator.clipboard?.writeText(code)
+      await navigator.clipboard.writeText(code)
+      showToast(`Đã sao chép mã ưu đãi ${code}`)
     } catch {
-      // ignore
+      showToast(`Không thể sao chép. Vui lòng nhập mã ${code} khi thanh toán.`)
     }
-    showToast(`Đã sao chép mã ưu đãi ${code}`)
   }
 
   const handlePrefillMovie = (movieId) => {

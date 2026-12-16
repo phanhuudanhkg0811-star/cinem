@@ -16,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -150,8 +152,27 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
     }
 
     @Override
+    @Transactional
     public void evictCache(Long movieId) {
-        if (movieId == null || stringRedisTemplate == null) {
+        if (movieId == null) {
+            return;
+        }
+        summaryRepository.deleteByMovieId(movieId);
+        // Keep L1 until the L2 deletion commits; a rollback should leave both caches intact.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    evictRedisCache(movieId);
+                }
+            });
+        } else {
+            evictRedisCache(movieId);
+        }
+    }
+
+    private void evictRedisCache(Long movieId) {
+        if (stringRedisTemplate == null) {
             return;
         }
         try {
@@ -293,7 +314,7 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
                 ? "Nhận xét của khán giả nhìn chung ở mức khá với nhiều góc nhìn khác nhau."
                 : "Phim nhận được nhiều ý kiến góp ý trái chiều từ khán giả.";
 
-        String consensus = String.format(
+        String consensus = String.format(Locale.ROOT,
                 "%s Điểm trung bình đạt %.1f/5 dựa trên %d nhận xét chi tiết.",
                 tone, avgRating, reviews.size()
         );

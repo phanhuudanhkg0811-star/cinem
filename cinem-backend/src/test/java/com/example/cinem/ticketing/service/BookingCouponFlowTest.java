@@ -170,6 +170,7 @@ class BookingCouponFlowTest {
         assertThat(res.totalAmount()).isEqualTo(150000);
         assertThat(res.status()).isEqualTo("PAID");
         assertThat(res.tickets()).hasSize(1);
+        assertThat(res.tickets().getFirst().status()).isEqualTo("ISSUED");
         verify(fnbOrderRepository, times(1)).save(any(FnbOrder.class));
         verify(fnbItemRepository, times(1)).saveAndFlush(combo);
         assertThat(combo.getStockQuantity()).isEqualTo(9);
@@ -395,6 +396,7 @@ class BookingCouponFlowTest {
                 .id(50L).orderCode("CNM-SEC-1").userId(4L).showtime(showtime)
                 .seatSubtotal(100000).fnbSubtotal(0).discountAmount(0).totalAmount(100000)
                 .status("PAID").guestEmail("owner@cinem.vn").guestPhone("0909111222").build();
+        order.getTickets().add(Ticket.builder().seat(seat1).status("CHECKED_IN").build());
         when(bookingOrderRepository.findByOrderCode("CNM-SEC-1")).thenReturn(Optional.of(order));
         when(fnbOrderRepository.findByBookingOrderId(50L)).thenReturn(Optional.empty());
 
@@ -409,6 +411,7 @@ class BookingCouponFlowTest {
         // Matching guest email -> Allowed
         BookingOrderResponse guestRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", null, null, "OWNER@CINEM.VN", null);
         assertThat(guestRes.orderCode()).isEqualTo("CNM-SEC-1");
+        assertThat(guestRes.tickets().getFirst().status()).isEqualTo("CHECKED_IN");
 
         // Owner customer -> Allowed
         BookingOrderResponse ownerRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 4L, "CUSTOMER", null, null);
