@@ -555,13 +555,17 @@ public class BookingServiceImpl implements BookingService {
         BookingOrder bookingOrder = bookingOrderRepository.findByOrderCode(orderCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt vé với mã: " + orderCode));
 
-        boolean isPrivilegedRole = currentRole != null
-                && ("STAFF".equalsIgnoreCase(currentRole) || "ADMIN".equalsIgnoreCase(currentRole));
+        String normalizedRole = currentRole == null ? null : currentRole.replaceFirst("(?i)^ROLE_", "");
+        boolean isPrivilegedRole = normalizedRole != null
+                && ("STAFF".equalsIgnoreCase(normalizedRole) || "ADMIN".equalsIgnoreCase(normalizedRole));
         boolean isOwner = currentUserId != null
                 && bookingOrder.getUserId() != null
                 && bookingOrder.getUserId().equals(currentUserId);
+        // When the caller supplies an email/phone (the order lookup form), always verify it,
+        // even for the owner: a wrong email must never reveal the order.
+        boolean contactSupplied = (email != null && !email.isBlank()) || (phone != null && !phone.isBlank());
 
-        if (!isPrivilegedRole && !isOwner) {
+        if (contactSupplied || (!isPrivilegedRole && !isOwner)) {
             String ownerEmail = bookingOrder.getGuestEmail();
             String ownerPhone = bookingOrder.getGuestPhone();
             if ((ownerEmail == null || ownerEmail.isBlank() || ownerPhone == null || ownerPhone.isBlank())

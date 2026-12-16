@@ -417,5 +417,25 @@ class BookingCouponFlowTest {
         // Staff role -> Allowed
         BookingOrderResponse staffRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 3L, "STAFF", null, null);
         assertThat(staffRes.orderCode()).isEqualTo("CNM-SEC-1");
+
+        // Staff role as sent by the controller (Role enum name) -> Allowed
+        BookingOrderResponse roleStaffRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 3L, "ROLE_STAFF", null, null);
+        assertThat(roleStaffRes.orderCode()).isEqualTo("CNM-SEC-1");
+
+        // Anonymous with wrong email -> Forbidden
+        assertThatThrownBy(() -> service.getBookingByOrderCodeAuthorized("CNM-SEC-1", null, null, "sai@cinem.vn", null))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Owner using the lookup form with a wrong email -> Forbidden
+        assertThatThrownBy(() -> service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 4L, "ROLE_CUSTOMER", "sai@cinem.vn", null))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Admin using the lookup form with a wrong email -> Forbidden
+        assertThatThrownBy(() -> service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 1L, "ROLE_ADMIN", "sai@cinem.vn", null))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Owner using the lookup form with the right email -> Allowed
+        BookingOrderResponse ownerLookupRes = service.getBookingByOrderCodeAuthorized("CNM-SEC-1", 4L, "ROLE_CUSTOMER", "owner@cinem.vn", null);
+        assertThat(ownerLookupRes.orderCode()).isEqualTo("CNM-SEC-1");
     }
 }
