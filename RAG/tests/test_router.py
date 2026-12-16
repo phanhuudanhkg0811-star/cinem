@@ -179,5 +179,90 @@ class RouterTests(unittest.TestCase):
         self.assertNotIn("A11", text)
 
 
+class RouterIntentTableTests(unittest.TestCase):
+    """Question -> intent table covering the misrouted questions from review."""
+
+    CASES = [
+        # (question, expected intent)
+        ("Phim Dune dài bao nhiêu phút?", "STATIC_RAG"),
+        ("Phim Mai được bao nhiêu sao?", "STATIC_RAG"),
+        ("Phim Dune thời lượng mấy tiếng?", "STATIC_RAG"),
+        ("Điểm trung bình của phim Dune là bao nhiêu?", "STATIC_RAG"),
+        ("Ghế VIP có giá cao hơn ghế Standard không?", "STATIC_RAG"),
+        ("Vé IMAX đắt hơn 2D bao nhiêu?", "STATIC_RAG"),
+        ("Ghế VIP và ghế thường khác gì nhau?", "STATIC_RAG"),
+        ("Rạp ở địa điểm nào?", "STATIC_RAG"),
+        ("Quên mang vé thì sao?", "STATIC_RAG"),
+        ("Phim Dune thuộc thể loại gì?", "STATIC_RAG"),
+        ("Vé VIP suất 20h hôm nay giá bao nhiêu?", "DYNAMIC_PRICE"),
+        ("Cho tôi báo giá vé phim này.", "DYNAMIC_PRICE"),
+        ("Phim Dune lúc 20h còn ghế VIP không?", "SEAT_AVAILABILITY"),
+        ("Ghế VIP còn không?", "SEAT_AVAILABILITY"),
+        ("Lịch chiếu phim Dune ngày mai?", "SHOWTIMES"),
+        ("Combo bắp nước giá bao nhiêu?", "CLARIFICATION"),
+        ("Bao nhiêu?", "CLARIFICATION"),
+    ]
+
+    def test_intent_table(self):
+        router = IntentRouter()
+        for question, expected in self.CASES:
+            with self.subTest(question=question):
+                self.assertEqual(router.classify(question).intent, expected)
+
+    def test_strong_rule_is_not_overridden_by_ambiguity(self):
+        decision = IntentRouter().classify("Phim Dune dài bao nhiêu phút?")
+        self.assertEqual(decision.ambiguities, ())
+
+    def test_movie_attribute_is_reported(self):
+        router = IntentRouter()
+        self.assertEqual(router.classify("Phim Dune dài bao nhiêu phút?").entities["movie_attr"], "duration")
+        self.assertEqual(router.classify("Phim Mai được bao nhiêu sao?").entities["movie_attr"], "rating")
+        self.assertIsNone(router.classify("Quên mang vé thì sao?").entities["movie_attr"])
+
+
+class MovieExtractionTests(unittest.TestCase):
+    TITLES = [(8, "Dune: Hành Tinh Cát"), (3, "Mai"), (5, "Lật Mặt 7: Một Điều Ước")]
+
+    def test_regex_fallback_stops_before_question_words(self):
+        for question, expected in (
+            ("Phim Dune dài bao nhiêu phút?", "dune"),
+            ("Phim Mai được bao nhiêu sao?", "mai"),
+            ("Phim Dune bản IMAX giá vé bao nhiêu?", "dune"),
+            ("Phim Dune thuộc thể loại gì?", "dune"),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(extract_entities(question)["movie"], expected)
+
+    def test_regex_fallback_ignores_question_and_genre_words(self):
+        for question in ("Phim nào đang hot?", "Có phim hoạt hình nào cho trẻ em không?",
+                         "Phim gì hay?"):
+            with self.subTest(question=question):
+                self.assertIsNone(extract_entities(question)["movie"])
+
+    def test_known_titles_resolve_movie_id_without_accents(self):
+        router = IntentRouter(movie_titles=lambda: self.TITLES)
+        entities = router.classify("phim lat mat 7 mot dieu uoc chieu may gio?").entities
+        self.assertEqual(entities["movie_id"], 5)
+        self.assertEqual(entities["movie"], "Lật Mặt 7: Một Điều Ước")
+
+    def test_longest_multiword_title_wins_anywhere_in_question(self):
+        router = IntentRouter(movie_titles=lambda: self.TITLES)
+        entities = router.classify("Dune hành tinh cát dài bao nhiêu phút?").entities
+        self.assertEqual(entities["movie_id"], 8)
+
+    def test_single_word_title_needs_phim_prefix(self):
+        router = IntentRouter(movie_titles=lambda: self.TITLES)
+        self.assertEqual(router.classify("Phim Mai được bao nhiêu sao?").entities["movie_id"], 3)
+        # "ngày mai" (tomorrow) must not be read as the movie "Mai".
+        self.assertIsNone(router.classify("Lịch chiếu ngày mai thế nào?").entities["movie_id"])
+
+    def test_title_provider_failure_falls_back_to_regex(self):
+        def broken():
+            raise RuntimeError("database down")
+        entities = IntentRouter(movie_titles=broken).classify("Phim Dune dài bao nhiêu phút?").entities
+        self.assertEqual(entities["movie"], "dune")
+        self.assertIsNone(entities["movie_id"])
+
+
 if __name__ == "__main__":
     unittest.main()

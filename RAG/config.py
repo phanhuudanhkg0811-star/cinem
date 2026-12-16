@@ -48,4 +48,14 @@ BACKEND_BASE_URL = os.getenv("CINEM_BACKEND_BASE_URL", "http://localhost:8080/ap
 BACKEND_TIMEOUT_SECONDS = max(0.5, float(os.getenv("CINEM_BACKEND_TIMEOUT_MS", "3000")) / 1000)
 ROUTER_MIN_CONFIDENCE = 0.62
 ROUTER_MIN_MARGIN = 0.06
-NO_EVIDENCE = "Không tìm thấy thông tin phù hợp trong dữ liệu đã lập chỉ mục."
+ROUTER_TITLE_TTL_SECONDS = 300
+# Gemini often answers 503 when overloaded; one quick retry usually succeeds.
+GEMINI_TIMEOUT_SECONDS = float(os.getenv("RAG_GEMINI_TIMEOUT_SECONDS", "20"))
+GEMINI_RETRIES = int(os.getenv("RAG_GEMINI_RETRIES", "2"))
+GEMINI_RETRY_BACKOFF_SECONDS = 0.7
+# Whole budget for one Gemini request including retries (Backend waits 60 s
+# for the full RAG answer, which may need two Gemini requests).
+GEMINI_DEADLINE_SECONDS = float(os.getenv("RAG_GEMINI_DEADLINE_SECONDS", "25"))
+HELP_HINT = ("Bạn có thể hỏi mình về phim đang chiếu, lịch chiếu, giá vé, ghế trống "
+             "hoặc chính sách đặt và đổi/hoàn vé nhé.")
+NO_EVIDENCE = "Xin lỗi, mình chưa có thông tin về vấn đề này. " + HELP_HINT

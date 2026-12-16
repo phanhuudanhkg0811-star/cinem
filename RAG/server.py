@@ -72,6 +72,11 @@ def make_handler(pipeline: RAGPipeline):
                 self._send_json(400, {"error": "Câu hỏi không được để trống."})
                 return
 
+            history = data.get("history")
+            if history is not None and not isinstance(history, list):
+                self._send_json(400, {"error": "history phải là danh sách {role, content}."})
+                return
+
             top_k = data.get("top_k", config.RETRIEVAL_DEFAULT_TOP_K)
             min_score = data.get("min_score", config.RETRIEVAL_DEFAULT_MIN_SCORE)
             try:
@@ -88,7 +93,7 @@ def make_handler(pipeline: RAGPipeline):
                                  "và min_score trong khoảng 0-1."
                     })
                     return
-                result = pipeline.ask(question, top_k=top_k, min_score=min_score)
+                result = pipeline.ask(question, top_k=top_k, min_score=min_score, history=history)
                 self._send_json(200, result)
             except RagUnavailableError:
                 # Details (hosts, users, configuration) stay in the server log.

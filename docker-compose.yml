@@ -78,6 +78,11 @@ services:
       SPRING_REDIS_HOST: redis
       SPRING_REDIS_PORT: 6379
       UC17_BASE_URL: http://uc17-forecast:8002
+      # RAG runs on the host (python -m RAG serve --port 8001), not in compose
+      RAG_BASE_URL: ${RAG_BASE_URL:-http://host.docker.internal:8001}
+      RAG_TIMEOUT_MS: ${RAG_TIMEOUT_MS:-60000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
