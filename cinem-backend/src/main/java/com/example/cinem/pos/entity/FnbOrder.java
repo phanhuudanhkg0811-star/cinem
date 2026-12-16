@@ -62,7 +62,7 @@ public class FnbOrder {
 
     @Column(name = "fulfillment_status", nullable = false, length = 20)
     @Builder.Default
-    private String fulfillmentStatus = "PENDING"; // PENDING, FULFILLED
+    private String fulfillmentStatus = "PENDING"; // PENDING, FULFILLED, CANCELLED
 
     /** Set when staff hand the order over; null while PENDING. */
     @Column(name = "fulfilled_at")
