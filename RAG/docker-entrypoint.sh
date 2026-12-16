@@ -14,7 +14,7 @@ except Exception:
     count = 0
 if count == 0:
     print("No RAG vectors yet: ingesting movies, reviews, knowledge and pricing ...", flush=True)
-    print(pipeline.ingest(), flush=True)
+    print(pipeline.refresh_index(wait=True), flush=True)
 else:
     print(f"RAG index ready: {count} chunks", flush=True)
 PY
