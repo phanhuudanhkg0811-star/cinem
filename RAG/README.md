@@ -28,6 +28,22 @@ make logs-rag      # xem log
   hoặc khi dữ liệu thay đổi, chạy `make rag-ingest`.
 - Sửa code RAG thì build lại: `docker compose up -d --build rag`.
 
+### Dữ liệu luôn mới (tự nạp lại)
+
+Lịch chiếu, giá vé, ghế trống và danh mục phim luôn được đọc trực tiếp từ database/API.
+Phần tìm theo nghĩa (review, mô tả phim, chính sách, bảng giá trong `knowledge_embeddings`)
+được giữ mới bằng hai cơ chế, cả hai đều dùng ingest tăng dần (chỉ embed đoạn mới hoặc đã đổi):
+
+- **Định kỳ:** server tự ingest lại mỗi `RAG_REINGEST_MINUTES` phút (mặc định 30, `0` để tắt).
+- **Khi dữ liệu đổi:** backend gọi `POST /ingest` (header `X-Ingest-Token`) sau khi có review mới,
+  phim được thêm/sửa/đổi trạng thái hoặc giá vé thay đổi. Các yêu cầu trong
+  `RAG_INGEST_DEBOUNCE_SECONDS` giây (mặc định 30) được gộp thành một lần ingest, nên dữ liệu
+  mới vào bot trong khoảng một phút. Endpoint chỉ bật khi đặt `RAG_INGEST_TOKEN`; backend và
+  RAG phải dùng cùng một giá trị (compose có sẵn giá trị cho môi trường local).
+
+Hai lần ingest không bao giờ chạy chồng nhau: chúng dùng chung một advisory lock của
+PostgreSQL, kể cả lệnh `make rag-ingest` chạy tay (lệnh này chờ lượt đang chạy xong).
+
 Khi đang phát triển RAG, có thể chạy trên máy thay cho container để khỏi build lại:
 cài theo mục dưới, thêm `RAG_BASE_URL=http://host.docker.internal:8001` vào
 `cinem/.env`, chạy `docker compose up -d backend`, rồi `make dev-rag` (lệnh này
@@ -297,7 +313,8 @@ python -m unittest discover -s RAG/tests -v
 | `live.py` | Gọi API backend cho lịch chiếu, ghế trống, báo giá |
 | `catalog.py` | Danh mục phim và lịch chiếu theo ngày từ database |
 | `smalltalk.py` | Câu trả lời cho xã giao và câu hỏi ngoài lề (intent `OTHER`) |
-| `server.py` | HTTP API `/ask`, `/health` cho backend |
+| `server.py` | HTTP API `/ask`, `/health`, `/ingest` cho backend |
+| `refresh.py` | Tự nạp lại dữ liệu định kỳ và khi backend báo dữ liệu thay đổi |
 | `Dockerfile`, `docker-entrypoint.sh` | Image Docker và lệnh khởi động (tự ingest khi index trống) |
 | `tests/test_rag.py` | Kiểm thử pipeline, nạp `.env` và mock Gemini |
 
