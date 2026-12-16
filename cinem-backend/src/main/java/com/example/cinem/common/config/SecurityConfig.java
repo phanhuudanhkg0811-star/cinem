@@ -65,7 +65,12 @@ public class SecurityConfig {
                                 "/v1/tickets/**",
                                 "/api/v1/tickets/**",
                                 "/v1/loyalty/**",
-                                "/api/v1/loyalty/**"
+                                "/api/v1/loyalty/**",
+                                // Stored CinemBot history is per account; /bot/chat stays public.
+                                "/bot/history",
+                                "/api/bot/history",
+                                "/v1/bot/history",
+                                "/api/v1/bot/history"
                         ).authenticated()
                         .requestMatchers(
                                 HttpMethod.POST,

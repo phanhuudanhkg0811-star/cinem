@@ -3,6 +3,7 @@ package com.example.cinem.bot.controller;
 import com.example.cinem.bot.dto.BotChatRequest;
 import com.example.cinem.bot.dto.BotChatResponse;
 import com.example.cinem.bot.dto.BotSourceDTO;
+import com.example.cinem.bot.service.BotHistoryService;
 import com.example.cinem.bot.service.BotService;
 import com.example.cinem.common.exception.GlobalExceptionHandler;
 import com.example.cinem.common.exception.TooManyRequestsException;
@@ -14,12 +15,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,13 +38,18 @@ class BotControllerTest {
     private BotService botService;
 
     @Mock
+    private BotHistoryService historyService;
+
+    @Mock
     private RedisRateLimiterService rateLimiterService;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new BotController(botService, rateLimiterService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new BotController(botService, historyService, rateLimiterService))
+                // Resolve @AuthenticationPrincipal as in the app (null when anonymous).
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -52,7 +63,7 @@ class BotControllerTest {
                 List.of(new BotSourceDTO(1, 0.89, "rev-1", "REVIEW", "Dune 2 Review", "Đánh giá phim: Dune 2",
                         0, 0, 19, "Diễn xuất ấn tượng", 0, 19))
         );
-        when(botService.ask(any(BotChatRequest.class))).thenReturn(mockReply);
+        when(botService.ask(any(BotChatRequest.class), isNull())).thenReturn(mockReply);
 
         mockMvc.perform(post("/bot/chat")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -86,5 +97,13 @@ class BotControllerTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string("Retry-After", "25"))
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    @DisplayName("GET/DELETE /bot/history return 401 without a logged-in user")
+    void history_withoutUser_returns401() throws Exception {
+        mockMvc.perform(get("/bot/history")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/bot/history")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(historyService);
     }
 }

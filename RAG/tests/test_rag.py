@@ -775,7 +775,7 @@ class RAGTests(unittest.TestCase):
         self.assertNotIn("FAQ nội dung cũ", chunks[0].text)
         self.assertNotIn("knowledge_documents/6", [chunk.source for chunk in chunks])
 
-    def test_no_match_does_not_call_gemini(self):
+    def test_no_match_answers_as_other_without_context(self):
         self.seed()
         self.pipeline.ingest(self.data)
         self.encoder.encode.return_value.tolist.return_value = [[-1.0, -1.0]]
@@ -783,7 +783,10 @@ class RAGTests(unittest.TestCase):
             result = self.pipeline.ask("quantumcryptography")
         self.assertEqual(result["answer"], NO_EVIDENCE)
         self.assertEqual(result["sources"], [])
-        generate.assert_not_called()
+        # No evidence: Gemini only chats as the cinema bot (OTHER), never
+        # with retrieval context; its non-text mock reply falls back here.
+        self.assertTrue(generate.call_args.kwargs["other"])
+        self.assertEqual(generate.call_args.args[2], "")
 
     def test_citation_validator_rejects_invalid_references(self):
         self.assertTrue(validate_citations("Thông tin [1] và [2].", 2).valid)
@@ -863,7 +866,10 @@ class RAGTests(unittest.TestCase):
             result = self.pipeline.ask("Câu hỏi không có dữ liệu")
         self.assertEqual(result["answer"], NO_EVIDENCE)
         self.assertEqual(result["sources"], [])
-        generate.assert_not_called()
+        # No evidence: Gemini only chats as the cinema bot (OTHER), never
+        # with retrieval context; its non-text mock reply falls back here.
+        self.assertTrue(generate.call_args.kwargs["other"])
+        self.assertEqual(generate.call_args.args[2], "")
 
     def test_search_ranks_dense_vectors_and_applies_threshold(self):
         self.seed()
@@ -874,7 +880,8 @@ class RAGTests(unittest.TestCase):
         generate.assert_called_once()
         self.assertEqual(result["sources"][0]["source"], "movies.md")
         self.assertAlmostEqual(result["sources"][0]["score"], 0.8)
-        result = self.pipeline.ask("phim", min_score=0.9)
+        with patch.object(GeminiClient, "generate", return_value="Mình chưa có thông tin này."):
+            result = self.pipeline.ask("phim", min_score=0.9)
         self.assertEqual(result["sources"], [])
 
     def test_pipeline_applies_source_caps_and_assigns_final_citations(self):
@@ -942,7 +949,8 @@ class RAGTests(unittest.TestCase):
         self.pipeline.ingest(self.data)
         self.assertEqual(len(self.store.rows), 1)
         self.encoder.encode.return_value.tolist.return_value = [[1.0, 0.0]]
-        self.assertEqual(self.pipeline.ask("viễn tưởng")["sources"], [])
+        with patch.object(GeminiClient, "generate", return_value="Mình chưa có thông tin này."):
+            self.assertEqual(self.pipeline.ask("viễn tưởng")["sources"], [])
         original = dict(self.store.rows)
         self.write("broken.json", "{invalid json")
         with self.assertRaises(ValueError):

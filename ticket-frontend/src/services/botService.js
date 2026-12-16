@@ -1,4 +1,20 @@
-import { httpClient } from '../api/httpClient'
+import { apiClient } from '../api/client'
+
+const NETWORK_ERROR_MESSAGE = 'CinemBot đang tạm bận hoặc chưa kết nối được máy chủ. Vui lòng thử lại.'
+
+// apiClient carries the customer's access token, so the backend knows whose
+// conversation this is (stored history for accounts, none for guests).
+async function callBot(request) {
+  try {
+    const response = await request()
+    return response.data?.data
+  } catch (error) {
+    if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError') throw error
+    const wrapped = new Error(error?.response?.data?.message || NETWORK_ERROR_MESSAGE)
+    wrapped.status = error?.response?.status ?? 0
+    throw wrapped
+  }
+}
 
 const MOCK_BOT_ENABLED = import.meta.env.VITE_MOCK_BOT === 'true'
 
@@ -79,9 +95,12 @@ function normalizeBotResponse(payload, fallbackQuestion) {
 
 /**
  * Send a question to the CinemBot RAG endpoint.
+ * `history` holds a guest's earlier turns ({ role: 'user' | 'assistant', content })
+ * so follow-ups such as "còn thứ 7 thì sao?" keep their context. Logged-in
+ * users send none: the backend uses their stored conversation.
  * Falls back to mock responses only when VITE_MOCK_BOT=true.
  */
-export async function askCinemBot({ question, topK = 4, signal }) {
+export async function askCinemBot({ question, topK = 4, history = [], signal }) {
   const trimmed = question.trim()
   if (!trimmed) {
     throw new Error('Vui lòng nhập câu hỏi trước khi gửi.')
@@ -95,11 +114,25 @@ export async function askCinemBot({ question, topK = 4, signal }) {
     return buildMockReply(trimmed)
   }
 
-  const data = await httpClient.post(
-    '/bot/chat',
-    { question: trimmed, topK },
-    { signal, timeout: 30000 }
+  const data = await callBot(() =>
+    apiClient.post(
+      '/v1/bot/chat',
+      history.length > 0 ? { question: trimmed, topK, history } : { question: trimmed, topK },
+      { signal, timeout: 30000 }
+    )
   )
 
   return normalizeBotResponse(data, trimmed)
+}
+
+/** Stored conversation of the logged-in user, oldest first. */
+export async function fetchBotHistory({ signal } = {}) {
+  if (MOCK_BOT_ENABLED) return []
+  const data = await callBot(() => apiClient.get('/v1/bot/history', { signal }))
+  return Array.isArray(data) ? data : []
+}
+
+export async function clearBotHistory() {
+  if (MOCK_BOT_ENABLED) return
+  await callBot(() => apiClient.delete('/v1/bot/history'))
 }

@@ -431,3 +431,92 @@ class PgVectorStore:
                     cursor.close()
         finally:
             connection.close()
+
+    def movie_titles(self) -> list[tuple[int, str]]:
+        """Return (id, title) of non-archived movies for the intent router."""
+
+        connection = self._connect()
+        try:
+            cursor = connection.cursor()
+            try:
+                cursor.execute("SELECT id, title FROM movies WHERE status <> 'ARCHIVED' ORDER BY id")
+                return [(int(row["id"]), str(row["title"])) for row in cursor.fetchall()]
+            finally:
+                cursor.close()
+        finally:
+            connection.close()
+
+    def showtimes_between(self, start, end) -> list[dict]:
+        """Bookable showtimes starting in [start, end), with their movie, earliest first.
+
+        Same filter as the public ``GET /v1/showtimes`` (SCHEDULED or
+        OPEN_BOOKING), but across every movie, so "hôm nay chiếu phim nào?"
+        is answered from real showtimes instead of the movie status.
+        """
+
+        connection = self._connect()
+        try:
+            cursor = connection.cursor()
+            try:
+                cursor.execute("""
+                    SELECT s.id, s.start_time, r.name AS room_name, r.room_type,
+                           m.id AS movie_id, m.title, m.status, m.duration_minutes, m.age_rating,
+                           COALESCE((SELECT array_agg(g.name ORDER BY g.name)
+                                     FROM movie_genres mg JOIN genres g ON g.id = mg.genre_id
+                                     WHERE mg.movie_id = m.id), '{}') AS genres
+                    FROM showtimes s
+                    JOIN movies m ON m.id = s.movie_id
+                    JOIN screening_rooms r ON r.id = s.room_id
+                    WHERE s.status IN ('SCHEDULED', 'OPEN_BOOKING')
+                      AND s.start_time >= %(start)s AND s.start_time < %(end)s
+                    ORDER BY s.start_time, s.id
+                """, {"start": start, "end": end})
+                return [{
+                    "showtime_id": int(row["id"]), "start_time": row["start_time"],
+                    "room_name": row["room_name"], "room_type": row["room_type"],
+                    "movie_id": int(row["movie_id"]), "title": str(row["title"]),
+                    "status": row["status"], "duration_minutes": row["duration_minutes"],
+                    "age_rating": row["age_rating"], "genres": list(row["genres"] or ()),
+                } for row in cursor.fetchall()]
+            finally:
+                cursor.close()
+        finally:
+            connection.close()
+
+    def movie_catalog(self) -> list[dict]:
+        """Every non-archived movie with genres and review stats (MOVIE_LIST answers)."""
+
+        connection = self._connect()
+        try:
+            cursor = connection.cursor()
+            try:
+                cursor.execute("""
+                    SELECT m.id, m.title, m.status, m.duration_minutes, m.age_rating,
+                           m.release_date,
+                           COALESCE(array_agg(DISTINCT g.name) FILTER (WHERE g.name IS NOT NULL),
+                                    '{}') AS genres,
+                           COALESCE(stats.rating_average, 0) AS rating_average,
+                           COALESCE(stats.review_count, 0) AS review_count
+                    FROM movies m
+                    LEFT JOIN movie_genres mg ON mg.movie_id = m.id
+                    LEFT JOIN genres g ON g.id = mg.genre_id
+                    LEFT JOIN (
+                        SELECT movie_id, ROUND(AVG(rating_stars)::numeric, 2) AS rating_average,
+                               COUNT(*) AS review_count
+                        FROM movie_reviews GROUP BY movie_id
+                    ) stats ON stats.movie_id = m.id
+                    WHERE m.status <> 'ARCHIVED'
+                    GROUP BY m.id, stats.rating_average, stats.review_count
+                    ORDER BY m.id
+                """)
+                return [{
+                    "id": int(row["id"]), "title": str(row["title"]), "status": row["status"],
+                    "duration_minutes": row["duration_minutes"], "age_rating": row["age_rating"],
+                    "release_date": row["release_date"], "genres": list(row["genres"] or ()),
+                    "rating_average": float(row["rating_average"] or 0),
+                    "review_count": int(row["review_count"] or 0),
+                } for row in cursor.fetchall()]
+            finally:
+                cursor.close()
+        finally:
+            connection.close()

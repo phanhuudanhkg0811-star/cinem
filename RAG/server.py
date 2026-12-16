@@ -3,8 +3,10 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
+import threading
 
 from . import config
+from .embeddings import SentenceTransformerEmbedder
 from .errors import RagUnavailableError
 from .pipeline import RAGPipeline
 
@@ -72,6 +74,11 @@ def make_handler(pipeline: RAGPipeline):
                 self._send_json(400, {"error": "Câu hỏi không được để trống."})
                 return
 
+            history = data.get("history")
+            if history is not None and not isinstance(history, list):
+                self._send_json(400, {"error": "history phải là danh sách {role, content}."})
+                return
+
             top_k = data.get("top_k", config.RETRIEVAL_DEFAULT_TOP_K)
             min_score = data.get("min_score", config.RETRIEVAL_DEFAULT_MIN_SCORE)
             try:
@@ -88,7 +95,7 @@ def make_handler(pipeline: RAGPipeline):
                                  "và min_score trong khoảng 0-1."
                     })
                     return
-                result = pipeline.ask(question, top_k=top_k, min_score=min_score)
+                result = pipeline.ask(question, top_k=top_k, min_score=min_score, history=history)
                 self._send_json(200, result)
             except RagUnavailableError:
                 # Details (hosts, users, configuration) stay in the server log.
@@ -107,8 +114,19 @@ def make_handler(pipeline: RAGPipeline):
     return RAGRequestHandler
 
 
+def _warm_up_embedder() -> None:
+    """Load the embedding model now so the first question is not slowed by it."""
+
+    try:
+        SentenceTransformerEmbedder(config.EMBED_MODEL).encode(["khởi động"], task_type="RETRIEVAL_QUERY")
+        LOGGER.info("Embedding model loaded")
+    except Exception:  # The first request will load it (and report errors) instead.
+        LOGGER.warning("Embedding warm-up failed", exc_info=True)
+
+
 def serve(host: str = "127.0.0.1", port: int = 8001) -> None:
     pipeline = RAGPipeline()
+    threading.Thread(target=_warm_up_embedder, name="embedder-warmup", daemon=True).start()
     server = ThreadingHTTPServer((host, port), make_handler(pipeline))
     print(f"RAG HTTP server đang chạy tại http://{host}:{port} (store=postgresql:knowledge_embeddings)")
     try:
