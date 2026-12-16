@@ -1,3 +1,4 @@
+import { Users, LockKeyhole, LockKeyholeOpen } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../../components/common/Icons'
 import { Toast } from '../../components/common/Toast'
@@ -82,7 +83,6 @@ export function AdminUsersPage() {
       <div className="admin-title-row">
         <div>
           <h1>Người dùng</h1>
-          <p className="admin-muted">Đổi vai trò, khóa hoặc mở khóa tài khoản.</p>
         </div>
       </div>
 
@@ -124,77 +124,68 @@ export function AdminUsersPage() {
       {error ? (
         <ErrorState message={error.message} onRetry={reload} />
       ) : (
-        <div className="table-wrap" aria-busy={loading}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Email</th>
-                <th>Họ tên</th>
-                <th>SĐT</th>
-                <th>Vai trò</th>
-                <th>Trạng thái</th>
-                <th>Ngày tạo</th>
-                <th className="col-actions">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading && (
-                <tr>
-                  <td colSpan={7} className="table-note">
-                    Đang tải...
-                  </td>
-                </tr>
-              )}
-              {!loading && items.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="table-note">
-                    Không có người dùng nào khớp với bộ lọc.
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                items.map((u) => {
-                  const isSelf = currentId != null && u.id === currentId
-                  return (
-                    <tr key={u.id}>
-                      <td className="cell-title">{u.email}</td>
-                      <td>{u.fullName}</td>
-                      <td>{u.phoneNumber}</td>
-                      <td>
-                        <span className={`role-badge role-${u.role}`}>{ROLE_LABELS[u.role] ?? u.role}</span>
-                      </td>
-                      <td>
-                        <span className={`status-badge status-${u.status}`}>
-                          {USER_STATUS_LABELS[u.status] ?? u.status}
-                        </span>
-                      </td>
-                      <td>{formatCreatedAt(u.createdAt)}</td>
-                      <td className="col-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => setRoleTarget(u)}
-                          disabled={isSelf || busy}
-                          title={isSelf ? SELF_HINT : undefined}
-                        >
-                          Đổi vai trò
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn btn-ghost btn-sm${u.status === 'ACTIVE' ? ' danger' : ''}`}
-                          onClick={() => setStatusTarget(u)}
-                          disabled={isSelf || busy}
-                          title={isSelf ? SELF_HINT : undefined}
-                        >
-                          {u.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-            </tbody>
-          </table>
-        </div>
+        <section className="studio-panel people" aria-busy={loading}>
+          {loading ? (
+            <p className="table-note">Đang tải...</p>
+          ) : !items.length ? (
+            <p className="table-note">Không có người dùng nào khớp với bộ lọc.</p>
+          ) : (
+            items.map((u) => {
+              const isSelf = currentId != null && u.id === currentId
+              return (
+                <article key={u.id}>
+                  <div className="person">
+                    <span aria-hidden="true">{(u.fullName || u.email).trim().split(' ').pop()[0]}</span>
+                    <div>
+                      <b>{u.fullName}</b>
+                      <small>{u.email}</small>
+                    </div>
+                  </div>
+                  <div>
+                    {ROLE_LABELS[u.role] ?? u.role}
+                    <small>{u.phoneNumber}</small>
+                  </div>
+                  <div>
+                    <span className={'studio-state ' + u.status}>
+                      {USER_STATUS_LABELS[u.status] ?? u.status}
+                    </span>
+                    <small>Ngày tạo {formatCreatedAt(u.createdAt)}</small>
+                  </div>
+                  <div className="person-tools">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setRoleTarget(u)}
+                      disabled={isSelf || busy}
+                      title={isSelf ? SELF_HINT : undefined}
+                    >
+                      <Users size={16} /> Đổi vai trò
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-ghost btn-sm${u.status === 'ACTIVE' ? ' danger' : ''}`}
+                      onClick={() => setStatusTarget(u)}
+                      disabled={isSelf || busy}
+                      title={isSelf ? SELF_HINT : undefined}
+                    >
+                      {u.status === 'ACTIVE' ? (
+                        <>
+                          <LockKeyhole size={16} />
+                          Khóa
+                        </>
+                      ) : (
+                        <>
+                          <LockKeyholeOpen size={16} />
+                          Mở khóa
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              )
+            })
+          )}
+        </section>
       )}
 
       {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={changePage} />}

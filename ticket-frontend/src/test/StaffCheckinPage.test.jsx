@@ -6,31 +6,28 @@ import { useAuth } from '../hooks/useAuth'
 import { ticketService } from '../services/ticketService'
 
 vi.mock('@yudiel/react-qr-scanner', () => ({
-  Scanner: () => <div data-testid="qr-scanner-stub" />,
+  prepareZXingModule: vi.fn(),
+  Scanner: ({ onScan }) => <button onClick={() => onScan([{ rawValue: 'qr-ticket' }])}>Quét thử</button>
 }))
 
 vi.mock('../hooks/useAuth', () => ({
-  useAuth: vi.fn(),
+  useAuth: vi.fn()
 }))
 
 vi.mock('../services/ticketService', () => ({
   ticketService: {
     checkin: vi.fn(),
-    manualCheckin: vi.fn(),
-  },
+    manualCheckin: vi.fn()
+  }
 }))
 
 vi.mock('../utils/scanFeedback', () => ({
   playAdmitFeedback: vi.fn(),
-  playDenyFeedback: vi.fn(),
-}))
-
-vi.mock('../components/staff/StaffNav', () => ({
-  StaffNav: () => <nav data-testid="staff-nav" />,
+  playDenyFeedback: vi.fn()
 }))
 
 vi.mock('../components/staff/FnbHandoverStatus', () => ({
-  FnbHandoverAction: () => null,
+  FnbHandoverAction: () => null
 }))
 
 describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
@@ -38,7 +35,7 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
     vi.clearAllMocks()
     localStorage.clear()
     useAuth.mockReturnValue({
-      user: { fullName: 'Nhan Vien A', email: 'staff@cinem.vn', role: 'ROLE_STAFF' },
+      user: { fullName: 'Nhan Vien A', email: 'staff@cinem.vn', role: 'ROLE_STAFF' }
     })
   })
 
@@ -54,9 +51,9 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
         movieTitle: 'Interstellar',
         roomName: 'Phòng 02',
         roomType: 'IMAX',
-        startTime: '2026-11-16T19:30:00',
+        startTime: '2026-11-16T19:30:00'
       },
-      fnbLines: [],
+      fnbLines: []
     })
 
     render(
@@ -70,7 +67,7 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
     expect(screen.getByText('Sẵn sàng quét')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Cổng soát vé'), {
-      target: { value: 'GATE-1' },
+      target: { value: 'GATE-1' }
     })
     const codeInput = screen.getByLabelText(/Nhập mã vé/)
     fireEvent.change(codeInput, { target: { value: 'tck-123456' } })
@@ -80,7 +77,7 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
       expect(ticketService.manualCheckin).toHaveBeenCalledWith('TCK-123456', 'GATE-1')
     })
 
-    expect(await screen.findByText('MỜI VÀO')).toBeInTheDocument()
+    expect(await screen.findByText('Mời vào rạp')).toBeInTheDocument()
     expect(screen.getAllByText('G7')).toHaveLength(2)
   })
 
@@ -94,8 +91,8 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
         movieTitle: 'Interstellar',
         roomName: 'Phòng 02',
         roomType: 'STANDARD',
-        startTime: '2026-11-16T19:30:00',
-      },
+        startTime: '2026-11-16T19:30:00'
+      }
     })
 
     render(
@@ -107,16 +104,36 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
     )
 
     fireEvent.change(screen.getByLabelText(/Nhập mã vé/), {
-      target: { value: 'TCK-USED' },
+      target: { value: 'TCK-USED' }
     })
     fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
 
-    expect(await screen.findByText('TỪ CHỐI')).toBeInTheDocument()
-    expect(
-      screen.getByText('Vé TCK-USED đã được soát vào rạp trước đó.')
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Từ chối' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Vé TCK-USED đã được soát vào rạp trước đó.')
   })
 
+  it('opens the camera on request and waits for the next scan after a result', async () => {
+    ticketService.checkin.mockResolvedValueOnce({
+      admitted: false,
+      outcome: 'INVALID_QR',
+      message: 'Sai mã QR',
+      ticket: null
+    })
+    render(
+      <MemoryRouter initialEntries={['/staff/checkin']}>
+        <StaffCheckinPage />
+      </MemoryRouter>
+    )
+    expect(screen.queryByText('Quét thử')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bật camera' }))
+    fireEvent.click(screen.getByText('Quét thử'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sai mã QR')
+    expect(ticketService.checkin).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Quét thử')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Quét tiếp' }))
+    expect(screen.getByText('Quét thử')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Phim' })).not.toBeInTheDocument()
+  })
   it('shows Admin back-navigation button only for ROLE_ADMIN alongside Home button', () => {
     const { rerender } = render(
       <MemoryRouter initialEntries={['/staff/checkin']}>
@@ -130,7 +147,7 @@ describe('UC15 - StaffCheckinPage QR & Manual Ticket Verification UI', () => {
     expect(screen.queryByRole('link', { name: 'Trang quản trị' })).not.toBeInTheDocument()
 
     useAuth.mockReturnValue({
-      user: { fullName: 'System Administrator', email: 'admin@cinem.vn', role: 'ROLE_ADMIN' },
+      user: { fullName: 'System Administrator', email: 'admin@cinem.vn', role: 'ROLE_ADMIN' }
     })
     rerender(
       <MemoryRouter initialEntries={['/staff/checkin']}>

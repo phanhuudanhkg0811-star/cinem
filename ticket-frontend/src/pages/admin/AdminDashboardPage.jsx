@@ -1,3 +1,4 @@
+import { LocalDateField } from '../../components/admin/LocalDateField'
 import { useCallback, useState } from 'react'
 import { EmptyState, ErrorState } from '../../components/common/StateViews'
 import { KpiCard } from '../../components/admin/dashboard/KpiCard'
@@ -7,7 +8,7 @@ import { TopMoviesList } from '../../components/admin/dashboard/TopMoviesList'
 import { useQuery } from '../../hooks/useQuery'
 import { getDashboard } from '../../services/analyticsService'
 import { activeQuickRange, lastDays, QUICK_RANGES, rangeError } from '../../utils/dashboard'
-import { formatLongDate, formatNumber, formatPercent, formatVnd } from '../../utils/format'
+import { formatNumber, formatPercent, formatVnd } from '../../utils/format'
 import '../../styles/admin.css'
 
 function DashboardSkeleton() {
@@ -89,16 +90,13 @@ export function AdminDashboardPage() {
       <div className="admin-title-row">
         <div>
           <h1>Tổng quan</h1>
-          <p className="admin-muted">
-            Doanh thu và hiệu suất rạp từ {formatLongDate(range.from)} đến {formatLongDate(range.to)}.
-          </p>
         </div>
       </div>
 
       <div className="admin-toolbar dashboard-range" role="group" aria-label="Khoảng thời gian">
         <label className="range-field">
           <span>Từ ngày</span>
-          <input
+          <LocalDateField
             type="date"
             className="date-input"
             value={range.from}
@@ -108,7 +106,7 @@ export function AdminDashboardPage() {
         </label>
         <label className="range-field">
           <span>Đến ngày</span>
-          <input
+          <LocalDateField
             type="date"
             className="date-input"
             value={range.to}
