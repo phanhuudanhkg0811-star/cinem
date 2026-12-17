@@ -109,8 +109,17 @@ export function GoogleAuthButton({ onCredential, signUp = false, disabled = fals
 
   return (
     <>
-      {state === 'loading' && <p role="status" style={{ color: 'var(--muted)', fontSize: 13 }}>Đang tải đăng nhập Google…</p>}
-      <div ref={container} aria-busy={state === 'loading' || disabled} inert={disabled} style={{ width: '100%' }} />
+      {state === 'loading' && (
+        <p role="status" style={{ color: 'var(--muted)', fontSize: 13, textAlign: 'center' }}>
+          Đang tải đăng nhập Google…
+        </p>
+      )}
+      <div
+        ref={container}
+        aria-busy={state === 'loading' || disabled}
+        inert={disabled}
+        style={{ width: '100%', display: 'flex', justifyContent: 'center' }}
+      />
       {state === 'ready' && (
         <div className="auth-divider"><span>Hoặc bằng tài khoản Cinem</span></div>
       )}
