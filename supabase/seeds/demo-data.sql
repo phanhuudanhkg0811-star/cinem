@@ -738,15 +738,24 @@ END $$;
 
 -- --------------------------------------------------------------------
 -- 8. SHOWTIMES (Dynamic Non-Overlapping Schedule Across All 18 NOW_SHOWING Movies)
---   - Every day (Today + next 6 days, Asia/Ho_Chi_Minh) opens with 6 movies across
---     6 rooms at exact morning slots: 09:10 (Rooms 1 & 4), 09:20 (Rooms 2 & 5),
---     and 09:30 (Rooms 3 & 6) for seamless 09:00-09:50 live demo & QR check-in.
---   - Today's showtime IDs 1..6 are preserved on Rooms 1..3 for UC09/UC15 demo tickets.
---   - Strictly non-overlapping slots (>= 20m turnaround buffer) rotating all 18 movies daily.
+--   - TODAY (d = 0):
+--       * Before 08:55 VN time (e.g., morning before 09:00 defense): opens 6 movies at
+--         exact 09:10 (Rooms 1 & 4), 09:20 (Rooms 2 & 5), 09:30 (Rooms 3 & 6).
+--       * From 08:55 onwards (any time of day you re-seed for demo/recording): opens
+--         6 immediate demo showtimes at +15m, +20m, +25m, +30m, +45m, +60m after NOW()
+--         (rounded to 5-min boundary) so live booking & QR check-in (-30/+20m) always work.
+--       * Preserves IDs 1..6 on Rooms 1..3 for UC09/UC15 demo orders/tickets.
+--   - NEXT 6 DAYS (d = 1..6, Asia/Ho_Chi_Minh):
+--       * Every day opens with 6 movies at exact 09:10, 09:20, 09:30 across 6 rooms.
+--   - Strictly non-overlapping slots (>= 20m turnaround buffer) rotating all 18 movies.
 -- --------------------------------------------------------------------
 DO $$
 DECLARE
-    vn_today DATE := (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::DATE;
+    vn_now TIMESTAMP := NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh';
+    vn_today DATE := vn_now::DATE;
+    base_now TIMESTAMPTZ := date_trunc('hour', NOW())
+        + INTERVAL '5 minutes' * CEIL(EXTRACT(MINUTE FROM NOW()) / 5.0);
+    use_relative_today BOOLEAN := vn_now::TIME >= TIME '08:55:00';
     d INT;
     target_date DATE;
     next_id BIGINT := 7;
@@ -757,6 +766,7 @@ DECLARE
     slot_cursor TIMESTAMPTZ;
     day_end TIMESTAMPTZ;
     slot_idx INT;
+    min_slots INT;
     chosen_movie BIGINT;
 BEGIN
     FOR d IN 0..6 LOOP
@@ -766,26 +776,46 @@ BEGIN
         FOR r_id IN 1..6 LOOP
             IF r_id = 1 THEN
                 r_price := 120000;
-                slot_cursor := (target_date + TIME '09:10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '15 minutes'
+                    ELSE (target_date + TIME '09:10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             ELSIF r_id = 2 THEN
                 r_price := 90000;
-                slot_cursor := (target_date + TIME '09:20:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '25 minutes'
+                    ELSE (target_date + TIME '09:20:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             ELSIF r_id = 3 THEN
                 r_price := 110000;
-                slot_cursor := (target_date + TIME '09:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '45 minutes'
+                    ELSE (target_date + TIME '09:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             ELSIF r_id = 4 THEN
                 r_price := 90000;
-                slot_cursor := (target_date + TIME '09:10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '20 minutes'
+                    ELSE (target_date + TIME '09:10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             ELSIF r_id = 5 THEN
                 r_price := 110000;
-                slot_cursor := (target_date + TIME '09:20:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '30 minutes'
+                    ELSE (target_date + TIME '09:20:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             ELSE
                 r_price := 120000;
-                slot_cursor := (target_date + TIME '09:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '60 minutes'
+                    ELSE (target_date + TIME '09:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             END IF;
 
+            -- On Today (d = 0), guarantee Rooms 1..3 emit >= 2 slots (preserving IDs 1..6)
+            -- and Rooms 4..6 emit >= 1 immediate demo slot even when seeded late at night.
+            min_slots := CASE
+                WHEN d = 0 AND r_id <= 3 THEN 2
+                WHEN d = 0 THEN 1
+                ELSE 0
+            END;
+
             slot_idx := 0;
-            WHILE slot_cursor <= day_end AND slot_idx < 5 LOOP
+            WHILE (slot_cursor <= day_end OR slot_idx < min_slots) AND slot_idx < 5 LOOP
                 -- Preserve Today's IDs 1..6 on Rooms 1..3 for UC09/UC15 demo orders/tickets
                 IF d = 0 AND r_id = 1 AND slot_idx = 0 THEN
                     assigned_id := 1; chosen_movie := 1;
