@@ -587,7 +587,10 @@ INSERT INTO review_ai_summaries (movie_id, summary_text, pros_cons_json, total_a
 INSERT INTO screening_rooms (id, name, room_type, total_seats, status) VALUES
     (1, 'Phòng Chiếu 01 (IMAX)', 'ROOM_IMAX', 40, 'ACTIVE'),
     (2, 'Phòng Chiếu 02 (Standard 2D)', 'ROOM_2D', 30, 'ACTIVE'),
-    (3, 'Phòng Chiếu 03 (Gold Class 3D)', 'ROOM_3D', 24, 'ACTIVE');
+    (3, 'Phòng Chiếu 03 (Gold Class 3D)', 'ROOM_3D', 24, 'ACTIVE'),
+    (4, 'Phòng Chiếu 04 (Standard 2D)', 'ROOM_2D', 30, 'ACTIVE'),
+    (5, 'Phòng Chiếu 05 (Gold Class 3D)', 'ROOM_3D', 24, 'ACTIVE'),
+    (6, 'Phòng Chiếu 06 (IMAX 02)', 'ROOM_IMAX', 40, 'ACTIVE');
 
 SELECT setval('screening_rooms_id_seq', (SELECT MAX(id) FROM screening_rooms));
 
@@ -662,84 +665,187 @@ BEGIN
     END LOOP;
 END $$;
 
+-- Room 4: 30 seats (A, B Standard; C VIP)
+DO $$
+DECLARE
+    r TEXT;
+    c INT;
+    stype TEXT;
+    scode TEXT;
+BEGIN
+    FOREACH r IN ARRAY ARRAY['A', 'B', 'C'] LOOP
+        FOR c IN 1..10 LOOP
+            scode := r || LPAD(c::text, 2, '0');
+            IF r IN ('A', 'B') THEN
+                stype := 'STANDARD';
+            ELSE
+                stype := 'VIP';
+            END IF;
+
+            INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+            VALUES (4, r, c, scode, stype, TRUE);
+        END LOOP;
+    END LOOP;
+END $$;
+
+-- Room 5: 24 seats (A, B VIP; C Sweetbox)
+DO $$
+DECLARE
+    r TEXT;
+    c INT;
+    stype TEXT;
+    scode TEXT;
+BEGIN
+    FOREACH r IN ARRAY ARRAY['A', 'B', 'C'] LOOP
+        FOR c IN 1..8 LOOP
+            scode := r || LPAD(c::text, 2, '0');
+            IF r IN ('A', 'B') THEN
+                stype := 'VIP';
+            ELSE
+                stype := 'SWEETBOX';
+            END IF;
+
+            INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+            VALUES (5, r, c, scode, stype, TRUE);
+        END LOOP;
+    END LOOP;
+END $$;
+
+-- Room 6: 40 seats (A, B Standard; C VIP; D Sweetbox)
+DO $$
+DECLARE
+    r TEXT;
+    c INT;
+    stype TEXT;
+    scode TEXT;
+BEGIN
+    FOREACH r IN ARRAY ARRAY['A', 'B', 'C', 'D'] LOOP
+        FOR c IN 1..10 LOOP
+            scode := r || LPAD(c::text, 2, '0');
+            IF r IN ('A', 'B') THEN
+                stype := 'STANDARD';
+            ELSIF r = 'C' THEN
+                stype := 'VIP';
+            ELSE
+                stype := 'SWEETBOX';
+            END IF;
+
+            INSERT INTO physical_seats (room_id, seat_row, seat_column, seat_code, seat_type, is_active)
+            VALUES (6, r, c, scode, stype, TRUE);
+        END LOOP;
+    END LOOP;
+END $$;
+
 -- --------------------------------------------------------------------
 -- 8. SHOWTIMES (Dynamic Non-Overlapping Schedule Across All 18 NOW_SHOWING Movies)
---   - Immediate / Today slots (IDs 1..6 preserved for UC09/UC15 demo bookings/tickets)
---   - Full rotation across all 18 NOW_SHOWING movies over Today + next 6 days (3 rooms)
+--   - TODAY (d = 0):
+--       * Before 08:55 VN time (e.g., morning before 09:00 defense): opens 6 movies at
+--         exact 09:10 (Rooms 1 & 4), 09:20 (Rooms 2 & 5), 09:30 (Rooms 3 & 6).
+--       * From 08:55 onwards (any time of day you re-seed for demo/recording): opens
+--         6 immediate demo showtimes at +15m, +20m, +25m, +30m, +45m, +60m after NOW()
+--         (rounded to 5-min boundary) so live booking & QR check-in (-30/+20m) always work.
+--       * Preserves IDs 1..6 on Rooms 1..3 for UC09/UC15 demo orders/tickets.
+--   - NEXT 6 DAYS (d = 1..6, Asia/Ho_Chi_Minh):
+--       * Every day opens with 6 movies at exact 09:10, 09:20, 09:30 across 6 rooms.
+--   - Strictly non-overlapping slots (>= 20m turnaround buffer) rotating all 18 movies.
 -- --------------------------------------------------------------------
 DO $$
 DECLARE
-    base_slot TIMESTAMPTZ := date_trunc('hour', NOW())
-        + INTERVAL '15 minutes' * CEIL(EXTRACT(MINUTE FROM NOW()) / 15.0);
-    vn_today DATE := (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::DATE;
+    vn_now TIMESTAMP := NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh';
+    vn_today DATE := vn_now::DATE;
+    base_now TIMESTAMPTZ := date_trunc('hour', NOW())
+        + INTERVAL '5 minutes' * CEIL(EXTRACT(MINUTE FROM NOW()) / 5.0);
+    use_relative_today BOOLEAN := vn_now::TIME >= TIME '08:55:00';
     d INT;
     target_date DATE;
     next_id BIGINT := 7;
+    assigned_id BIGINT;
     m_dur INT;
     r_id INT;
     r_price INT;
     slot_cursor TIMESTAMPTZ;
     day_end TIMESTAMPTZ;
     slot_idx INT;
+    min_slots INT;
     chosen_movie BIGINT;
-    room1_end TIMESTAMPTZ;
-    room2_end TIMESTAMPTZ;
-    room3_end TIMESTAMPTZ;
 BEGIN
-    -- ---- Live / Today relative showtimes (IDs 1..6 preserved for demo bookings/tickets) ----
-    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 1;
-    room1_end := base_slot + INTERVAL '15 minutes' + make_interval(mins => m_dur);
-    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
-    VALUES (1, 1, 1, base_slot + INTERVAL '15 minutes', room1_end, 120000, 'OPEN_BOOKING');
-
-    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 2;
-    room2_end := base_slot + INTERVAL '45 minutes' + make_interval(mins => m_dur);
-    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
-    VALUES (2, 2, 2, base_slot + INTERVAL '45 minutes', room2_end, 90000, 'OPEN_BOOKING');
-
-    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 5;
-    room3_end := base_slot + INTERVAL '1 hour' + make_interval(mins => m_dur);
-    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
-    VALUES (3, 5, 3, base_slot + INTERVAL '1 hour', room3_end, 110000, 'OPEN_BOOKING');
-
-    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 3;
-    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
-    VALUES (4, 3, 1, room1_end + INTERVAL '20 minutes', room1_end + INTERVAL '20 minutes' + make_interval(mins => m_dur), 120000, 'OPEN_BOOKING');
-
-    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 6;
-    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
-    VALUES (5, 6, 3, room3_end + INTERVAL '20 minutes', room3_end + INTERVAL '20 minutes' + make_interval(mins => m_dur), 110000, 'OPEN_BOOKING');
-
-    SELECT duration_minutes INTO m_dur FROM movies WHERE id = 4;
-    INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
-    VALUES (6, 4, 2, room2_end + INTERVAL '20 minutes', room2_end + INTERVAL '20 minutes' + make_interval(mins => m_dur), 90000, 'OPEN_BOOKING');
-
-    -- ---- Next 6 days (+1 to +6 days from Vietnam today) ----
-    -- Strictly non-overlapping slots across all 3 rooms covering ALL 18 NOW_SHOWING movies
-    FOR d IN 1..6 LOOP
+    FOR d IN 0..6 LOOP
         target_date := vn_today + d;
         day_end := (target_date + TIME '22:45:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
 
-        FOR r_id IN 1..3 LOOP
+        FOR r_id IN 1..6 LOOP
             IF r_id = 1 THEN
                 r_price := 120000;
-                slot_cursor := (target_date + TIME '09:15:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '15 minutes'
+                    ELSE (target_date + TIME '09:10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             ELSIF r_id = 2 THEN
                 r_price := 90000;
-                slot_cursor := (target_date + TIME '09:00:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
-            ELSE
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '25 minutes'
+                    ELSE (target_date + TIME '09:20:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
+            ELSIF r_id = 3 THEN
                 r_price := 110000;
-                slot_cursor := (target_date + TIME '09:45:00') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '45 minutes'
+                    ELSE (target_date + TIME '09:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
+            ELSIF r_id = 4 THEN
+                r_price := 90000;
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '20 minutes'
+                    ELSE (target_date + TIME '09:10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
+            ELSIF r_id = 5 THEN
+                r_price := 110000;
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '30 minutes'
+                    ELSE (target_date + TIME '09:20:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
+            ELSE
+                r_price := 120000;
+                slot_cursor := CASE WHEN d = 0 AND use_relative_today
+                    THEN base_now + INTERVAL '60 minutes'
+                    ELSE (target_date + TIME '09:30:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' END;
             END IF;
 
+            -- On Today (d = 0), guarantee Rooms 1..3 emit >= 2 slots (preserving IDs 1..6)
+            -- and Rooms 4..6 emit >= 1 immediate demo slot even when seeded late at night.
+            min_slots := CASE
+                WHEN d = 0 AND r_id <= 3 THEN 2
+                WHEN d = 0 THEN 1
+                ELSE 0
+            END;
+
             slot_idx := 0;
-            WHILE slot_cursor <= day_end AND slot_idx < 5 LOOP
-                chosen_movie := (((d - 1) * 5 + (r_id - 1) * 6 + slot_idx) % 18) + 1;
+            WHILE (slot_cursor <= day_end OR slot_idx < min_slots) AND slot_idx < 5 LOOP
+                -- Preserve Today's IDs 1..6 on Rooms 1..3 for UC09/UC15 demo orders/tickets
+                IF d = 0 AND r_id = 1 AND slot_idx = 0 THEN
+                    assigned_id := 1; chosen_movie := 1;
+                ELSIF d = 0 AND r_id = 2 AND slot_idx = 0 THEN
+                    assigned_id := 2; chosen_movie := 2;
+                ELSIF d = 0 AND r_id = 3 AND slot_idx = 0 THEN
+                    assigned_id := 3; chosen_movie := 5;
+                ELSIF d = 0 AND r_id = 1 AND slot_idx = 1 THEN
+                    assigned_id := 4; chosen_movie := 3;
+                ELSIF d = 0 AND r_id = 3 AND slot_idx = 1 THEN
+                    assigned_id := 5; chosen_movie := 6;
+                ELSIF d = 0 AND r_id = 2 AND slot_idx = 1 THEN
+                    assigned_id := 6; chosen_movie := 4;
+                ELSIF d = 0 AND r_id = 4 AND slot_idx = 0 THEN
+                    assigned_id := next_id; next_id := next_id + 1; chosen_movie := 3;
+                ELSIF d = 0 AND r_id = 5 AND slot_idx = 0 THEN
+                    assigned_id := next_id; next_id := next_id + 1; chosen_movie := 4;
+                ELSIF d = 0 AND r_id = 6 AND slot_idx = 0 THEN
+                    assigned_id := next_id; next_id := next_id + 1; chosen_movie := 6;
+                ELSE
+                    assigned_id := next_id;
+                    next_id := next_id + 1;
+                    chosen_movie := (((d * 7) + ((r_id - 1) * 3) + (slot_idx * 4)) % 18) + 1;
+                END IF;
+
                 SELECT duration_minutes INTO m_dur FROM movies WHERE id = chosen_movie;
 
                 INSERT INTO showtimes (id, movie_id, room_id, start_time, end_time, base_price, status)
                 VALUES (
-                    next_id,
+                    assigned_id,
                     chosen_movie,
                     r_id,
                     slot_cursor,
@@ -748,9 +854,9 @@ BEGIN
                     'OPEN_BOOKING'
                 );
 
-                next_id := next_id + 1;
                 slot_idx := slot_idx + 1;
-                slot_cursor := slot_cursor + make_interval(mins => (((m_dur + 34) / 15) * 15));
+                -- Step by >= 20 min turnaround buffer rounded up to 5-min boundary
+                slot_cursor := slot_cursor + make_interval(mins => (((m_dur + 24) / 5) * 5));
             END LOOP;
         END LOOP;
     END LOOP;
