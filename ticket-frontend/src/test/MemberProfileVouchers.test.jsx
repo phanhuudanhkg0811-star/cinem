@@ -94,6 +94,9 @@ describe('UC10 & UC19 - MemberProfilePage Voucher Vault Sorting', () => {
       </MemoryRouter>
     )
 
+    await screen.findByText(/Tích 5% tiền vé thực trả/)
+    expect(screen.queryByText(/Cứ 1\.000đ thanh toán tích ngay 1 điểm/)).not.toBeInTheDocument()
+
     fireEvent.click(await screen.findByRole('tab', { name: /Danh sách voucher/ }))
 
     // Default: EXPIRING_SOON -> POPCORN10 (Jan 9), BFIMAX40 (Jan 24), VIPMEMBER (Mar 10)

@@ -311,7 +311,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                       fontWeight: 600
                     }}
                   >
-                    <span>Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này</span>
+                    <span>Hội viên được áp dụng kho mã ưu đãi và lưu lịch sử đơn bắp nước trong tài khoản</span>
                   </div>
                 </div>
               ) : (
