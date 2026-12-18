@@ -166,7 +166,7 @@ export function MemberProfilePage() {
             <div>
               <h1 className="member-title">Thành Viên & Điểm Thưởng</h1>
               <p className="member-subtitle">
-                Tích lũy 5% giá trị mọi đơn hàng để thăng hạng và đổi voucher độc quyền tại Cinem Luxe.
+                Tích lũy 5% giá trị mọi đơn vé đã thanh toán để thăng hạng và đổi voucher độc quyền tại Cinem Luxe.
               </p>
             </div>
           </div>
@@ -247,7 +247,7 @@ export function MemberProfilePage() {
 
               <p className="progress-caption">
                 {profile?.nextTier
-                  ? `Hiện có ${points} điểm (${profile?.progressPercentage}% hướng tới đặc quyền ${profile?.nextTier}). Cứ 1.000đ thanh toán tích ngay 1 điểm.`
+                  ? `Hiện có ${points} điểm (${profile?.progressPercentage}% hướng tới đặc quyền ${profile?.nextTier}). Tích 5% tiền vé thực trả (1.000đ thưởng = 1 điểm, khoảng 20.000đ = 1 điểm).`
                   : 'Hạng Bạch Kim (Platinum) — Tận hưởng trọn vẹn mọi quyền lợi VIP nhất tại toàn bộ cụm rạp Cinem.'}
               </p>
 

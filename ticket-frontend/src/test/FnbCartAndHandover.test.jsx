@@ -102,6 +102,7 @@ describe('F&B coupon preview', () => {
     render(<MemoryRouter><FnbDrawer isOpen onClose={vi.fn()} /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm Combo A' }))
     click(/Tiến hành đặt/)
+    expect(screen.queryByText(/Tích lũy ngay 5% điểm thưởng/)).not.toBeInTheDocument()
     fireEvent.change(screen.getByPlaceholderText(/Nhập mã \(VD/), { target: { value: 'off20' } })
     click('Áp dụng')
     await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/v1/fnb/coupons/validate', {
