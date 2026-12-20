@@ -8,7 +8,7 @@ import { FnbSelectionPage } from '../pages/customer/FnbSelectionPage'
 import { StaffFnbPage } from '../pages/staff/StaffFnbPage'
 
 vi.mock('../api/client', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
-vi.mock('@yudiel/react-qr-scanner', () => ({ Scanner: () => null }))
+vi.mock('@yudiel/react-qr-scanner', () => ({ prepareZXingModule: vi.fn(), Scanner: () => null }))
 const member = { id: 7, fullName: 'Test member' }
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: member }) }))
 

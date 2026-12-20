@@ -58,7 +58,10 @@ export function AdminLayout({ children }) {
   const staff = user?.role !== 'ROLE_ADMIN'
   const available = staff ? links.filter(([path]) => path.startsWith('/staff/')) : links
   const current = available.find(([path]) => path === pathname)
-  const studio = shortcuts.includes(current) || pathname === '/admin/dashboard'
+  const studio =
+    shortcuts.includes(current) ||
+    pathname === '/admin/dashboard' ||
+    pathname === '/staff/fnb'
   const [loggingOut, setLoggingOut] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [theme, setTheme] = useState(() => {
