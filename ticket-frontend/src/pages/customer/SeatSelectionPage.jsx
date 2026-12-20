@@ -19,6 +19,12 @@ export function SeatSelectionPage() {
   const location = useLocation()
 
   const clientToken = useMemo(() => getClientToken(), [])
+  const returnTo =
+    typeof location.state?.returnTo === 'string' &&
+    location.state.returnTo.startsWith('/') &&
+    !location.state.returnTo.startsWith('//')
+      ? location.state.returnTo
+      : '/'
 
   const [seatMap, setSeatMap] = useState(location.state?.seatMap || null)
   const [selectedSeats, setSelectedSeats] = useState(location.state?.selectedSeats || [])
@@ -190,7 +196,7 @@ export function SeatSelectionPage() {
         console.warn(e)
       }
     }
-    navigate('/')
+    navigate(returnTo)
   }
 
   // Calculate total seat cost
@@ -293,7 +299,8 @@ export function SeatSelectionPage() {
         selectedSeats,
         totalSeatAmount,
         clientToken,
-        lockExpiresAt
+        lockExpiresAt,
+        returnTo
       }
     })
   }

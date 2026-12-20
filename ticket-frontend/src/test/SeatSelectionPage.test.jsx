@@ -247,4 +247,41 @@ describe('UC03 & UC08 - SeatSelectionPage Lock & Group Auto-Allocation UI', () =
       })
     })
   })
+
+  it('returns to the originating movie detail page (or home fallback) when clicking back', async () => {
+    ticketingService.getShowtimeSeatMap.mockResolvedValue(buildSeatMap(createAvailableRowSeats(2)))
+
+    const { unmount } = render(
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/booking/42', state: { returnTo: '/movies/7' } },
+        ]}
+      >
+        <Routes>
+          <Route path="/booking/:showtimeId" element={<SeatSelectionPage />} />
+          <Route path="/movies/:id" element={<div>Movie Detail Page 7</div>} />
+          <Route path="/" element={<div>Home Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('button', { name: /Ghế A1/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }))
+    expect(await screen.findByText('Movie Detail Page 7')).toBeInTheDocument()
+
+    unmount()
+
+    render(
+      <MemoryRouter initialEntries={['/booking/42']}>
+        <Routes>
+          <Route path="/booking/:showtimeId" element={<SeatSelectionPage />} />
+          <Route path="/" element={<div>Home Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('button', { name: /Ghế A1/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }))
+    expect(await screen.findByText('Home Page')).toBeInTheDocument()
+  })
 })

@@ -209,7 +209,11 @@ export function MovieDetailPage() {
             key={movie.id}
             movieId={movie.id}
             days={days}
-            onPick={(showtime) => navigate(`/booking/${showtime.id}`)}
+            onPick={(showtime) =>
+              navigate(`/booking/${showtime.id}`, {
+                state: { returnTo: `/movies/${movie.id}` }
+              })
+            }
           />
 
           <MovieReviewsSection

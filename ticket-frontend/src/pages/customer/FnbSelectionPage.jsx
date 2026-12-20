@@ -24,6 +24,7 @@ export function FnbSelectionPage() {
   const initialSeatTotal = location.state?.totalSeatAmount || selectedSeats.reduce((sum, s) => sum + (s.price || 0), 0)
   const clientToken = useMemo(() => location.state?.clientToken || getClientToken(), [location.state?.clientToken])
   const lockExpiresAt = location.state?.lockExpiresAt || null
+  const returnTo = location.state?.returnTo || '/'
 
   const [seatMap, setSeatMap] = useState(initialSeatMap)
   const [seatMapError, setSeatMapError] = useState(false)
@@ -221,7 +222,8 @@ export function FnbSelectionPage() {
         seatMap,
         selectedSeats,
         clientToken,
-        lockExpiresAt
+        lockExpiresAt,
+        returnTo
       }
     })
   }
@@ -1767,7 +1769,7 @@ export function FnbSelectionPage() {
             <button
               type="button"
               className="btn btn-gold"
-              onClick={() => navigate(`/booking/${showtimeId}`)}
+              onClick={() => navigate(`/booking/${showtimeId}`, { state: { returnTo } })}
               style={{ width: '100%', height: 46, fontSize: 15, fontWeight: 700, borderRadius: 12 }}
             >
               Quay lại

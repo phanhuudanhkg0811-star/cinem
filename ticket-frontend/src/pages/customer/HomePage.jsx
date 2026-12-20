@@ -180,7 +180,7 @@ export function HomePage() {
             }
             showToast(`Đang mở sơ đồ ghế suất ${bookingState.time}...`)
             setTimeout(() => {
-              navigate(`/booking/${showtimeId}`)
+              navigate(`/booking/${showtimeId}`, { state: { returnTo: '/' } })
             }, 250)
           }}
         />
