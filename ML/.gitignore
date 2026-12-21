@@ -1,0 +1,16 @@
+# Local Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Notebook-generated state
+.ipynb_checkpoints/
+
+# Local training extracts and tabular artifacts
+data/
+*.parquet
+
+# Local credentials
+.env

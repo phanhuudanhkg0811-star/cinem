@@ -1,27 +1,28 @@
-# 🛠️ Common Infrastructure & Cross-Cutting Module (`com.example.cinem.common`)
+# Common infrastructure and cross-cutting module
 
-This package manages foundational, reusable infrastructure shared across all domain bounded contexts.
+Package `com.example.cinem.common` provides infrastructure shared by all
+bounded contexts. It is not a business use-case module.
 
----
+- `config/`: Spring Security, CORS, Redis, JPA auditing, and application
+  configuration.
+- `security/`: JWT token provider/filter, user principal, and user details
+  loading.
+- `exception/`: `GlobalExceptionHandler` and domain HTTP exceptions.
+- `response/`: `ApiResponse<T>`, pagination types, and structured errors.
+- `audit/`: audit-log writing used by identity administration.
+- `util/`: HMAC and date/time helpers.
 
-## 📂 Subpackages:
+The success/error envelope is:
 
-* **`config/`**: Global configuration classes:
-  * `SecurityConfig.java`: Spring Security filter chain, stateless session, CORS setup.
-  * `CorsConfig.java`: Cross-Origin Resource Sharing policy for React SPA (Port 5173).
-  * `RedisConfig.java`: Jedis/Lettuce connection factory, `RedisTemplate<String, Object>` serializer.
-  * `JpaAuditingConfig.java`: Enables `@EnableJpaAuditing` for automatic `createdAt` / `updatedAt`.
-* **`security/`**: Stateless JWT security components:
-  * `JwtTokenProvider.java`: Generates, parses, and cryptographically verifies HMAC-SHA256 tokens.
-  * `JwtAuthenticationFilter.java`: OncePerRequestFilter extracting Bearer tokens from HTTP requests.
-  * `CustomUserDetailsService.java`: Loads user principal details for Spring Security context.
-* **`exception/`**: Centralized error management:
-  * `GlobalExceptionHandler.java`: `@RestControllerAdvice` translating exceptions into standard JSON errors.
-  * `ResourceNotFoundException.java` (404), `ConflictException.java` (409), `UnauthorizedException.java` (401), `BadRequestException.java` (400).
-* **`response/`**: Standardized API response envelopes:
-  * `ApiResponse<T>`: Generic response wrapper `{ status, message, data, timestamp }`.
-  * `PageResponse<T>`: Standard pagination wrapper for listing endpoints.
-  * `ErrorResponse`: Structured error payload `{ timestamp, status, error, message, path }`.
-* **`util/`**: Pure static utility classes:
-  * `HmacUtils.java`: Cryptographic HMAC-SHA256 signature generator for QR e-tickets.
-  * `DateUtils.java`: Standard ISO-8601 and zone conversions.
+```json
+{
+  "success": true,
+  "message": "...",
+  "data": {},
+  "timestamp": "2026-12-13T10:00:00Z"
+}
+```
+
+The `data` value depends on the controller DTO. Validation and business errors
+are normalized by `GlobalExceptionHandler`; callers should not depend on raw
+stack traces or repository exceptions.

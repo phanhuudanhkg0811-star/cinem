@@ -43,6 +43,7 @@ public class RevenueAnalyticsQueries {
             + " UNION ALL"
             + " SELECT CAST(fo.created_at AT TIME ZONE " + BUSINESS_ZONE + " AS date), 0, fo.total_amount"
             + " FROM fnb_orders fo WHERE fo.booking_order_id IS NULL"
+            + " AND fo.fulfillment_status <> 'CANCELLED'"
             + " AND fo.created_at >= :fromInclusive AND fo.created_at < :toExclusive"
             + ") x GROUP BY x.day ORDER BY x.day";
 
@@ -51,7 +52,10 @@ public class RevenueAnalyticsQueries {
             + " WHERE " + PAID_ORDER_IN_RANGE + " AND " + SOLD_TICKET;
 
     private static final String FNB_ORDER_COUNT_SQL = "SELECT COUNT(*) FROM fnb_orders fo"
-            + " WHERE fo.created_at >= :fromInclusive AND fo.created_at < :toExclusive";
+            + " LEFT JOIN booking_orders bo ON bo.id = fo.booking_order_id"
+            + " WHERE fo.created_at >= :fromInclusive AND fo.created_at < :toExclusive"
+            + " AND fo.fulfillment_status <> 'CANCELLED'"
+            + " AND (fo.booking_order_id IS NULL OR bo.status = 'PAID')";
 
     private static final String SHOWTIME_IN_RANGE = "s.status <> 'CANCELLED'"
             + " AND s.start_time >= :fromInclusive AND s.start_time < :toExclusive";

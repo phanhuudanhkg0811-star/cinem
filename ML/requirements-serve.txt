@@ -1,0 +1,9 @@
+# Runtime dependencies for the UC17 FastAPI forecast service.
+numpy>=1.26,<3
+pandas>=2.2,<3
+psycopg[binary]>=3.2,<4
+fastapi>=0.115,<1
+pydantic>=2.7,<3
+uvicorn[standard]>=0.34,<1
+httpx>=0.27,<1
+ortools>=9.10,<10

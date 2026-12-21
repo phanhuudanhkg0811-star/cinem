@@ -1,5 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { GoogleAuthButton } from '../../components/common/GoogleAuthButton'
+import { authErrorMessage, isAuthEmail } from '../../utils/authForm'
 import { Icon } from '../../components/common/Icons'
 import { CustomSelect } from '../../components/common/CustomSelect'
 import { CustomDatePicker } from '../../components/common/CustomDatePicker'
@@ -15,7 +17,6 @@ const GENDER_OPTIONS = [
 export function RegisterPage() {
   const navigate = useNavigate()
   const { register, loginWithGoogle } = useAuth()
-  const googleBtnRef = useRef(null)
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -53,54 +54,16 @@ export function RegisterPage() {
     sublabel: c.addr
   }))
 
-  // Initialize Google Identity Services SDK if Client ID is configured
-  useEffect(() => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (!clientId) return
-
-    const initGsi = () => {
-      if (window.google?.accounts?.id) {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (response) => {
-            if (response.credential) {
-              setIsLoading(true)
-              setErrorMsg('')
-              try {
-                await loginWithGoogle(response.credential)
-                navigate('/')
-              } catch (err) {
-                const msg = err.response?.data?.message || err.message || 'Đăng ký qua Google thất bại.'
-                setErrorMsg(msg)
-              } finally {
-                setIsLoading(false)
-              }
-            }
-          }
-        })
-
-        if (googleBtnRef.current) {
-          window.google.accounts.id.renderButton(googleBtnRef.current, {
-            theme: 'filled_black',
-            size: 'large',
-            width: 380,
-            text: 'signup_with',
-            shape: 'pill'
-          })
-        }
-      }
-    }
-
-    if (!document.getElementById('google-jssdk')) {
-      const script = document.createElement('script')
-      script.id = 'google-jssdk'
-      script.src = 'https://accounts.google.com/gsi/client'
-      script.async = true
-      script.defer = true
-      script.onload = initGsi
-      document.body.appendChild(script)
-    } else {
-      initGsi()
+  const handleGoogleCredential = useCallback(async (credential) => {
+    setIsLoading(true)
+    setErrorMsg('')
+    try {
+      await loginWithGoogle(credential)
+      navigate('/')
+    } catch (error) {
+      setErrorMsg(authErrorMessage(error, 'Đăng ký qua Google thất bại. Vui lòng thử lại.', { showApiMessage: false }))
+    } finally {
+      setIsLoading(false)
     }
   }, [loginWithGoogle, navigate])
 
@@ -118,7 +81,7 @@ export function RegisterPage() {
       return
     }
 
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+    if (!isAuthEmail(email)) {
       setErrorMsg('Email không đúng định dạng.')
       return
     }
@@ -145,19 +108,9 @@ export function RegisterPage() {
       await register(formData)
       navigate('/')
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Đăng ký không thành công. Vui lòng kiểm tra lại.'
-      setErrorMsg(msg)
+      setErrorMsg(authErrorMessage(err, 'Đăng ký không thành công. Vui lòng kiểm tra lại.'))
     } finally {
       setIsLoading(false)
-    }
-  }
-
-  const handleGoogleRegister = () => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (window.google?.accounts?.id && clientId) {
-      window.google.accounts.id.prompt()
-    } else {
-      setErrorMsg('Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong môi trường. Vui lòng thiết lập Client ID trong file .env.')
     }
   }
 
@@ -206,12 +159,12 @@ export function RegisterPage() {
                   SILVER VIP
                 </div>
                 <div className="perk" style={{ fontSize: 13 }}>
-                  +100 Điểm thưởng kích hoạt tức thì
+                  Tích lũy 5% giá trị mỗi đơn vé và bắp nước
                 </div>
               </div>
               <div className="row">
                 <span style={{ fontSize: 12, opacity: 0.8 }}>HẠNG THẺ KHỞI ĐẦU</span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--emerald)' }}>100 PTS</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--emerald)' }}>0 PTS</span>
               </div>
             </div>
 
@@ -260,44 +213,14 @@ export function RegisterPage() {
               Đăng Ký Thành Viên
             </h2>
             <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-              Nhận ngay <strong style={{ color: 'var(--gold)' }}>100 Điểm Thưởng</strong> vào tài khoản sau khi hoàn tất
+              Mỗi đơn hàng trực tuyến được tích <strong style={{ color: 'var(--gold)' }}>5% giá trị</strong> thành điểm thưởng
             </p>
           </div>
 
-          {/* Google 1-Click Register */}
-          <div style={{ position: 'relative', width: '100%', marginBottom: 20 }}>
-            <button
-              type="button"
-              className="btn-google"
-              onClick={handleGoogleRegister}
-              disabled={isLoading}
-            >
-              <Icon name="google" />
-              <span>Đăng ký nhanh với Google</span>
-            </button>
-
-            <div
-              ref={googleBtnRef}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                opacity: 0.001,
-                overflow: 'hidden',
-                zIndex: 2,
-                cursor: 'pointer'
-              }}
-            />
-          </div>
-
-          <div className="auth-divider">
-            <span>Hoặc điền thông tin thành viên</span>
-          </div>
+          <GoogleAuthButton onCredential={handleGoogleCredential} signUp disabled={isLoading} />
 
           {errorMsg && (
-            <div
+            <div role="alert"
               style={{
                 padding: '10px 14px',
                 borderRadius: 10,
@@ -476,7 +399,7 @@ export function RegisterPage() {
               style={{ width: '100%', height: 50, justifyContent: 'center', fontSize: 15 }}
               disabled={isLoading}
             >
-              {isLoading ? 'Đang kích hoạt...' : 'Kích Hoạt Tài Khoản & Nhận 100 Điểm'}
+              {isLoading ? 'Đang kích hoạt...' : 'Kích Hoạt Tài Khoản'}
             </button>
           </form>
 

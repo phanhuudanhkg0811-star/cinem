@@ -2,7 +2,7 @@ services:
 
   # ---- PostgreSQL Database ----
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: cinem-postgres
     restart: unless-stopped
     env_file: .env
@@ -37,6 +37,92 @@ services:
       timeout: 5s
       retries: 5
 
+  # ---- UC17 Forecast Service ----
+  uc17-forecast:
+    build:
+      context: ./ML
+      dockerfile: Dockerfile
+    container_name: cinem-uc17-forecast
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      UC17_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      UC17_HOST: 0.0.0.0
+      UC17_PORT: 8002
+    expose:
+      - "8002"
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ---- CinemBot database account (runs once, then exits) ----
+  # Creates or resets cinem_rag: read-only on business data, writes only its
+  # own index (knowledge_embeddings). See RAG/sql/rag_db_role.sql.
+  rag-db-role:
+    image: pgvector/pgvector:pg16
+    container_name: cinem-rag-db-role
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      RAG_DB_PASSWORD: ${RAG_DB_PASSWORD:-cinem_rag_local_password}
+    volumes:
+      - ./RAG/sql:/rag-sql:ro
+    entrypoint: ["sh", "/rag-sql/apply-rag-role.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ---- CinemBot RAG Service (UC06) ----
+  rag:
+    build:
+      context: ./RAG
+      dockerfile: Dockerfile
+    container_name: cinem-rag
+    restart: unless-stopped
+    env_file:
+      - path: .env
+      # GEMINI_API_KEY may live in RAG/.env instead of the root .env.
+      - path: RAG/.env
+        required: false
+    environment:
+      # The bot connects as cinem_rag, never as the database owner. The owner's
+      # POSTGRES_* from .env are replaced so they are not in this container.
+      RAG_DATABASE_URL: postgresql://cinem_rag:${RAG_DB_PASSWORD:-cinem_rag_local_password}@postgres:5432/${POSTGRES_DB}
+      POSTGRES_USER: cinem_rag
+      POSTGRES_PASSWORD: ${RAG_DB_PASSWORD:-cinem_rag_local_password}
+      CINEM_BACKEND_BASE_URL: http://backend:8080/api
+      RAG_EMBED_LOCAL_ONLY: "true"
+      # Keep the vector index fresh: periodic re-ingest (0 = off) plus
+      # POST /ingest, which the backend calls after reviews/movies/prices change.
+      RAG_REINGEST_MINUTES: ${RAG_REINGEST_MINUTES:-30}
+      RAG_INGEST_TOKEN: ${RAG_INGEST_TOKEN:-cinem-local-ingest-token}
+      TZ: Asia/Ho_Chi_Minh
+    expose:
+      - "8001"
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8001), 2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # The first start may ingest the whole database before serving.
+      start_period: 300s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rag-db-role:
+        condition: service_completed_successfully
+
   # ---- Spring Boot Backend ----
   backend:
     build:
@@ -52,6 +138,15 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       SPRING_REDIS_HOST: redis
       SPRING_REDIS_PORT: 6379
+      UC17_BASE_URL: http://uc17-forecast:8002
+      # Defaults to the rag container. To run RAG on the host (make dev-rag),
+      # set RAG_BASE_URL=http://host.docker.internal:8001 in .env.
+      RAG_BASE_URL: ${RAG_BASE_URL:-http://rag:8001}
+      RAG_TIMEOUT_MS: ${RAG_TIMEOUT_MS:-60000}
+      # Must match the rag service; set your own value in .env outside local dev.
+      RAG_INGEST_TOKEN: ${RAG_INGEST_TOKEN:-cinem-local-ingest-token}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
@@ -59,6 +154,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      uc17-forecast:
+        condition: service_healthy
+      # Started, not healthy: the backend must not wait for the first ingest.
+      rag:
+        condition: service_started
 
   # ---- React Frontend ----
   frontend:

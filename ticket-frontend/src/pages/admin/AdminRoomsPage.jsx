@@ -1,4 +1,10 @@
-import { Fragment, useCallback, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, Plus } from 'lucide-react'
+import { ShowtimeDetails } from '../../components/admin/ShowtimeDetails'
+import { todayVN } from '../../utils/schedule'
+import { formatTime, posterOf } from '../../utils/movie'
+import { useSchedulePosters } from '../../hooks/useSchedulePosters'
+import { useCallback, useState } from 'react'
 import { Toast } from '../../components/common/Toast'
 import { ErrorState } from '../../components/common/StateViews'
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog'
@@ -6,8 +12,8 @@ import { RoomFormModal, RoomLayoutModal } from '../../components/admin/RoomFormM
 import { RoomMatrixPreview } from '../../components/admin/RoomMatrixPreview'
 import { useQuery } from '../../hooks/useQuery'
 import { useToast } from '../../hooks/useToast'
-import { changeRoomStatus, getRooms } from '../../services/catalogService'
-import { ROOM_STATUS_LABELS, ROOM_TYPE_LABELS } from '../../utils/room'
+import { changeRoomStatus, getRooms, getSchedule } from '../../services/catalogService'
+import { ROOM_STATUS_LABELS } from '../../utils/room'
 import '../../styles/admin.css'
 
 export function AdminRoomsPage() {
@@ -23,6 +29,15 @@ export function AdminRoomsPage() {
   const { data, error, loading, reload } = useQuery(fetcher)
   const rooms = Array.isArray(data) ? data : []
 
+  const current = rooms.find((r) => r.id === previewRoom) ?? rooms[0]
+  const [slot, setSlot] = useState(null)
+  const today = todayVN()
+  const fetchSchedule = useCallback(() => getSchedule(today), [today])
+  const schedule = useQuery(fetchSchedule)
+  const shows = (schedule.data ?? [])
+    .filter((s) => s.roomId === current?.id && s.status !== 'CANCELLED')
+    .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
+  const posters = useSchedulePosters(shows.length > 0)
   const setStatus = async (room, status) => {
     setBusy(true)
     setActionError('')
@@ -52,149 +67,114 @@ export function AdminRoomsPage() {
   return (
     <div>
       <div className="admin-title-row">
-        <div>
-          <h1>Phòng chiếu & Sơ đồ ghế</h1>
-          <p className="admin-muted">
-            Tạo phòng, thiết kế trực quan sơ đồ ma trận ghế (Standard, VIP, Sweetbox, lối đi) và quản lý bảo trì.
-          </p>
-        </div>
+        <h1>Phòng chiếu</h1>
         <button type="button" className="btn btn-gold btn-sm" onClick={() => setEditing('new')}>
-          + Thêm phòng chiếu
+          <Plus size={18} />
+          Thêm phòng
         </button>
       </div>
-
       {actionError && (
         <p className="form-banner" role="alert">
           {actionError}
         </p>
       )}
-
       {error ? (
         <ErrorState message={error.message} onRetry={reload} />
+      ) : loading ? (
+        <p>Đang tải...</p>
+      ) : !current ? (
+        <p>Chưa có phòng chiếu.</p>
       ) : (
-        <div className="table-wrap" aria-busy={loading}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Tên phòng</th>
-                <th>Loại phòng</th>
-                <th>Định dạng</th>
-                <th>Số ghế</th>
-                <th>Trạng thái</th>
-                <th className="col-actions">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading && (
-                <tr>
-                  <td colSpan={6} className="table-note">
-                    Đang tải danh sách phòng chiếu...
-                  </td>
-                </tr>
-              )}
-              {!loading && rooms.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="table-note">
-                    Chưa có phòng chiếu nào.
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                rooms.map((room) => (
-                  <Fragment key={room.id}>
-                    <tr style={previewRoom?.id === room.id ? { background: 'rgba(229, 169, 60, 0.04)' } : undefined}>
-                      <td className="cell-title">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewRoom((prev) => (prev?.id === room.id ? null : room))}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: previewRoom?.id === room.id ? 'var(--gold)' : 'var(--text)',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            textAlign: 'left',
-                            padding: 0,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            fontSize: 14
-                          }}
-                          title="Bấm để xem nhanh sơ đồ ghế"
-                        >
-                          <span>{room.name}</span>
-                          <span style={{ fontSize: 10, color: 'var(--gold)', opacity: 0.8 }}>
-                            {previewRoom?.id === room.id ? '▲' : '▼'}
-                          </span>
-                        </button>
-                      </td>
-                      <td>{ROOM_TYPE_LABELS[room.roomType] ?? room.roomType}</td>
-                      <td>{room.format}</td>
-                      <td>{room.totalSeats}</td>
-                      <td>
-                        <span className={`status-badge status-${room.status}`}>
-                          {ROOM_STATUS_LABELS[room.status] ?? room.status}
-                        </span>
-                      </td>
-                      <td className="col-actions">
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${previewRoom?.id === room.id ? 'btn-gold' : 'btn-ghost'}`}
-                          onClick={() => setPreviewRoom((prev) => (prev?.id === room.id ? null : room))}
-                          title="Xem nhanh sơ đồ ghế thực tế của phòng này"
-                        >
-                          {previewRoom?.id === room.id ? 'Ẩn sơ đồ' : '👁️ Xem sơ đồ'}
-                        </button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(room)}>
-                          Sửa tên/loại
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          style={{ color: 'var(--gold)', borderColor: 'rgba(229, 169, 60, 0.3)' }}
-                          onClick={() => setLayoutRoom(room)}
-                        >
-                          🎨 Thiết kế ghế
-                        </button>
-                        {room.status === 'MAINTENANCE' ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => setStatus(room, 'ACTIVE')}
-                            disabled={busy}
-                          >
-                            Kích hoạt
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm danger"
-                            onClick={() => setMaintenanceRoom(room)}
-                            disabled={busy}
-                          >
-                            Đặt bảo trì
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                    {previewRoom?.id === room.id && (
-                      <tr>
-                        <td colSpan={6} style={{ padding: '0 12px 16px', background: 'transparent' }}>
-                          <RoomMatrixPreview
-                            room={room}
-                            onEditLayout={(r) => setLayoutRoom(r)}
-                            onClose={() => setPreviewRoom(null)}
-                          />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="room-split">
+            <div className="studio-panel room-selector">
+              <h2>
+                Danh sách phòng <small>{rooms.length}</small>
+              </h2>
+              {rooms.map((r) => (
+                <button
+                  type="button"
+                  key={r.id}
+                  onClick={() => setPreviewRoom(r.id)}
+                  aria-pressed={current.id === r.id}
+                >
+                  <svg viewBox="0 0 50 40" aria-hidden="true">
+                    <path d="M3 6Q25 0 47 6" stroke="currentColor" fill="none" strokeWidth="2" />
+                    {Array.from({ length: 40 }, (_, i) => (
+                      <rect
+                        key={i}
+                        x={4 + (i % 8) * 5 + (i % 8 > 1 ? 2 : 0) + (i % 8 > 5 ? 2 : 0)}
+                        y={11 + 5.5 * Math.floor(i / 8)}
+                        width="3.5"
+                        height="3.5"
+                        rx=".8"
+                        fill="currentColor"
+                      />
+                    ))}
+                  </svg>
+                  <span>
+                    <b>{r.name}</b>
+                    <small>
+                      {r.format} · {r.totalSeats} ghế
+                    </small>
+                  </span>
+                  <span aria-label={ROOM_STATUS_LABELS[r.status]} className={'studio-state ' + r.status} />
+                </button>
+              ))}
+              <div className="room-key">
+                <span className="studio-state ACTIVE">Hoạt động</span>
+                <span className="studio-state MAINTENANCE">Bảo trì</span>
+              </div>
+            </div>
+            <RoomMatrixPreview
+              key={current.id}
+              room={current}
+              busy={busy}
+              onEditLayout={setLayoutRoom}
+              onEdit={setEditing}
+              onStatus={(r) => (r.status === 'ACTIVE' ? setMaintenanceRoom(r) : setStatus(r, 'ACTIVE'))}
+            />
+          </div>
+          <div className="room-today">
+            <h2>Suất chiếu hôm nay</h2>
+            <Link to="/admin/showtimes">
+              Xem lịch <ArrowRight size={16} />
+            </Link>
+          </div>
+          {schedule.error ? (
+            <ErrorState message={schedule.error.message} onRetry={schedule.reload} />
+          ) : schedule.loading ? (
+            <p>Đang tải...</p>
+          ) : !shows.length ? (
+            <p className="admin-muted">Phòng chưa có suất chiếu.</p>
+          ) : (
+            <div className="room-strip">
+              {shows.map((s) => (
+                <button type="button" className="studio-panel" key={s.id} onClick={() => setSlot(s)}>
+                  <img alt="" src={posterOf(posters.get(s.movieId))} />
+                  <span>
+                    <strong>
+                      {formatTime(s.startTime)} – {formatTime(s.endTime)}
+                    </strong>
+                    <small>{s.movieTitle}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
-
+      {slot && (
+        <ShowtimeDetails
+          item={slot}
+          onClose={() => setSlot(null)}
+          onCancelled={() => {
+            setSlot(null)
+            schedule.reload()
+            showToast('Đã hủy suất chiếu.')
+          }}
+        />
+      )}
       {editing && (
         <RoomFormModal
           room={editing === 'new' ? null : editing}

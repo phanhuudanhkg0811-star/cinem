@@ -13,8 +13,8 @@ Cinem follows a decoupled, multi-tier client-server architecture designed for hi
 ```mermaid
 graph TB
     subgraph Client Tier
-        WebCustomer["Customer Web SPA<br/>(React 19 + Vite 8 + Tailwind)"]
-        WebAdmin["Admin & POS Portal<br/>(React 19 + Vite 8)"]
+        WebCustomer["Customer Web SPA<br/>(React 19 + Vite 8 + repository CSS)"]
+        WebAdmin["Admin & Staff Portal<br/>(React 19 + Vite 8)"]
     end
 
     subgraph API & Application Gateway Tier
@@ -28,7 +28,8 @@ graph TB
     end
 
     subgraph External Services Tier
-        Gemini["Google Gemini AI API<br/>(RAG & Optimization)"]
+        Gemini["Google Gemini AI API<br/>(RAG & optional UC17 explanation)"]
+        Forecast["UC17 Forecast Service<br/>(FastAPI / Python :8002)"]
         Payment["Payment Gateways<br/>(VNPAY, MoMo, VietQR)"]
         SMTP["Mail Service<br/>(E-ticket Delivery)"]
     end
@@ -38,7 +39,9 @@ graph TB
     Gateway --> Backend
     Backend -- "JPA / Hibernate" --> Postgres
     Backend -- "Jedis / Lettuce" --> RedisCache
-    Backend -- "REST / SDK" --> Gemini
+    Backend -- "REST / optional explanation" --> Gemini
+    Backend -- "REST / UC17_BASE_URL" --> Forecast
+    Forecast -- "read-only SQL" --> Postgres
     Backend -- "IPN / Webhook" --> Payment
     Backend -- "SMTP" --> SMTP
 ```
@@ -47,14 +50,36 @@ graph TB
 
 | Layer | Technology | Version | Purpose |
 |---|---|---|---|
-| **Frontend** | React, Vite, Tailwind CSS | 19.2 / 8.3 | Customer web booking and admin dashboards |
+| **Frontend** | React, Vite, repository CSS | 19.2 / 8.3 | Customer web booking and admin dashboards |
 | **Backend** | Spring Boot, Spring Security | 4.1.1 (Java 21) | Core RESTful services, JWT auth, business logic |
 | **ORM** | Hibernate (Spring Data JPA) | 7.x | Relational object-relational mapping |
 | **Relational Database** | PostgreSQL | 16 | Relational data persistence (users, bookings, movies) |
 | **Vector Database** | `pgvector` Extension | 0.7+ | Vector similarity search for RAG chatbot |
 | **In-Memory Cache** | Redis | 7.x | High-throughput distributed seat locking (5m TTL) |
-| **AI Engine** | Google Gemini API | 1.5 / 2.0 | Natural language queries, review summary, optimization |
+| **UC17 Forecast** | Python, FastAPI, PostgreSQL | Python 3.x / port 8002 | Read-only demand prediction and deterministic CP-SAT proposal generation with greedy fallback |
+| **AI Engine** | Google Gemini API | Configured by `RAG_CHAT_MODEL` and `GEMINI_SUMMARY_MODEL` | CinemBot/review generation and optional UC17 explanation; Gemini does not choose the schedule |
 | **Containerization** | Docker & Docker Compose | Latest | Standardized multi-container runtime |
+
+### 1.3 CinemBot RAG data flow
+
+The RAG service uses PostgreSQL as both the source database and the vector store.
+The ingest command reads `movies`, `movie_reviews`, `knowledge_documents`,
+`pricing_base_matrix`, and active `pricing_rules`, then chunks the generated
+documents and stores normalized `multilingual-e5-small` vectors (384 dimensions)
+in `knowledge_embeddings`. The table has an HNSW cosine index.
+
+```text
+PostgreSQL source tables
+        -> RAG ingest (hash, embed changed chunks, upsert/delete)
+        -> knowledge_embeddings (pgvector 384 + HNSW)
+        -> RAG ask (query embedding + cosine top-k)
+        -> Gemini answer with citations
+```
+
+PostgreSQL/pgvector is the only RAG vector store; the application does not create
+or read a local JSON index. `RAG_DATABASE_URL` may override the Docker-local
+`POSTGRES_*` connection settings. `GET /health` checks
+the PostgreSQL-backed store and reports its current `chunk_count`.
 
 ---
 
@@ -247,8 +272,10 @@ sequenceDiagram
 * **Role Hierarchy:**
   * `ROLE_CUSTOMER`: Access to personal booking, reviews, loyalty history.
   * `ROLE_STAFF`: Access to QR scanning (`/tickets/checkin`) and counter POS (`/fnb/pos`).
-  * `ROLE_CINEMA_MANAGER`: Full operational authority over movie catalog, auditoriums, pricing, and showtimes.
-  * `ROLE_ADMIN`: Superuser authority governing employee accounts, RBAC assignments, and security audit logs.
+  * `ROLE_ADMIN`: Administrative and operational authority over movie catalog,
+    auditoriums, pricing, showtimes, UC17 AI optimization, employee accounts,
+    RBAC assignments, and security audit logs. The codebase has no
+    manager-specific role enum; UC17 uses `ROLE_ADMIN`.
 * **Controller Enforcement:** Every sensitive endpoint is secured with `@PreAuthorize("hasRole('...')")`.
 
 ---

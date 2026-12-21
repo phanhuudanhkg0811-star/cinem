@@ -37,12 +37,8 @@ export function GuestOrderLookupModal({ onClose, onFoundFnbOrder, onFoundBooking
         onClose()
         onFoundFnbOrder(fnbOrder)
       } else {
-        // Booking ticket order lookup
-        const bookingOrder = await ticketService.getOrderByCode(code)
-        const expectedEmail = (bookingOrder.customerEmail || bookingOrder.guestEmail || '').toLowerCase()
-        if (expectedEmail && expectedEmail !== mail.toLowerCase()) {
-          throw new Error('Địa chỉ email không khớp với đơn đặt vé này.')
-        }
+        // Booking ticket order lookup (verified server-side against email)
+        const bookingOrder = await ticketService.getOrderByCode(code, mail)
         toast.success('Đã tìm thấy đơn đặt vé!')
         onClose()
         onFoundBookingOrder(bookingOrder)

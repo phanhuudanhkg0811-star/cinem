@@ -108,6 +108,37 @@
   font-weight: 600;
 }
 
+.staff-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.staff-nav-back {
+  padding: 8px 13px;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.staff-nav-back svg {
+  width: 15px;
+  height: 15px;
+}
+
+.staff-btn-admin {
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+  color: var(--gold);
+}
+
+.staff-btn-admin:hover {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  border-color: var(--gold);
+}
+
 .staff-link {
   color: var(--muted);
   font-size: 14px;
@@ -590,6 +621,12 @@
   border: 1px solid var(--amber);
 }
 
+.fnb-badge-cancelled {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
 .fnb-badge-done {
   background: color-mix(in srgb, var(--emerald) 20%, var(--surface));
   color: var(--text);
@@ -618,16 +655,32 @@
   gap: 12px;
 }
 
-.fnb-filters label {
+.fnb-filters label,
+.fnb-filter-field {
   display: grid;
   gap: 4px;
   font-size: 12px;
   color: var(--muted);
 }
 
+.fnb-filter-status {
+  width: 158px;
+}
+
+.fnb-filters .custom-select-trigger {
+  min-height: 41px;
+  height: 41px;
+  border-radius: 10px;
+  border-color: var(--line);
+  background: var(--elev);
+  padding: 0 12px;
+  font-size: 14px;
+}
+
 .fnb-filters input,
 .fnb-filters select {
-  padding: 9px 12px;
+  height: 41px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--elev);
@@ -655,10 +708,45 @@
 
 .fnb-table th,
 .fnb-table td {
-  padding: 10px 12px;
+  padding: 11px 12px;
   text-align: left;
   border-bottom: 1px solid var(--line);
-  vertical-align: top;
+  vertical-align: middle;
+}
+
+.fnb-col-actions {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.fnb-row-confirm {
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.fnb-row-confirm svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fnb-done-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #15803d;
+}
+
+:root[data-theme="dark"] .fnb-done-note {
+  color: var(--emerald);
+}
+
+.fnb-done-note svg {
+  width: 15px;
+  height: 15px;
 }
 
 .fnb-table th {

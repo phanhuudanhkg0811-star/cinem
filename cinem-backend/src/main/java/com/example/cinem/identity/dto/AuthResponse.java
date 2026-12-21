@@ -1,8 +1,10 @@
 package com.example.cinem.identity.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public record AuthResponse(
         String accessToken,
-        String refreshToken,
+        @JsonIgnore String refreshToken,
         String tokenType,
         long expiresIn,
         UserProfileResponse user

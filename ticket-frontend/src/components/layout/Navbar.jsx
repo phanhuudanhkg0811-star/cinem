@@ -638,6 +638,15 @@ export function Navbar({ onOpenSearch, onOpenFnb, solid = false }) {
               <span>Đơn bắp nước của tôi</span>
             </Link>
 
+            <Link
+              to="/member"
+              className="btn btn-ghost"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <Icon name="award" />
+              <span>Thành viên &amp; Điểm</span>
+            </Link>
+
             <button
               type="button"
               className="btn btn-ghost"

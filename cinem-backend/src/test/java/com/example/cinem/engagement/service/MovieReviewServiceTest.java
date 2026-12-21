@@ -7,8 +7,11 @@ import com.example.cinem.common.exception.ForbiddenException;
 import com.example.cinem.engagement.dto.CreateReviewRequest;
 import com.example.cinem.engagement.dto.ReviewResponseDTO;
 import com.example.cinem.engagement.entity.MovieReview;
+import com.example.cinem.engagement.event.MovieReviewChangedEvent;
 import com.example.cinem.engagement.repository.MovieReviewRepository;
+import com.example.cinem.engagement.repository.ReviewAiSummaryRepository;
 import com.example.cinem.engagement.service.impl.MovieReviewServiceImpl;
+import com.example.cinem.engagement.service.impl.ReviewAiSummaryServiceImpl;
 import com.example.cinem.identity.entity.User;
 import com.example.cinem.identity.repository.UserRepository;
 import com.example.cinem.ticketing.repository.TicketRepository;
@@ -18,6 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Optional;
 
@@ -41,6 +47,11 @@ class MovieReviewServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ReviewAiSummaryService reviewAiSummaryService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private ProfanityFilterService profanityFilterService;
     private MovieReviewServiceImpl movieReviewService;
 
@@ -55,7 +66,9 @@ class MovieReviewServiceTest {
                 movieRepository,
                 ticketRepository,
                 userRepository,
-                profanityFilterService
+                profanityFilterService,
+                reviewAiSummaryService,
+                eventPublisher
         );
 
         mockMovie = Movie.builder()
@@ -105,6 +118,32 @@ class MovieReviewServiceTest {
     }
 
     @Test
+    void editingReviewInvalidatesBothSummaryCachesEvenWhenCountStaysTheSame() {
+        var summaries = mock(ReviewAiSummaryRepository.class);
+        var redis = mock(StringRedisTemplate.class);
+        var summaryService = new ReviewAiSummaryServiceImpl(
+                movieReviewRepository, summaries, new ObjectMapper(), redis, "", "", 30L);
+        var reviews = new MovieReviewServiceImpl(movieReviewRepository, movieRepository,
+                ticketRepository, userRepository, profanityFilterService, summaryService, eventPublisher);
+        mockMovie.setReviewCount(1);
+        var existing = MovieReview.builder().id(10L).movie(mockMovie).user(mockUser)
+                .ratingStars(5).reviewText("Nhận xét cũ").build();
+        when(movieRepository.findById(1L)).thenReturn(Optional.of(mockMovie));
+        when(userRepository.findById(4L)).thenReturn(Optional.of(mockUser));
+        when(ticketRepository.hasCheckedInTicketForMovie(4L, 1L)).thenReturn(true);
+        when(movieReviewRepository.findByMovieIdAndUserId(1L, 4L)).thenReturn(Optional.of(existing));
+        when(movieReviewRepository.save(existing)).thenReturn(existing);
+        when(movieReviewRepository.calculateAverageAndCount(1L)).thenReturn(new Object[]{5.0, 1});
+
+        reviews.submitReview(1L, 4L, new CreateReviewRequest(5, "Nhận xét mới về phần âm thanh."));
+
+        assertThat(existing.getReviewText()).isEqualTo("Nhận xét mới về phần âm thanh.");
+        assertThat(mockMovie.getReviewCount()).isEqualTo(1);
+        verify(summaries).deleteByMovieId(1L);
+        verify(redis).delete("cinem:ai:review-summary:1");
+    }
+
+    @Test
     @DisplayName("Should create review with verified buyer badge and update movie rating")
     void testSuccessfulVerifiedReview() {
         when(movieRepository.findById(1L)).thenReturn(Optional.of(mockMovie));
@@ -133,8 +172,11 @@ class MovieReviewServiceTest {
         assertThat(response.isVerifiedBuyer()).isTrue();
         assertThat(response.userName()).isEqualTo("Phan Hữu Danh");
 
-        // Verify movie stats updated
+        // Verify movie stats updated and Redis L1 AI summary cache evicted (Plan 07)
         verify(movieRepository).save(mockMovie);
+        verify(reviewAiSummaryService).evictCache(1L);
+        // CinemBot re-indexes reviews after the commit (RagIndexRefreshListener).
+        verify(eventPublisher).publishEvent(new MovieReviewChangedEvent(1L));
         assertThat(mockMovie.getRatingAverage()).isEqualTo(5.0);
         assertThat(mockMovie.getReviewCount()).isEqualTo(1);
     }

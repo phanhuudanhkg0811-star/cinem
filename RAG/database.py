@@ -3,6 +3,8 @@
 import os
 
 from .documents import Document
+from .errors import RagUnavailableError
+from .pricing import load_pricing_documents
 
 
 def _connection_settings() -> dict:
@@ -13,7 +15,7 @@ def _connection_settings() -> dict:
     required = ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD")
     missing = [name for name in required if not os.getenv(name)]
     if missing:
-        raise ValueError(
+        raise RagUnavailableError(
             "Thiếu cấu hình PostgreSQL trong .env: " + ", ".join(missing)
             + ". Hoặc đặt RAG_DATABASE_URL."
         )
@@ -28,13 +30,36 @@ def _connection_settings() -> dict:
     }
 
 
+def load_knowledge_documents(cursor) -> list[Document]:
+    """Load FAQ and policy documents from knowledge_documents as RAG Documents."""
+    cursor.execute("""
+        SELECT id, title, category, content, metadata, updated_at
+        FROM knowledge_documents
+        WHERE NULLIF(BTRIM(content), '') IS NOT NULL
+        ORDER BY id
+    """)
+
+    documents = []
+    for row in cursor.fetchall():
+        content = row["content"]
+        if not content or not content.strip():
+            continue
+        text = (
+            f"Tiêu đề: {row['title']}\n"
+            f"Loại thông tin: {row['category']}\n\n"
+            f"Nội dung:\n{content}"
+        )
+        documents.append(Document(text, f"database:knowledge_documents/{row['id']}"))
+    return documents
+
+
 def load_database_documents() -> list[Document]:
-    """Lấy phim, thể loại, điểm tổng hợp và review; không lấy thông tin người dùng."""
+    """Load movies, reviews, and knowledge documents without user data."""
     try:
         import psycopg
         from psycopg.rows import dict_row
     except ImportError as exc:
-        raise ValueError("Kết nối PostgreSQL cần cài: python -m pip install -r RAG/requirements.txt") from exc
+        raise RagUnavailableError("Kết nối PostgreSQL cần cài: python -m pip install -r RAG/requirements.txt") from exc
 
     settings = _connection_settings()
     try:
@@ -44,7 +69,7 @@ def load_database_documents() -> list[Document]:
         else:
             connection = psycopg.connect(**settings, row_factory=dict_row)
     except psycopg.Error as exc:
-        raise ValueError(f"Không kết nối được PostgreSQL: {exc}") from exc
+        raise RagUnavailableError(f"Không kết nối được PostgreSQL: {exc}") from exc
 
     documents = []
     try:
@@ -63,10 +88,13 @@ def load_database_documents() -> list[Document]:
                            COUNT(*) AS review_count
                     FROM movie_reviews GROUP BY movie_id
                 ) stats ON stats.movie_id = m.id
+                WHERE m.status <> 'ARCHIVED'
                 GROUP BY m.id, stats.rating_average, stats.review_count
                 ORDER BY m.id
             """)
             for row in cursor.fetchall():
+                if row["status"] == "ARCHIVED":
+                    continue
                 description = row["synopsis"] or "Chưa có mô tả."
                 text = (
                     f"Phim: {row['title']}\nMô tả: {description}\n"
@@ -97,11 +125,16 @@ def load_database_documents() -> list[Document]:
                     f"Nội dung đánh giá: {row['review_text']}"
                 )
                 documents.append(Document(text, f"database:movie_reviews/{row['id']}"))
+            documents.extend(load_knowledge_documents(cursor))
+            documents.extend(load_pricing_documents(cursor))
     except psycopg.Error as exc:
-        raise ValueError(f"Không đọc được dữ liệu phim/review từ PostgreSQL: {exc}") from exc
+        raise RagUnavailableError(
+            "Không đọc được dữ liệu phim/review/knowledge documents/pricing từ PostgreSQL: "
+            + str(exc)
+        ) from exc
     finally:
         connection.close()
 
-    if not documents:
-        raise ValueError("Database chưa có phim hoặc đánh giá để lập chỉ mục.")
+    # An empty database is a valid snapshot for PostgreSQL sync: ingest must
+    # be able to remove stale chunks when all source rows have been deleted.
     return documents

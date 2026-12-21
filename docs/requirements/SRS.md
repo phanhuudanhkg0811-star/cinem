@@ -6,7 +6,7 @@
 This document specifies the software requirements for the **Cinem** Cinema Ticket Booking & Theater Management System. It serves as the baseline for system architecture, implementation, and verification throughout the 10-week development lifecycle.
 
 ### 1.2 Project Scope
-Cinem is an online cinema booking and theater operations platform comprising 18 core features. It provides customers with a web portal for movie discovery, real-time seat reservation, concession purchasing, and AI customer support, while offering theater staff and management an administrative portal for movie cataloging, hall layout editing, dynamic pricing, showtime scheduling, point-of-sale operations, and business analytics.
+Cinem is an online cinema booking and theater operations platform comprising 19 core features. It provides customers with a web portal for movie discovery, real-time seat reservation, concession purchasing, and AI customer support, while offering theater staff and management an administrative portal for movie cataloging, hall layout editing, dynamic pricing, showtime scheduling, point-of-sale operations, promotions, and business analytics.
 
 ### 1.3 Intended Audience
 This specification is intended for the project development team (Group 01), quality assurance engineers, course instructors, and teaching assistants (FIT - HCMUS).
@@ -31,7 +31,7 @@ This specification is intended for the project development team (Group 01), qual
 
 ### 2.1 Product Perspective
 Cinem is an autonomous multi-tier web application structured as a monorepo:
-* **Frontend:** Single-page application built with React 19, Vite 8, and Tailwind CSS.
+* **Frontend:** Single-page application built with React 19 and Vite 8, using the repository's CSS stylesheets.
 * **Backend:** REST API built with Spring Boot 4.1.1 running on Java 21.
 * **Database & Cache:** PostgreSQL 16 with `pgvector` for vector embeddings, and Redis 7 for distributed seat locking and session management.
 * **AI Engine:** Google Gemini API integrated via RAG architecture.
@@ -48,7 +48,7 @@ The system is divided into two primary functional modules:
 | **Guest** | Unauthenticated visitor browsing movies, showtimes, and public information. |
 | **Customer** | Authenticated patron reserving seats, ordering concessions, paying, and writing reviews. |
 | **Cinema Staff** | Theater employee operating the counter POS and scanning tickets at entry gates. |
-| **Cinema Manager** | Theater administrator configuring movies, rooms, pricing, showtimes, and reviewing analytics. |
+| **Cinema Manager** | Business actor for movie, room, pricing, showtime, and analytics operations; in the current implementation this actor is mapped to `ROLE_ADMIN` because no separate manager enum exists. |
 | **System Admin** | Superuser managing employee accounts, RBAC permissions, and system audit logs. |
 
 ### 2.4 Design and Implementation Constraints
@@ -59,7 +59,7 @@ The system is divided into two primary functional modules:
 
 ---
 
-## 3. Functional Requirements (18 Core Features)
+## 3. Functional Requirements (19 Core Features)
 
 ### 3.1 Customer Web Booking Module
 * **FR-001 (UC01): User Authentication & Registration:** Register accounts with BCrypt password hashing; login issuing signed JWT tokens with RBAC claims.
@@ -68,7 +68,7 @@ The system is divided into two primary functional modules:
 * **FR-004 (UC04): Process Payment & F&B:** Order concession combos with real-time inventory validation; pay via VNPAY, MoMo, VietQR, or Mock Payment fallback; generate HMAC-SHA256 signed tickets.
 * **FR-005 (UC05): View E-ticket & History:** Display booking records, dynamic QR check-in codes, and downloadable PDF tickets.
 * **FR-006 (UC06): Chat with CinemBot (RAG Chatbot):** Conversational assistant using pgvector semantic retrieval and Google Gemini API for factual theater inquiries.
-* **FR-007 (UC07): Read AI Review Summary:** Multi-perspective synthesis of verified reviews (Pros, Cons, Consensus) generated via off-peak asynchronous cron jobs.
+* **FR-007 (UC07): Read AI Review Summary:** Multi-perspective synthesis of verified reviews (Pros, Cons, Consensus) generated on demand, cached in `review_ai_summaries`, and served with a deterministic local fallback when Gemini is unavailable.
 * **FR-008 (UC08): Group Booking:** Automatic contiguous seat block allocation (3–6 seats) across rows with atomic all-or-nothing Redis reservation.
 * **FR-009 (UC09): Write Verified Review:** Gated review submission strictly for customers who attended the screening; profanity filter applied.
 * **FR-010 (UC10): Manage Membership & Points:** Accumulate loyalty points per transaction, track tiers, and redeem points for concession vouchers.
@@ -80,8 +80,20 @@ The system is divided into two primary functional modules:
 * **FR-014 (UC14): Schedule Showtimes:** Visual room calendar scheduling, automated overlap conflict detection (< 300ms), mandatory 15-minute turnaround buffer, and recurring scheduling.
 * **FR-015 (UC15): Scan QR Check-in:** Camera-based QR ticket scanner (< 1s latency), cryptographic signature check, admission time window validation, and F&B alert.
 * **FR-016 (UC16): Manage F&B POS:** Point-of-sale interface for staff, atomic inventory deduction, online pre-order handover, and manager-approved order voiding.
-* **FR-017 (UC17): AI Showtime Optimization:** Machine learning model predicting customer demand to generate optimal showtime schedules.
+* **FR-017 (UC17): AI Showtime Optimization:** A versioned model in the UC17
+  FastAPI forecast service predicts occupancy from historical showtimes. A
+  deterministic CP-SAT optimizer returns an advisory weekly proposal and
+  chooses the number and assignment of new showtimes under the UC14/UC17
+  constraints; a deterministic Greedy scheduler is used only as a fallback.
+  `ROLE_ADMIN` may select and apply items through the UC14 scheduling service
+  in one transaction. Gemini is optional explanation enrichment only and does
+  not choose movies, rooms, or times. The local history seed is simulated/demo
+  data, not production demand evidence.
 * **FR-018 (UC18): View Dashboard & RBAC:** Real-time business KPIs (revenue, tickets, occupancy), user access control, instant token revocation in Redis, and immutable audit logs.
+* **FR-019 (UC19): Manage Promotions & Discounts:** Admin-only campaign and
+  voucher CRUD, scheduled activation/deactivation, applicable-channel rules,
+  usage limits with atomic quota updates, and audit logging. Active campaigns
+  are exposed to the public landing page.
 
 ---
 

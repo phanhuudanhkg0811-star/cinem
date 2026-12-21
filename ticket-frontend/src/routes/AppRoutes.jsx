@@ -8,6 +8,7 @@ import { MovieDetailPage } from '../pages/customer/MovieDetailPage'
 import { BookingHistoryPage } from '../pages/customer/BookingHistoryPage'
 import { MemberProfilePage } from '../pages/customer/MemberProfilePage'
 import { AdminRoute } from './AdminRoute'
+import { CustomerRoute } from './CustomerRoute'
 import { StaffRoute } from './StaffRoute'
 import { ScrollToTop } from './ScrollToTop'
 import { AdminLayout } from '../components/admin/AdminLayout'
@@ -37,11 +38,11 @@ const StaffFnbPage = lazy(() =>
   import('../pages/staff/StaffFnbPage').then((m) => ({ default: m.StaffFnbPage }))
 )
 
-const HIDDEN_BOT_PREFIXES = ['/admin', '/staff', '/auth', '/payment']
+const HIDDEN_BOT_PREFIXES = ['/admin', '/staff', '/auth', '/payment', '/booking']
 
 export function AppRoutes() {
   const { pathname } = useLocation()
-  const showCinemBot = !HIDDEN_BOT_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  const showCinemBot = !HIDDEN_BOT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'))
 
   return (
     <>
@@ -54,7 +55,9 @@ export function AppRoutes() {
         <Route path="/movies/:id" element={<MovieDetailPage />} />
         <Route path="/my-tickets" element={<BookingHistoryPage />} />
         <Route path="/bookings" element={<Navigate to="/my-tickets" replace />} />
-        <Route path="/member" element={<MemberProfilePage />} />
+        <Route element={<CustomerRoute />}>
+          <Route path="/member" element={<MemberProfilePage />} />
+        </Route>
         <Route path="/profile" element={<Navigate to="/member" replace />} />
         <Route path="/auth/login" element={<LoginPage />} />
         <Route path="/auth/register" element={<RegisterPage />} />

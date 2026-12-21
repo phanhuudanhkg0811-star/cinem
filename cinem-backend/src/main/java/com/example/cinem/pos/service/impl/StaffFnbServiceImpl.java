@@ -56,6 +56,7 @@ public class StaffFnbServiceImpl implements StaffFnbService {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm dd/MM");
     private static final String PENDING = "PENDING";
     private static final String FULFILLED = "FULFILLED";
+    private static final String CANCELLED = "CANCELLED";
     private static final String SOURCE_BOOKING = "BOOKING";
     private static final String SOURCE_STANDALONE = "STANDALONE";
     private static final String AUDIT_ACTION = "FNB_HANDOVER_CONFIRMED";
@@ -107,6 +108,9 @@ public class StaffFnbServiceImpl implements StaffFnbService {
         FnbOrder order = fnbOrderRepository.findByPosReceiptCodeForUpdate(normalized)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn bắp nước với mã: " + normalized));
 
+        if (CANCELLED.equals(order.getFulfillmentStatus())) {
+            throw new ConflictException("Đơn bắp nước đã bị hủy, không thể giao.");
+        }
         if (FULFILLED.equals(order.getFulfillmentStatus())) {
             throw new ConflictException(alreadyHandedOverMessage(order));
         }
@@ -135,8 +139,8 @@ public class StaffFnbServiceImpl implements StaffFnbService {
     public PageResponse<FnbPickupDTO> listOrders(String status, LocalDate from, LocalDate to, String keyword,
                                                  int page, int limit) {
         String normalizedStatus = status == null || status.isBlank() ? "ALL" : status.trim().toUpperCase(Locale.ROOT);
-        if (!Set.of("ALL", PENDING, FULFILLED).contains(normalizedStatus)) {
-            throw new BadRequestException("Trạng thái không hợp lệ. Chỉ chấp nhận ALL, PENDING hoặc FULFILLED.");
+        if (!Set.of("ALL", PENDING, FULFILLED, CANCELLED).contains(normalizedStatus)) {
+            throw new BadRequestException("Trạng thái không hợp lệ. Chỉ chấp nhận ALL, PENDING, FULFILLED hoặc CANCELLED.");
         }
         if (from != null && to != null && from.isAfter(to)) {
             throw new BadRequestException("Khoảng ngày không hợp lệ: ngày bắt đầu phải trước ngày kết thúc.");

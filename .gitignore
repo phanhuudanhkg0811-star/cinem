@@ -28,3 +28,18 @@ docker-compose.override.yml
 *.local.md
 *.docx
 local.md
+/local-docs
+
+# --- Environment (extra safety) ---
+.env.*
+!.env.example
+
+# --- Python (scripts outside RAG/, e.g. tests/blackbox) ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# --- Supabase CLI runtime ---
+supabase/.branches/
+supabase/.temp/

@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { Icon } from './Icons'
 import { vnd, FNB as FALLBACK_FNB } from '../../services/mockData'
 import { fnbService } from '../../services/fnbService'
 import { useAuth } from '../../hooks/useAuth'
+import { useFnbCart } from '../../hooks/useFnbCart'
 
 export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
   const { user } = useAuth()
 
   const [step, setStep] = useState('SELECT') // 'SELECT' | 'CHECKOUT' | 'SUCCESS'
   const [items, setItems] = useState([])
-  const [cart, setCart] = useState({})
   const [isLoadingItems, setIsLoadingItems] = useState(false)
 
   // Guest form
@@ -21,10 +22,10 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
   const [formErrors, setFormErrors] = useState({})
 
   // Coupon
-  const [couponCode, setCouponCode] = useState('')
-  const [appliedCoupon, setAppliedCoupon] = useState(null)
-  const [couponError, setCouponError] = useState('')
-  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false)
+  const {
+    cart, handleInc, handleDec, handleClearFnb,
+    couponCode, setCouponCode, applyCoupon, appliedCoupon, isApplyingCoupon, couponError
+  } = useFnbCart(user, 'CONCESSION_POS')
 
   // Payment & Order
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -73,13 +74,11 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
 
   // Reset drawer state when closed
   const handleClose = () => {
+    setCouponCode('')
     onClose()
     setTimeout(() => {
       setStep('SELECT')
-      setCart({})
-      setAppliedCoupon(null)
-      setCouponCode('')
-      setCouponError('')
+      handleClearFnb()
       setOrderError('')
       setOrderResult(null)
       setFormErrors({})
@@ -88,54 +87,15 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
 
   if (!isOpen) return null
 
-  const handleInc = (id) => {
-    setCart((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }))
-  }
-
-  const handleDec = (id) => {
-    setCart((prev) => {
-      const next = { ...prev }
-      if (next[id] > 1) {
-        next[id] -= 1
-      } else {
-        delete next[id]
-      }
-      return next
-    })
-  }
-
   const subtotal = items.reduce((sum, item) => sum + (cart[item.id] || 0) * item.price, 0)
   const totalCount = Object.values(cart).reduce((a, b) => a + b, 0)
   const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0
   const finalTotal = Math.max(0, subtotal - discountAmount)
 
   // Apply Coupon
-  const handleApplyCoupon = async (e) => {
+  const handleApplyCoupon = (e) => {
     e.preventDefault()
-    if (!couponCode.trim()) {
-      setCouponError('Vui lòng nhập mã ưu đãi.')
-      return
-    }
-
-    setIsApplyingCoupon(true)
-    setCouponError('')
-
-    try {
-      const res = await fnbService.validateCoupon(couponCode.trim(), subtotal)
-      setAppliedCoupon(res)
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Mã ưu đãi không hợp lệ.'
-      setCouponError(msg)
-      setAppliedCoupon(null)
-    } finally {
-      setIsApplyingCoupon(false)
-    }
-  }
-
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null)
-    setCouponCode('')
-    setCouponError('')
+    applyCoupon(subtotal)
   }
 
   // Validate Guest Form
@@ -174,7 +134,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
       guestName: !user ? guestForm.fullName.trim() : null,
       guestPhone: !user ? guestForm.phoneNumber.trim() : null,
       guestEmail: !user ? guestForm.email.trim() : null,
-      couponCode: appliedCoupon ? appliedCoupon.code : null,
+      couponCode: user && appliedCoupon ? appliedCoupon.code : null,
       paymentMethod: 'MOMO',
       items: orderItems
     }
@@ -351,7 +311,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                       fontWeight: 600
                     }}
                   >
-                    <span>Tích lũy ngay 5% điểm thưởng cho đơn bắp nước này</span>
+                    <span>Hội viên được áp dụng kho mã ưu đãi và lưu lịch sử đơn bắp nước trong tài khoản</span>
                   </div>
                 </div>
               ) : (
@@ -466,7 +426,40 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>
                   Mã giảm giá / Voucher
                 </div>
-                {appliedCoupon ? (
+                {!user ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      background: 'rgba(229, 169, 60, 0.08)',
+                      border: '1px dashed rgba(229, 169, 60, 0.45)'
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.45 }}>
+                      Vui lòng <strong style={{ color: 'var(--text)' }}>đăng nhập tài khoản thành viên</strong> để áp dụng mã ưu đãi (tối đa 1 lần/mã).
+                    </div>
+                    <Link
+                      to="/auth/login"
+                      onClick={onClose}
+                      className="btn btn-outline"
+                      style={{
+                        height: 34,
+                        padding: '0 12px',
+                        fontSize: 12,
+                        whiteSpace: 'nowrap',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        textDecoration: 'none'
+                      }}
+                    >
+                      Đăng nhập
+                    </Link>
+                  </div>
+                ) : appliedCoupon ? (
                   <div
                     style={{
                       display: 'flex',
@@ -488,7 +481,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                     </div>
                     <button
                       type="button"
-                      onClick={handleRemoveCoupon}
+                      onClick={() => setCouponCode('')}
                       style={{
                         background: 'none',
                         border: 'none',
@@ -507,7 +500,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                       type="text"
                       placeholder="Nhập mã (VD: CINEM20)"
                       value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                      onChange={(e) => setCouponCode(e.target.value)}
                       style={{
                         flex: 1,
                         height: 42,
@@ -577,7 +570,7 @@ export function FnbDrawer({ isOpen, onClose, onAddOrder }) {
                 type="button"
                 className="btn btn-gold"
                 onClick={handleCheckoutSubmit}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isApplyingCoupon}
                 style={{ width: '100%', height: 48, justifyContent: 'center', fontSize: 15 }}
               >
                 {isSubmitting ? 'Đang kết nối MoMo...' : 'Thanh toán qua MoMo'}

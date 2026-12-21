@@ -8,7 +8,8 @@ import com.example.cinem.catalog.repository.PhysicalSeatRepository;
 import com.example.cinem.catalog.repository.ShowtimeRepository;
 import com.example.cinem.engagement.service.LoyaltyService;
 import com.example.cinem.identity.repository.UserRepository;
-import com.example.cinem.notification.service.EmailService;
+import org.springframework.context.ApplicationEventPublisher;
+import com.example.cinem.pos.repository.CouponRedemptionRepository;
 import com.example.cinem.pos.repository.CouponRepository;
 import com.example.cinem.pos.repository.FnbItemRepository;
 import com.example.cinem.pos.repository.FnbOrderRepository;
@@ -56,7 +57,8 @@ class BookingOrderServiceTest {
     @Mock private LoyaltyService loyaltyService;
     @Mock private PricingCalculationService pricingCalculationService;
     @Mock private CouponRepository couponRepository;
-    @Mock private EmailService emailService;
+    @Mock private CouponRedemptionRepository couponRedemptionRepository;
+    @Mock private ApplicationEventPublisher events;
     @Mock private PaymentTransactionRepository paymentTransactionRepository;
 
     @InjectMocks

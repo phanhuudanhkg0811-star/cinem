@@ -124,64 +124,44 @@ export function QuickBooking({
       <div className="wrap">
         <div className="ticket">
           <div className="ticket-main">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 12,
-                marginBottom: 20
-              }}
-            >
+            <div className="qb-head">
               <h2 id="qbTitle" style={{ margin: 0 }}>Đặt vé nhanh</h2>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '6px 14px',
-                  borderRadius: 99,
-                  background: 'rgba(229, 169, 60, 0.1)',
-                  border: '1px solid rgba(229, 169, 60, 0.3)',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: 'var(--gold)'
-                }}
-              >
+              <div className="qb-cinema-pill">
                 <Icon name="pin" style={{ width: 14, height: 14 }} />
                 <span>Rạp {currentCinema.name} &bull; {currentCinema.addr}</span>
               </div>
             </div>
 
-            <div className="qb-steps" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-              {/* 1. Phim */}
-              <div className={`qb-field ${movie ? 'done' : ''}`} data-step="movie">
-                <label htmlFor="qbMovie">
-                  <b>1</b>Phim
+            <div className="qb-steps">
+              {/* 1. Ngày */}
+              <div className={`qb-field ${date != null ? 'done' : ''}`} data-step="date">
+                <label htmlFor="qbDate">
+                  <b>1</b>Ngày
                 </label>
                 <CustomSelect
-                  id="qbMovie"
-                  value={movie}
-                  onChange={(val) => onChangeMovie(val ? +val : null)}
-                  placeholder={loadingMovies ? 'Đang tải phim...' : 'Chọn phim'}
-                  options={movieOptions}
+                  id="qbDate"
+                  value={date}
+                  onChange={(val) => onChangeDate(val === '' || val == null ? null : +val)}
+                  placeholder="Chọn ngày"
+                  ariaLabel="Chọn ngày"
+                  options={dateOptions}
                   showSublabelInTrigger={false}
                 />
               </div>
 
-              {/* 2. Ngày */}
-              <div className={`qb-field ${date != null ? 'done' : ''}`} data-step="date">
-                <label htmlFor="qbDate">
-                  <b>2</b>Ngày
+              {/* 2. Phim */}
+              <div className={`qb-field ${movie ? 'done' : ''}`} data-step="movie">
+                <label htmlFor="qbMovie">
+                  <b>2</b>Phim
                 </label>
                 <CustomSelect
-                  id="qbDate"
-                  disabled={!movie}
-                  value={date}
-                  onChange={(val) => onChangeDate(val === '' || val == null ? null : +val)}
-                  placeholder="Chọn ngày"
-                  options={dateOptions}
+                  id="qbMovie"
+                  disabled={date == null}
+                  value={movie}
+                  onChange={(val) => onChangeMovie(val ? +val : null)}
+                  placeholder={date == null ? 'Chọn ngày trước' : loadingMovies ? 'Đang tải phim...' : 'Chọn phim'}
+                  ariaLabel="Chọn phim"
+                  options={movieOptions}
                   showSublabelInTrigger={false}
                 />
               </div>
@@ -200,7 +180,7 @@ export function QuickBooking({
             {/* Suất chiếu chips */}
             <div className="qb-times" id="qbTimes" role="group" aria-label="Suất chiếu">
               {!(movie && date != null) ? (
-                <span className="hint">Chọn phim và ngày để xem các suất còn ghế.</span>
+                <span className="hint">Chọn ngày và phim để xem các suất còn ghế.</span>
               ) : loadingShowtimes ? (
                 <span className="hint" style={{ color: 'var(--gold)' }}>
                   <Icon name="clock" style={{ display: 'inline', width: 14, height: 14, marginRight: 6, verticalAlign: 'middle', animation: 'spin 2s linear infinite' }} />

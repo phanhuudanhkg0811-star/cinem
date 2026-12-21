@@ -1,50 +1,70 @@
-# 🗄️ Cinem Supabase Database & Migrations
+# Cinem database migrations, seeds, and tests
 
-This directory manages the PostgreSQL database, versioned migrations, seeds, and tests for the **Cinem** system using the **Supabase** development workflow.
+This directory contains the PostgreSQL schema changes, local seed data, and
+database-level tests used by Cinem. The default repository stack uses the
+`pgvector/pgvector:pg16` Docker image and publishes PostgreSQL on host port
+`5433`; the Supabase CLI workflow remains available as an optional local
+workflow.
 
----
-
-## 1. Directory Structure
+## Directory structure
 
 ```
 supabase/
-├── migrations/          # Versioned SQL migrations (0001_..., 20261030_...)
-├── seeds/               # Modular seed datasets
-│   └── demo-data.sql
-├── tests/               # Database unit tests (pgTAP)
-│   └── database/
-│       └── system_health.test.sql
-├── config.toml          # Supabase CLI project configuration
-├── seed.sql             # Root entrypoint executed on `supabase db reset`
+├── migrations/                    # Ordered SQL migrations
+├── seeds/
+│   ├── demo-data.sql              # Core demo accounts and cinema data
+│   ├── analytics-history.sql      # 120-day UC18/UC17 history (idempotent)
+│   └── uc17-test-fixtures.sql     # UC17 acceptance fixtures
+├── tests/database/
+│   ├── system_health.test.sql
+│   └── uc17_history_seed.test.sql
+├── config.toml                    # Optional Supabase CLI configuration
+├── seed.sql                       # Legacy psql entrypoint
 └── README.md
 ```
 
----
+## Default Docker/Makefile workflow
 
-## 2. Common CLI Commands
+Run these commands from the repository root:
 
-| Action | Command |
-|---|---|
-| **Start local Supabase** | `npx supabase start` |
-| **Stop local Supabase** | `npx supabase stop` |
-| **Reset DB & Apply Seeds** | `npx supabase db reset` |
-| **Create new migration** | `npx supabase migration new <name>` |
-| **Apply pending migrations**| `npx supabase db push` |
-| **Run database tests** | `npx supabase test db` |
-| **Open Supabase Studio** | Navigate to `http://localhost:54323` |
+```bash
+make dev-db
+make db-migrate
+make db-seed
+make db-seed-analytics       # Optional UC18/UC17 history
+make db-check-rag-pgvector
+make db-shell
+```
 
----
+The default connection is:
 
-## 3. Connection Strings for Spring Boot
+```text
+host=localhost port=5433 dbname=cinem_db user=cinem_user
+jdbc:postgresql://localhost:5433/cinem_db
+```
 
-* **Local Supabase DB:**
-  * Host: `localhost`
-  * Port: `54322`
-  * User: `postgres`
-  * Password: `postgres`
-  * Database: `postgres`
-  * URL: `jdbc:postgresql://localhost:54322/postgres`
+Credentials come from the root `.env`; do not put real credentials in this
+README or commit `.env`.
 
-* **Supabase Cloud:**
-  * Configure credentials in `application-dev.properties` or `application-prod.properties`.
+## Optional Supabase CLI workflow
 
+When using the local Supabase CLI rather than the repository Compose database:
+
+```bash
+npx supabase start
+npx supabase db reset
+npx supabase test db
+npx supabase stop
+```
+
+The CLI uses the ports in `config.toml` (which are different from the default
+Compose port). Do not mix a CLI-managed database with the Compose connection
+string above. `make supabase-start`, `make supabase-reset`, and
+`make supabase-stop` are aliases for this optional workflow.
+
+## Migration and seed boundaries
+
+Migrations are applied in filename order. Existing Docker volumes do not
+automatically replay a newly added migration; use `make db-migrate` or recreate
+the local volume when appropriate. The analytics seed supplies history for
+UC18 and the UC17 model/heatmap path; it does not represent production data.

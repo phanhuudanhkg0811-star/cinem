@@ -65,7 +65,12 @@ public class SecurityConfig {
                                 "/v1/tickets/**",
                                 "/api/v1/tickets/**",
                                 "/v1/loyalty/**",
-                                "/api/v1/loyalty/**"
+                                "/api/v1/loyalty/**",
+                                // Stored CinemBot history is per account; /bot/chat stays public.
+                                "/bot/history",
+                                "/api/bot/history",
+                                "/v1/bot/history",
+                                "/api/v1/bot/history"
                         ).authenticated()
                         .requestMatchers(
                                 HttpMethod.POST,
@@ -97,6 +102,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/v1/public/pricing/quote", "/api/v1/public/pricing/quote")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/movies/**", "/v1/showtimes/**", "/v1/rooms/**").permitAll()
                         .anyRequest().authenticated()
                 )
@@ -131,7 +138,7 @@ public class SecurityConfig {
 
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin", "Idempotency-Key"));
         configuration.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);

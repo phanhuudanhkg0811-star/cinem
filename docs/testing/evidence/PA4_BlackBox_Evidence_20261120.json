@@ -1,0 +1,475 @@
+{
+ "run": "21ffb4",
+ "showtimes": [
+  6,
+  3,
+  7,
+  8
+ ],
+ "results": [
+  {
+   "case": "TC_UC01_01",
+   "title": "Register new customer account with valid data",
+   "expected": "Account created (201); new user can log in with role CUSTOMER",
+   "actual": "HTTP 201 \"Đăng ký tài khoản thành viên thành công.\"; login HTTP 200, role=ROLE_CUSTOMER",
+   "status": "Pass",
+   "evidence": {
+    "request": {
+     "fullName": "Black Box Tester",
+     "email": "bb_21ffb4@test.cinem.vn",
+     "phoneNumber": "0912345678",
+     "dateOfBirth": "2000-01-15",
+     "gender": "MALE"
+    },
+    "register_status": 201,
+    "login_status": 200
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC01_02",
+   "title": "Register with an email that already exists",
+   "expected": "Rejected with 409 Conflict and a duplicate-email message; no second account",
+   "actual": "HTTP 409 \"Email 'bb_21ffb4@test.cinem.vn' đã được sử dụng trong hệ thống.\"",
+   "status": "Pass",
+   "evidence": {
+    "status": 409,
+    "body": {
+     "success": false,
+     "message": "Email 'bb_21ffb4@test.cinem.vn' đã được sử dụng trong hệ thống.",
+     "data": null,
+     "timestamp": "2026-11-20T10:18:11.572715155Z"
+    },
+    "accounts_with_email": "1"
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC01_03",
+   "title": "Login with valid credentials",
+   "expected": "200 OK; access token + refresh token returned; role CUSTOMER",
+   "actual": "HTTP 200 \"Đăng nhập thành công.\"; tokenType=Bearer, expiresIn=900s, role=ROLE_CUSTOMER",
+   "status": "Pass",
+   "evidence": {
+    "status": 200,
+    "tokenType": "Bearer",
+    "expiresIn": 900
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC01_04",
+   "title": "Login with wrong password",
+   "expected": "401 Unauthorized; generic message that does not reveal which field is wrong; no token",
+   "actual": "HTTP 401 \"Email hoặc mật khẩu không chính xác.\"",
+   "status": "Pass",
+   "evidence": {
+    "status": 401,
+    "body": {
+     "success": false,
+     "message": "Email hoặc mật khẩu không chính xác.",
+     "data": null,
+     "timestamp": "2026-11-20T10:18:11.995164120Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC01_05",
+   "title": "Register with blank name, invalid email and 3-char password",
+   "expected": "400 Bad Request with field validation messages; no account created",
+   "actual": "HTTP 400 \"Dữ liệu đầu vào không hợp lệ.\"; data={\"password\": \"Mật khẩu phải từ 8 đến 100 ký tự\", \"phoneNumber\": \"Số điện thoại không được để trống\", \"fullName\": \"Họ và tên không được để trống\", \"dateOfBirth\": \"Ngày sinh không đư",
+   "status": "Pass",
+   "evidence": {
+    "status": 400,
+    "body": {
+     "success": false,
+     "message": "Dữ liệu đầu vào không hợp lệ.",
+     "data": {
+      "password": "Mật khẩu phải từ 8 đến 100 ký tự",
+      "phoneNumber": "Số điện thoại không được để trống",
+      "fullName": "Họ và tên không được để trống",
+      "dateOfBirth": "Ngày sinh không được để trống",
+      "email": "Email không đúng định dạng"
+     },
+     "timestamp": "2026-11-20T10:18:12.024162350Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC01_06",
+   "title": "Customer token calls an admin-only API (/v1/admin/users)",
+   "expected": "403 Forbidden for CUSTOMER; 401 when no token",
+   "actual": "CUSTOMER -> HTTP 403 \"Bạn không có quyền thực hiện hành động này.\"; anonymous -> HTTP 401",
+   "status": "Pass",
+   "evidence": {
+    "customer_status": 403,
+    "anonymous_status": 401
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC03_01",
+   "title": "Customer A selects 2 available seats",
+   "expected": "Seats held for A (200); other users now see them as not available",
+   "actual": "HTTP 200 \"Khóa giữ ghế thành công trong 5 phút.\"; seat status seen by customer B = HELD",
+   "status": "Pass",
+   "evidence": {
+    "status": 200,
+    "body": {
+     "success": true,
+     "message": "Khóa giữ ghế thành công trong 5 phút.",
+     "data": {
+      "showtimeId": 6,
+      "clientToken": "bb-A-21ffb4",
+      "lockedSeatIds": [
+       42,
+       43
+      ],
+      "expiresAt": "2026-11-20T10:23:12.203372760Z",
+      "remainingSeconds": 300
+     },
+     "timestamp": "2026-11-20T10:18:12.203567809Z"
+    },
+    "status_for_B": "HELD"
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC03_02",
+   "title": "Customer B tries to hold a seat already held by A",
+   "expected": "409 Conflict 'seat already held'; A keeps the seat",
+   "actual": "HTTP 409 \"Ghế A02 đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.\"",
+   "status": "Pass",
+   "evidence": {
+    "status": 409,
+    "body": {
+     "success": false,
+     "message": "Ghế A02 đang được khách hàng khác giữ chỗ. Vui lòng chọn ghế khác.",
+     "data": null,
+     "timestamp": "2026-11-20T10:18:12.289488697Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC03_03",
+   "title": "Hold 9 seats in one request (limit is 8)",
+   "expected": "400 Bad Request 'maximum 8 seats'; no seat held",
+   "actual": "HTTP 400 \"Dữ liệu đầu vào không hợp lệ.\"; seats held after call = 0",
+   "status": "Pass",
+   "evidence": {
+    "status": 400,
+    "body": {
+     "success": false,
+     "message": "Dữ liệu đầu vào không hợp lệ.",
+     "data": {
+      "seatIds": "Bạn chỉ có thể giữ tối đa 8 ghế trong một lần đặt."
+     },
+     "timestamp": "2026-11-20T10:18:12.323751202Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC03_04",
+   "title": "Customer A deselects a held seat",
+   "expected": "Seat released immediately; becomes AVAILABLE and another user can hold it",
+   "actual": "release HTTP 200; status after release = AVAILABLE; B holds it -> HTTP 200",
+   "status": "Pass",
+   "evidence": {
+    "release": 200,
+    "status_after": "AVAILABLE",
+    "b_lock": 200
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC04_01",
+   "title": "Checkout 2 seats + 2 Solo Combo, pay successfully (mock gateway)",
+   "expected": "Order PAID, e-tickets issued, seats SOLD, F&B stock reduced by 2 (UCS UC04 step 14)",
+   "actual": "create-url HTTP 201; order CNM-20261120-EEF41101 status=PAID; tickets=2; seat now BOOKED; F&B stock 500 -> 500",
+   "status": "Fail",
+   "evidence": {
+    "create": {
+     "success": true,
+     "message": "Khởi tạo đường dẫn thanh toán thành công.",
+     "data": {
+      "orderCode": "CNM-20261120-EEF41101",
+      "paymentUrl": "/payment/mock-checkout?orderCode=CNM-20261120-EEF41101&amount=390000&channel=MOCK_FALLBACK",
+      "paymentMethod": "MOCK_FALLBACK",
+      "amount": 390000,
+      "expiresAt": "2026-11-20T10:33:13.141986535Z"
+     },
+     "timestamp": "2026-11-20T10:18:13.142035993Z"
+    },
+    "complete": {
+     "success": true,
+     "message": "Mô phỏng thanh toán thành công (Simulate 00).",
+     "data": {
+      "orderCode": "CNM-20261120-EEF41101",
+      "success": true,
+      "transactionId": "MOCK_FALLBACK-0534D1DF",
+      "paymentChannel": "MOCK_FALLBACK",
+      "amount": 390000,
+      "message": "Mô phỏng thanh toán thành công (Simulate 00).",
+      "booking": {
+       "orderId": 9,
+       "orderCode": "CNM-20261120-EEF41101",
+       "showtimeId": 3,
+       "movieTitle": "Dune: Hành Tinh Cát - Phần Hai",
+       "moviePoster": "https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=800",
+       "roomName": "Phòng Chiếu 01 (IMAX)",
+       "roomType": "ROOM_IMAX",
+       "startTime": "2026-11-20T14:45:00Z",
+       "seatSubtotal": 260000,
+       "fnbSubtotal": 130000,
+       "discountAmount": 0,
+       "totalAmount": 390000,
+       "status": "PAID",
+       "customerName": "Phan Hữu Danh (Gold Member)",
+       "customerEmail": "customer@cinem.vn",
+       "customerPhone": "0909876543",
+       "paymentMethod": "ONLINE",
+       "tickets": [
+        {
+         "ticketUuid": "3b034e9f-97e0-4d58-a0a2-8ab177bb581f",
+         "ticketCode": "TCK-41F82D7A",
+         "seatId": 3,
+         "seatCode": "A03",
+         "seatType": "STANDARD",
+         "unitPrice": 130000,
+         "qrPayload": "M2IwMzRlOWYtOTdlMC00ZDU4LWEwYTItOGFiMTc3YmI1ODFmfDN8QTAzfDdmYjAxNjBiNDc5Y2JhY2QxYTllMmNjN2Q2OTc5ZjE1N2MzNGRjMTU1ZWE5ZTQ3ZTczYTQ1MjY3ZmE0ZTgxYmM="
+        },
+        {
+         "ticketUuid": "5f56767c-29ab-4d6f-bdfc-90ec95757bcc",
+         "ticketCode": "TCK-7DDE881D",
+         "seatId": 4,
+         "seatCode": "A04",
+         "seatType": "STANDARD",
+         "unitPrice": 130000,
+         "qrPayload": "NWY1Njc2N2MtMjlhYi00ZDZmLWJkZmMtOTBlYzk1NzU3YmNjfDN8QTA0fGIwNTAxZTdkODZhY2U2NGI2YTc2MTkyOWVkYTAwMzFiOGVlM2NkNjI0MjcyY2U2NDhjM2Y4Y2U2ZDEwOGFjNGY="
+        }
+       ],
+       "fnbItems": [
+        {
+         "itemId": 1,
+         "itemName": "Solo Combo (1 Bắp + 1 Nước)",
+         "quantity": 2,
+         "unitPrice": 65000,
+         "subtotal": 130000
+        }
+       ],
+       "createdAt": "2026-11-20T10:18:13.114771Z"
+      }
+     },
+     "timestamp": "2026-11-20T10:18:13.225926168Z"
+    },
+    "stock_before": "500",
+    "stock_after": "500"
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC03_05",
+   "title": "Try to hold a seat that is already sold",
+   "expected": "Seat shown as SOLD and lock rejected (409)",
+   "actual": "seat status=BOOKED; lock HTTP 409 \"Ghế A03 đã được bán. Vui lòng chọn ghế khác.\"",
+   "status": "Pass",
+   "evidence": {
+    "status": 409,
+    "body": {
+     "success": false,
+     "message": "Ghế A03 đã được bán. Vui lòng chọn ghế khác.",
+     "data": null,
+     "timestamp": "2026-11-20T10:18:13.885780164Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC04_02",
+   "title": "Apply valid coupon CINEM20 (-20,000 VND, min order 60,000)",
+   "expected": "Discount 20,000 applied; total = subtotal - 20,000",
+   "actual": "HTTP 201; subtotal=260000, discount=20000, total=240000, coupon=CINEM20",
+   "status": "Pass",
+   "evidence": {
+    "create": {
+     "success": true,
+     "message": "Khởi tạo đường dẫn thanh toán thành công.",
+     "data": {
+      "orderCode": "CNM-20261120-5640E6B8",
+      "paymentUrl": "/payment/mock-checkout?orderCode=CNM-20261120-5640E6B8&amount=240000&channel=MOCK_FALLBACK",
+      "paymentMethod": "MOCK_FALLBACK",
+      "amount": 240000,
+      "expiresAt": "2026-11-20T10:33:14.064186119Z"
+     },
+     "timestamp": "2026-11-20T10:18:14.064251550Z"
+    },
+    "order_row": "260000|20000|240000|CINEM20"
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC04_03",
+   "title": "Apply a coupon code that does not exist",
+   "expected": "Rejected (400/404) with 'invalid coupon' message; no order created",
+   "actual": "HTTP 400 \"Mã giảm giá 'KHONGTONTAI99' không tồn tại hoặc đã hết hiệu lực.\"",
+   "status": "Pass",
+   "evidence": {
+    "status": 400,
+    "body": {
+     "success": false,
+     "message": "Mã giảm giá 'KHONGTONTAI99' không tồn tại hoặc đã hết hiệu lực.",
+     "data": null,
+     "timestamp": "2026-11-20T10:18:14.407942025Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC04_04",
+   "title": "Apply a coupon whose usage quota is used up (usage_limit=1, used=1)",
+   "expected": "Rejected (400/409) with 'coupon has run out of uses' message; no order created",
+   "actual": "HTTP 400 \"Mã khuyến mãi 'BBFULL21FFB4' đã hết lượt sử dụng.\"",
+   "status": "Pass",
+   "evidence": {
+    "status": 400,
+    "body": {
+     "success": false,
+     "message": "Mã khuyến mãi 'BBFULL21FFB4' đã hết lượt sử dụng.",
+     "data": null,
+     "timestamp": "2026-11-20T10:18:14.634765905Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC04_05",
+   "title": "Customer cancels at the payment gateway",
+   "expected": "Order not PAID (CANCELLED/FAILED); no ticket issued; seats returned to AVAILABLE",
+   "actual": "order CNM-20261120-ADFFC9BA status=PAYMENT_FAILED; seat status=AVAILABLE; message \"Khách hàng đã hủy giao dịch trên cổng thanh toán (Simulate 24).\"",
+   "status": "Pass",
+   "evidence": {
+    "complete": {
+     "success": true,
+     "message": "Khách hàng đã hủy giao dịch trên cổng thanh toán (Simulate 24).",
+     "data": {
+      "orderCode": "CNM-20261120-ADFFC9BA",
+      "success": false,
+      "transactionId": "MOCK_FALLBACK-FAIL-FE2632C3",
+      "paymentChannel": "MOCK_FALLBACK",
+      "amount": 0,
+      "message": "Khách hàng đã hủy giao dịch trên cổng thanh toán (Simulate 24).",
+      "booking": null
+     },
+     "timestamp": "2026-11-20T10:18:14.795031375Z"
+    },
+    "order_status": "PAYMENT_FAILED",
+    "seat": "AVAILABLE"
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC04_06",
+   "title": "Checkout seats that were never held by this customer",
+   "expected": "Rejected (400/409 'seat hold missing or expired'); no order created (UCS UC04 step 4)",
+   "actual": "HTTP 201 \"Khởi tạo đường dẫn thanh toán thành công.\"; order created=CNM-20261120-1AC86528",
+   "status": "Fail",
+   "evidence": {
+    "status": 201,
+    "body": {
+     "success": true,
+     "message": "Khởi tạo đường dẫn thanh toán thành công.",
+     "data": {
+      "orderCode": "CNM-20261120-1AC86528",
+      "paymentUrl": "/payment/mock-checkout?orderCode=CNM-20261120-1AC86528&amount=130000&channel=MOCK_FALLBACK",
+      "paymentMethod": "MOCK_FALLBACK",
+      "amount": 130000,
+      "expiresAt": "2026-11-20T10:33:15.078130812Z"
+     },
+     "timestamp": "2026-11-20T10:18:15.078177954Z"
+    }
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC04_07",
+   "title": "Call booking API directly without going through payment",
+   "expected": "No ticket issued before payment; order stays PENDING_PAYMENT (UCS UC04 steps 9-14)",
+   "actual": "HTTP 201 \"Đặt vé và thanh toán thành công.\"; order status=PAID",
+   "status": "Fail",
+   "evidence": {
+    "status": 201,
+    "order_status": "PAID",
+    "orderCode": "CNM-20261120-8F787E1D"
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC05_01",
+   "title": "View another customer's order by order code (anonymous / other customer)",
+   "expected": "401 for anonymous, 403/404 for a different customer (UCS UC05 'Ticket not owned')",
+   "actual": "anonymous -> HTTP 200; other customer -> HTTP 200; personal fields returned: ['customerEmail', 'customerPhone']; tickets=2",
+   "status": "Fail",
+   "evidence": {
+    "anonymous": 200,
+    "other_customer": 200,
+    "fields": [
+     "orderId",
+     "orderCode",
+     "showtimeId",
+     "movieTitle",
+     "moviePoster",
+     "roomName",
+     "roomType",
+     "startTime",
+     "seatSubtotal",
+     "fnbSubtotal",
+     "discountAmount",
+     "totalAmount",
+     "status",
+     "customerName",
+     "customerEmail",
+     "customerPhone",
+     "paymentMethod",
+     "tickets",
+     "fnbItems",
+     "createdAt"
+    ]
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC03_07",
+   "title": "8 customers press 'hold' on the same seat at the same instant (5 rounds)",
+   "expected": "Exactly 1 customer gets the seat in every round; the other 7 receive 409",
+   "actual": "successful holds per round = [2, 3, 3, 1, 2]",
+   "status": "Fail",
+   "evidence": {
+    "rounds": [
+     2,
+     3,
+     3,
+     1,
+     2
+    ]
+   },
+   "time": "20/11/2026 17:18"
+  },
+  {
+   "case": "TC_UC03_06",
+   "title": "Seat hold expires after 5 minutes without checkout",
+   "expected": "Seat automatically returns to AVAILABLE after 300 s and can be held by another customer",
+   "actual": "after lock: HELD; after 305 s: AVAILABLE; customer B hold -> HTTP 200",
+   "status": "Pass",
+   "evidence": {
+    "mid": "HELD",
+    "end": "AVAILABLE",
+    "b_lock": 200
+   },
+   "time": "20/11/2026 17:23"
+  }
+ ]
+}

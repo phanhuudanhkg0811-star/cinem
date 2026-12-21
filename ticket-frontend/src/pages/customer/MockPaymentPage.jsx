@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams, useNavigate } from 'react-router-dom'
+import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { paymentService } from '../../services/paymentService'
 
 export default function MockPaymentPage() {
@@ -20,6 +20,7 @@ export default function MockPaymentPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [countdown, setCountdown] = useState(900) // 15 mins
   const [errorMsg, setErrorMsg] = useState('')
+  const [needsStatusCheck, setNeedsStatusCheck] = useState(false)
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -42,19 +43,27 @@ export default function MockPaymentPage() {
       return
     }
 
+    if (needsStatusCheck || countdown === 0) return
     setIsLoading(true)
     setErrorMsg('')
 
     try {
       const result = await paymentService.mockComplete(orderCode, isSuccess, channel)
       if (result.success) {
-        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=true&channel=${encodeURIComponent(channel)}`)
+        navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=true&channel=${encodeURIComponent(channel)}`, {
+          state: { booking: result.booking || null, result }
+        })
       } else {
         navigate(`/payment/callback?orderCode=${encodeURIComponent(orderCode)}&mockSuccess=false&channel=${encodeURIComponent(channel)}&msg=${encodeURIComponent(result.message || 'Giao dịch bị hủy.')}`)
       }
     } catch (err) {
-      console.error('Mock payment error:', err)
-      setErrorMsg(err.response?.data?.message || err.message || 'Lỗi xử lý mô phỏng thanh toán.')
+      const code = err.response?.status
+      if (!code || code >= 500 || code === 409) {
+        setNeedsStatusCheck(true)
+        setErrorMsg('Chưa xác nhận được trạng thái thanh toán. Hãy tra cứu đơn trước khi đặt lại.')
+      } else {
+        setErrorMsg('Không thể xác nhận giao dịch này. Vui lòng kiểm tra mã đơn hoặc liên hệ hỗ trợ.')
+      }
       setIsLoading(false)
     }
   }
@@ -148,7 +157,12 @@ export default function MockPaymentPage() {
                 fontSize: 13,
                 marginBottom: 20
               }}>
-                {errorMsg}
+                <div role="alert">{errorMsg}</div>
+                {needsStatusCheck && (
+                  <Link to="/my-tickets" className="btn btn-ghost" style={{ display: 'inline-flex', marginTop: 10 }}>
+                    Tra cứu trạng thái đơn
+                  </Link>
+                )}
               </div>
             )}
 
@@ -208,7 +222,7 @@ export default function MockPaymentPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || needsStatusCheck || countdown === 0}
                 onClick={() => handleSimulatePayment(true)}
                 style={{
                   width: '100%',
@@ -235,7 +249,7 @@ export default function MockPaymentPage() {
 
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || needsStatusCheck || countdown === 0}
                 onClick={() => handleSimulatePayment(false)}
                 style={{
                   width: '100%',

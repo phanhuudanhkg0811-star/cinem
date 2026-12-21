@@ -1,76 +1,68 @@
-import { useState, useEffect, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { GoogleAuthButton } from '../../components/common/GoogleAuthButton'
+import { authErrorMessage, isAuthEmail } from '../../utils/authForm'
 import { Icon } from '../../components/common/Icons'
 import { useAuth } from '../../hooks/useAuth'
 import { STAFF_HOME } from '../../utils/staff'
 
+function loginDestination(from) {
+  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || /^\/auth/i.test(from)) return '/'
+  try {
+    const url = new URL(from, window.location.origin)
+    const path = decodeURIComponent(url.pathname)
+    if (url.origin !== window.location.origin || path.startsWith('//') || path.includes('\\') || /^\/auth/i.test(path)) {
+      return '/'
+    }
+    return url.pathname + url.search + url.hash
+  } catch {
+    return '/'
+  }
+}
+
 export function LoginPage() {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const returnTo = loginDestination(state?.from)
+  const finishLogin = useCallback((user) => {
+    navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : returnTo, { replace: true })
+  }, [navigate, returnTo])
   const { login, loginWithGoogle } = useAuth()
-  const googleBtnRef = useRef(null)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(true)
+  const [rememberMe, setRememberMe] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [invalidEmail, setInvalidEmail] = useState(false)
 
-  // Initialize Google Identity Services SDK if Client ID is configured
-  useEffect(() => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (!clientId) return
-
-    const initGsi = () => {
-      if (window.google?.accounts?.id) {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (response) => {
-            if (response.credential) {
-              setIsLoading(true)
-              setErrorMsg('')
-              try {
-                await loginWithGoogle(response.credential)
-                navigate('/')
-              } catch (err) {
-                const msg = err.response?.data?.message || err.message || 'Đăng nhập Google thất bại.'
-                setErrorMsg(msg)
-              } finally {
-                setIsLoading(false)
-              }
-            }
-          }
-        })
-
-        if (googleBtnRef.current) {
-          window.google.accounts.id.renderButton(googleBtnRef.current, {
-            theme: 'filled_black',
-            size: 'large',
-            width: 380,
-            text: 'continue_with',
-            shape: 'pill'
-          })
-        }
-      }
+  const handleGoogleCredential = useCallback(async (credential) => {
+    setIsLoading(true)
+    setErrorMsg('')
+    setInvalidEmail(false)
+    try {
+      const user = await loginWithGoogle(credential)
+      finishLogin(user)
+    } catch (error) {
+      setErrorMsg(authErrorMessage(error, 'Đăng nhập Google thất bại. Vui lòng thử lại.', { showApiMessage: false }))
+    } finally {
+      setIsLoading(false)
     }
-
-    if (!document.getElementById('google-jssdk')) {
-      const script = document.createElement('script')
-      script.id = 'google-jssdk'
-      script.src = 'https://accounts.google.com/gsi/client'
-      script.async = true
-      script.defer = true
-      script.onload = initGsi
-      document.body.appendChild(script)
-    } else {
-      initGsi()
-    }
-  }, [loginWithGoogle, navigate])
+  }, [loginWithGoogle, finishLogin])
 
   const handleStandardLogin = async (e) => {
     e.preventDefault()
+    setInvalidEmail(false)
     if (!email.trim() || !password.trim()) {
       setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.')
+      return
+    }
+
+    if (!isAuthEmail(email)) {
+      setInvalidEmail(true)
+      setErrorMsg('Email không đúng định dạng.')
+      e.currentTarget.elements.namedItem('loginEmail')?.focus()
       return
     }
 
@@ -78,23 +70,12 @@ export function LoginPage() {
     setErrorMsg('')
 
     try {
-      const user = await login(email.trim(), password)
-      // Staff accounts exist to run the gate, so send them straight to the check-in station.
-      navigate(user?.role === 'ROLE_STAFF' ? STAFF_HOME : '/')
+      const user = await login(email.trim(), password, rememberMe)
+      finishLogin(user)
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Email hoặc mật khẩu không chính xác.'
-      setErrorMsg(msg)
+      setErrorMsg(authErrorMessage(err, 'Email hoặc mật khẩu không chính xác.'))
     } finally {
       setIsLoading(false)
-    }
-  }
-
-  const handleGoogleLogin = () => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (window.google?.accounts?.id && clientId) {
-      window.google.accounts.id.prompt()
-    } else {
-      setErrorMsg('Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong môi trường. Vui lòng thiết lập Client ID trong file .env.')
     }
   }
 
@@ -136,7 +117,7 @@ export function LoginPage() {
             </h1>
 
             <p style={{ color: 'rgba(249, 250, 251, 0.8)', fontSize: 15, lineHeight: 1.6, marginBottom: 24 }}>
-              Đăng nhập để nhận điểm thưởng mỗi lần đặt vé, đổi combo bắp nước miễn phí và sở hữu vé xem suất chiếu sớm trước công chúng.
+              Đăng nhập để tích điểm khi đặt vé, theo dõi hạng thành viên và đổi điểm lấy voucher ưu đãi.
             </p>
 
             <div style={{ display: 'grid', gap: 12 }}>
@@ -144,19 +125,19 @@ export function LoginPage() {
                 <span style={{ color: 'var(--gold)' }}>
                   <Icon name="check" />
                 </span>
-                <span style={{ fontSize: 14 }}>Tích lũy 5% - 10% điểm thưởng mỗi hóa đơn</span>
+                <span style={{ fontSize: 14 }}>Mọi hạng đều tích điểm từ 5% số tiền thực trả</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ color: 'var(--gold)' }}>
-                  <Icon name="cake" />
+                  <Icon name="star" />
                 </span>
-                <span style={{ fontSize: 14 }}>Quà tặng vé & combo bắp nước tháng sinh nhật</span>
+                <span style={{ fontSize: 14 }}>Lên hạng Gold từ 150 điểm</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ color: 'var(--gold)' }}>
                   <Icon name="sparkles" />
                 </span>
-                <span style={{ fontSize: 14 }}>Ưu tiên nhận vé Premiere sớm</span>
+                <span style={{ fontSize: 14 }}>Lên hạng Platinum từ 500 điểm</span>
               </div>
             </div>
           </div>
@@ -196,40 +177,10 @@ export function LoginPage() {
             </p>
           </div>
 
-          {/* Google OpenID Button */}
-          <div style={{ position: 'relative', width: '100%', marginBottom: 20 }}>
-            <button
-              type="button"
-              className="btn-google"
-              onClick={handleGoogleLogin}
-              disabled={isLoading}
-            >
-              <Icon name="google" />
-              <span>Tiếp tục với Google</span>
-            </button>
-
-            <div
-              ref={googleBtnRef}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                opacity: 0.001,
-                overflow: 'hidden',
-                zIndex: 2,
-                cursor: 'pointer'
-              }}
-            />
-          </div>
-
-          <div className="auth-divider">
-            <span>Hoặc bằng tài khoản Cinem</span>
-          </div>
+          <GoogleAuthButton onCredential={handleGoogleCredential} disabled={isLoading} />
 
           {errorMsg && (
-            <div
+            <div id="loginError" role="alert"
               style={{
                 padding: '10px 14px',
                 borderRadius: 10,
@@ -254,8 +205,16 @@ export function LoginPage() {
                   type="email"
                   placeholder="name@example.com"
                   autoComplete="username"
+                  aria-invalid={invalidEmail || undefined}
+                  aria-describedby={invalidEmail ? 'loginError' : undefined}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (invalidEmail) {
+                      setInvalidEmail(false)
+                      setErrorMsg('')
+                    }
+                  }}
                   required
                 />
               </div>
@@ -349,7 +308,7 @@ export function LoginPage() {
               to="/auth/register"
               style={{ color: 'var(--gold)', fontWeight: 700 }}
             >
-              Đăng ký ngay (+100 PTS)
+              Đăng ký ngay
             </Link>
           </div>
         </div>

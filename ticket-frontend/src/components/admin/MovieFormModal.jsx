@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../common/Icons'
+import { CustomSelect } from '../common/CustomSelect'
 import { ConfirmDialog } from './ConfirmDialog'
 import { createMovie, updateMovie } from '../../services/catalogService'
 import { AGE_RATINGS, FORMATS } from '../../utils/movie'
@@ -8,6 +9,12 @@ import '../../styles/admin.css'
 const KNOWN_FIELDS = [
   'title', 'synopsis', 'durationMinutes', 'releaseDate', 'genreIds', 'formats', 'ageRating',
   'language', 'subtitle', 'director', 'castMembers', 'posterUrl', 'backdropUrl', 'trailerUrl', 'status'
+]
+
+const AGE_RATING_OPTIONS = AGE_RATINGS.map((a) => ({ value: a, label: a }))
+const INITIAL_STATUS_OPTIONS = [
+  { value: 'COMING_SOON', label: 'Sắp chiếu' },
+  { value: 'NOW_SHOWING', label: 'Đang chiếu' }
 ]
 
 function initialForm(movie) {
@@ -168,27 +175,30 @@ export function MovieFormModal({ movie, genres, onClose, onSaved }) {
             {err('releaseDate')}
           </label>
 
-          <label className="fld">
+          <div className="fld">
             <span>Độ tuổi *</span>
-            <select value={form.ageRating} onChange={(e) => set('ageRating', e.target.value)}>
-              {AGE_RATINGS.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
+            <CustomSelect
+              value={form.ageRating}
+              onChange={(val) => set('ageRating', val)}
+              options={AGE_RATING_OPTIONS}
+              ariaLabel="Độ tuổi"
+              showSublabelInTrigger={false}
+            />
             {err('ageRating')}
-          </label>
+          </div>
 
           {!isEdit && (
-            <label className="fld">
+            <div className="fld">
               <span>Trạng thái ban đầu</span>
-              <select value={form.status} onChange={(e) => set('status', e.target.value)}>
-                <option value="COMING_SOON">Sắp chiếu</option>
-                <option value="NOW_SHOWING">Đang chiếu</option>
-              </select>
+              <CustomSelect
+                value={form.status}
+                onChange={(val) => set('status', val)}
+                options={INITIAL_STATUS_OPTIONS}
+                ariaLabel="Trạng thái ban đầu"
+                showSublabelInTrigger={false}
+              />
               {err('status')}
-            </label>
+            </div>
           )}
 
           <fieldset className="fld span-2">

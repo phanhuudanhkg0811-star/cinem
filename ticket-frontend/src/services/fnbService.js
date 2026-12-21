@@ -20,10 +20,11 @@ export const fnbService = {
   /**
    * Kiểm tra và tính toán số tiền giảm giá từ mã coupon
    */
-  async validateCoupon(code, orderAmount) {
+  async validateCoupon(code, orderAmount, channel) {
     const response = await apiClient.post('/v1/fnb/coupons/validate', {
       code,
-      orderAmount
+      orderAmount,
+      channel
     })
     return response.data.data
   },

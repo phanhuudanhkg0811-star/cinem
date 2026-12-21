@@ -10,7 +10,7 @@ export function OffersGrid({ onCopyCode }) {
     getLandingPromotions().then((promotions) => {
       if (isMounted && promotions && promotions.length > 0) {
         const mapped = promotions.map((p, idx) => ({
-          big: p.isFeaturedHero || idx === 0,
+          big: idx === 0,
           when: p.expiresAt
             ? `Áp dụng đến ${new Date(p.expiresAt).toLocaleDateString('vi-VN')}`
             : 'Đang diễn ra',
@@ -37,7 +37,7 @@ export function OffersGrid({ onCopyCode }) {
   }, [])
 
   return (
-    <section className="block" id="uu-dai" aria-labelledby="ofTitle">
+    <section className="block" id="uu-dai" aria-labelledby="ofTitle" style={{ scrollMarginTop: 96 }}>
       <div className="wrap">
         <div className="sec-head">
           <div>
@@ -65,7 +65,7 @@ export function OffersGrid({ onCopyCode }) {
               <p>{o.desc}</p>
               <div className="offer-code">
                 <span>{o.code}</span>
-                <button type="button" onClick={() => onCopyCode(o.code)}>
+                <button type="button" disabled={!o.code} onClick={() => onCopyCode(o.code)}>
                   Sao chép
                 </button>
               </div>

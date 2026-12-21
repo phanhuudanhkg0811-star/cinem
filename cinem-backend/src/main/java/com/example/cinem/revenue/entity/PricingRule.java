@@ -65,7 +65,7 @@ public class PricingRule {
     @Builder.Default
     private Set<String> seatTypes = new HashSet<>();
 
-    @Column(name = "effective_from")
+    @Column(name = "effective_from", nullable = false)
     private LocalDate effectiveFrom;
 
     @Column(name = "effective_to")

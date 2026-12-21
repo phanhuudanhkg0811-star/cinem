@@ -8,16 +8,21 @@ import com.example.cinem.engagement.repository.ReviewAiSummaryRepository;
 import com.example.cinem.engagement.service.ReviewAiSummaryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
@@ -26,27 +31,35 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewAiSummaryServiceImpl.class);
     private static final int MAX_REVIEWS_TO_ANALYZE = 30;
+    private static final String CACHE_KEY_PREFIX = "cinem:ai:review-summary:";
     private static final String GEMINI_ENDPOINT =
             "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}";
 
     private final MovieReviewRepository reviewRepository;
     private final ReviewAiSummaryRepository summaryRepository;
     private final ObjectMapper objectMapper;
+    private final StringRedisTemplate stringRedisTemplate;
     private final RestClient restClient;
     private final String geminiApiKey;
     private final String geminiModel;
+    private final long cacheTtlMinutes;
 
+    @Autowired
     public ReviewAiSummaryServiceImpl(
             MovieReviewRepository reviewRepository,
             ReviewAiSummaryRepository summaryRepository,
             ObjectMapper objectMapper,
+            StringRedisTemplate stringRedisTemplate,
             @Value("${cinem.gemini.api-key:}") String geminiApiKey,
-            @Value("${cinem.gemini.summary-model:gemini-2.5-flash}") String geminiModel) {
+            @Value("${cinem.gemini.summary-model:gemini-2.5-flash}") String geminiModel,
+            @Value("${cinem.cache.review-summary-ttl-minutes:30}") long cacheTtlMinutes) {
         this.reviewRepository = reviewRepository;
         this.summaryRepository = summaryRepository;
         this.objectMapper = objectMapper;
+        this.stringRedisTemplate = stringRedisTemplate;
         this.geminiApiKey = geminiApiKey == null ? "" : geminiApiKey.trim();
         this.geminiModel = geminiModel == null || geminiModel.isBlank() ? "gemini-2.5-flash" : geminiModel.trim();
+        this.cacheTtlMinutes = cacheTtlMinutes > 0 ? cacheTtlMinutes : 30L;
 
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(4000);
@@ -57,6 +70,15 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
     @Override
     @Transactional
     public ReviewAiSummaryDTO getOrGenerateSummary(Long movieId, boolean forceRefresh) {
+        // L1 Cache-Aside lookup on Redis (skips all DB queries and Gemini calls on hit)
+        if (!forceRefresh) {
+            ReviewAiSummaryDTO redisCached = readFromRedisCache(movieId);
+            if (redisCached != null) {
+                log.debug("Redis L1 cache HIT for movie review AI summary: movieId={}", movieId);
+                return redisCached;
+            }
+        }
+
         List<MovieReview> recentReviews = reviewRepository
                 .findByMovieIdOrderByCreatedAtDesc(movieId, PageRequest.of(0, MAX_REVIEWS_TO_ANALYZE))
                 .getContent();
@@ -82,7 +104,7 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
                 : recentReviews.size();
 
         if (textReviews.isEmpty()) {
-            return new ReviewAiSummaryDTO(
+            ReviewAiSummaryDTO emptyDto = new ReviewAiSummaryDTO(
                     movieId,
                     totalCount == 0
                             ? "Chưa có đánh giá nào cho phim này."
@@ -94,13 +116,17 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
                     false,
                     Instant.now()
             );
+            writeToRedisCache(movieId, emptyDto);
+            return emptyDto;
         }
 
         Optional<ReviewAiSummary> cachedOpt = summaryRepository.findByMovieId(movieId);
         if (!forceRefresh && cachedOpt.isPresent()) {
             ReviewAiSummary cached = cachedOpt.get();
             if (Objects.equals(cached.getTotalAnalyzedReviews(), totalCount)) {
-                return toDto(cached);
+                ReviewAiSummaryDTO dto = toDto(cached);
+                writeToRedisCache(movieId, dto);
+                return dto;
             }
         }
 
@@ -120,7 +146,73 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
         entity.setLastUpdated(Instant.now());
 
         ReviewAiSummary saved = summaryRepository.save(entity);
-        return toDto(saved);
+        ReviewAiSummaryDTO resultDto = toDto(saved);
+        writeToRedisCache(movieId, resultDto);
+        return resultDto;
+    }
+
+    @Override
+    @Transactional
+    public void evictCache(Long movieId) {
+        if (movieId == null) {
+            return;
+        }
+        summaryRepository.deleteByMovieId(movieId);
+        // Keep L1 until the L2 deletion commits; a rollback should leave both caches intact.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    evictRedisCache(movieId);
+                }
+            });
+        } else {
+            evictRedisCache(movieId);
+        }
+    }
+
+    private void evictRedisCache(Long movieId) {
+        if (stringRedisTemplate == null) {
+            return;
+        }
+        try {
+            stringRedisTemplate.delete(buildCacheKey(movieId));
+            log.debug("Evicted Redis L1 cache for movie review AI summary: movieId={}", movieId);
+        } catch (Exception ex) {
+            log.warn("Failed to evict Redis cache for movieId={}: {}", movieId, ex.getMessage());
+        }
+    }
+
+    private ReviewAiSummaryDTO readFromRedisCache(Long movieId) {
+        if (stringRedisTemplate == null) {
+            return null;
+        }
+        try {
+            String json = stringRedisTemplate.opsForValue().get(buildCacheKey(movieId));
+            if (json == null || json.isBlank()) {
+                return null;
+            }
+            return objectMapper.readValue(json, ReviewAiSummaryDTO.class);
+        } catch (Exception ex) {
+            log.warn("Redis L1 cache read failed for movieId={} (falling back to DB): {}", movieId, ex.getMessage());
+            return null;
+        }
+    }
+
+    private void writeToRedisCache(Long movieId, ReviewAiSummaryDTO dto) {
+        if (stringRedisTemplate == null || dto == null) {
+            return;
+        }
+        try {
+            String json = objectMapper.writeValueAsString(dto);
+            stringRedisTemplate.opsForValue().set(buildCacheKey(movieId), json, Duration.ofMinutes(cacheTtlMinutes));
+        } catch (Exception ex) {
+            log.warn("Redis L1 cache write failed for movieId={} (continuing): {}", movieId, ex.getMessage());
+        }
+    }
+
+    private String buildCacheKey(Long movieId) {
+        return CACHE_KEY_PREFIX + movieId;
     }
 
     private Optional<GeneratedSummary> tryGenerateWithGemini(List<MovieReview> reviews, double avgRating) {
@@ -222,7 +314,7 @@ public class ReviewAiSummaryServiceImpl implements ReviewAiSummaryService {
                 ? "Nhận xét của khán giả nhìn chung ở mức khá với nhiều góc nhìn khác nhau."
                 : "Phim nhận được nhiều ý kiến góp ý trái chiều từ khán giả.";
 
-        String consensus = String.format(
+        String consensus = String.format(Locale.ROOT,
                 "%s Điểm trung bình đạt %.1f/5 dựa trên %d nhận xét chi tiết.",
                 tone, avgRating, reviews.size()
         );

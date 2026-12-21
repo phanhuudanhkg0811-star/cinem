@@ -8,9 +8,9 @@ const DISCOUNT_TYPE_OPTIONS = [
 ]
 
 const APPLICABLE_CHANNELS_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả kênh (Web Đặt Vé & Bắp Nước)' },
-  { value: 'WEB_BOOKING', label: 'Chỉ Web Đặt Vé (UC04)' },
-  { value: 'CONCESSION_POS', label: 'Chỉ Quầy / Đơn Bắp Nước (UC16)' }
+  { value: 'ALL', label: 'Tất cả kênh (Đặt vé & Bắp nước)' },
+  { value: 'WEB_BOOKING', label: 'Chỉ đặt vé trực tuyến' },
+  { value: 'CONCESSION_POS', label: 'Chỉ đơn bắp nước' }
 ]
 
 function toLocalDateTimeInput(isoValue) {
@@ -60,7 +60,6 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
     campaign?.applicableChannels ?? 'ALL'
   )
   const [bannerUrl, setBannerUrl] = useState(campaign?.bannerUrl ?? '')
-  const [isFeaturedHero, setIsFeaturedHero] = useState(campaign?.isFeaturedHero ?? false)
   const [displayOrder, setDisplayOrder] = useState(
     campaign?.displayOrder != null ? String(campaign.displayOrder) : '0'
   )
@@ -156,7 +155,7 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
       usageLimit: numericUsageLimit,
       applicableChannels,
       bannerUrl: bannerUrl.trim() || null,
-      isFeaturedHero,
+      isFeaturedHero: false,
       displayOrder: Number(displayOrder) || 0
     })
   }
@@ -366,20 +365,6 @@ export function PromotionCampaignModal({ campaign, busy = false, serverError = '
                 placeholder="0"
                 disabled={busy}
               />
-            </label>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '8px 0 16px', padding: '10px 14px', background: 'rgba(229, 169, 60, 0.08)', borderRadius: 8, border: '1px solid rgba(229, 169, 60, 0.25)' }}>
-            <input
-              type="checkbox"
-              id="heroShowcaseCheck"
-              checked={isFeaturedHero}
-              onChange={(e) => setIsFeaturedHero(e.target.checked)}
-              disabled={busy}
-              style={{ width: 16, height: 16, accentColor: 'var(--gold)', cursor: 'pointer' }}
-            />
-            <label htmlFor="heroShowcaseCheck" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', cursor: 'pointer', margin: 0 }}>
-              Ghim ưu đãi này lên Hero Section (Thanh trình chiếu trang chủ)
             </label>
           </div>
 
