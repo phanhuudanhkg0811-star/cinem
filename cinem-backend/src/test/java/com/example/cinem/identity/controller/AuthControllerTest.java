@@ -97,6 +97,7 @@ class AuthControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Set-Cookie", containsString("refreshToken=jwt-refresh-456")))
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.data.user.role").value("ROLE_CUSTOMER"));
     }
 
@@ -142,7 +143,8 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Set-Cookie", containsString("refreshToken=jwt-refresh-456")))
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.accessToken").value("jwt-access-123"));
+                .andExpect(jsonPath("$.data.accessToken").value("jwt-access-123"))
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
     }
 
     @Test
@@ -172,6 +174,7 @@ class AuthControllerTest {
                     .andExpect(header().string("Set-Cookie", containsString("refreshToken=new-refresh")))
                     .andExpect(header().string("Set-Cookie",
                             rememberMe ? containsString("Max-Age=604800") : not(containsString("Max-Age"))))
+                    .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
                     .andExpect(jsonPath("$.data.rememberMe").doesNotExist());
         }
     }

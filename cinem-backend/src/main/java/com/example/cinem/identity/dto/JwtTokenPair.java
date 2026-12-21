@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 public record JwtTokenPair(
         String accessToken,
-        String refreshToken,
+        @JsonIgnore String refreshToken,
         String tokenType,
         long expiresIn,
         @JsonIgnore boolean rememberMe
