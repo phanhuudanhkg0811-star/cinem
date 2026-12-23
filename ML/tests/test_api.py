@@ -111,6 +111,40 @@ class Uc17ApiTest(unittest.TestCase):
             date(2027, 1, 4), days=7
         )
 
+    def test_propose_scores_early_locked_show_and_respects_its_real_end(self):
+        queries = Mock()
+        queries.fetch_rooms.return_value = [
+            {"room_id": 1, "room_type": "ROOM_2D", "format": "2D", "active_seats": 60}
+        ]
+        queries.fetch_movies.return_value = [
+            {"movie_id": i, "duration_minutes": 100, "formats": ["2D"],
+             "release_date": date(2026, 12, 1)}
+            for i in (1, 2)
+        ]
+        queries.fetch_history_before.return_value = []
+        queries.fetch_base_prices.return_value = {"ROOM_2D": 90000}
+        queries.fetch_existing_showtimes.return_value = [{
+            "showtime_id": 42, "movie_id": 1, "room_id": 1, "active_seats": 60,
+            "base_price": 90000, "start_time_local": datetime(2027, 1, 4, 9, 10),
+            "end_time_local": datetime(2027, 1, 4, 11, 10),
+        }]
+        with patch("ML.serving.app.OptimizationQueries", return_value=queries):
+            response = self._client().post("/propose", json={"weekStart": "2027-01-04"})
+
+        self.assertEqual(response.status_code, 200)
+        items = response.json()["items"]
+        locked, = [item for item in items if item["locked"]]
+        self.assertEqual(locked["showtimeId"], 42)
+        self.assertEqual(locked["startTime"], "09:10")
+        self.assertEqual(locked["endAt"], "2027-01-04T04:10:00Z")
+        self.assertGreater(locked["predictedOccupancy"], 0)
+        new = [item for item in items if not item["locked"]]
+        self.assertTrue(new)
+        self.assertTrue(all(item["startTime"] >= "10:00" for item in new))
+        self.assertTrue(all(item["startAt"] >= "2027-01-04T04:25:00Z" for item in new))
+        self.assertEqual(response.json()["totalExpectedRevenue"],
+                         sum(item["expectedRevenue"] for item in new))
+
     def test_model_not_ready_returns_503_for_propose(self):
         missing_model = DemandPredictor(Path("ML/models/not-found.json"))
         client = self._client(missing_model)

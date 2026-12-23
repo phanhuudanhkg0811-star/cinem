@@ -43,3 +43,4 @@ __pycache__/
 # --- Supabase CLI runtime ---
 supabase/.branches/
 supabase/.temp/
+.claude/
