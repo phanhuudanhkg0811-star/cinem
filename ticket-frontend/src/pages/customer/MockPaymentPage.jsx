@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
+import { Icon } from '../../components/common/Icons'
 import { paymentService } from '../../services/paymentService'
+import '../../styles/payment.css'
 
 export default function MockPaymentPage() {
   const [searchParams] = useSearchParams()
@@ -14,8 +16,8 @@ export default function MockPaymentPage() {
   const channelTitle = channel === 'VIETQR'
     ? 'VietQR Sandbox (Ngân hàng 24/7)'
     : channel === 'MOMO'
-    ? 'Ví MoMo Sandbox'
-    : 'Mock Fallback Sandbox'
+      ? 'Ví MoMo Sandbox'
+      : 'Mock Fallback Sandbox'
 
   const [isLoading, setIsLoading] = useState(false)
   const [countdown, setCountdown] = useState(900) // 15 mins
@@ -69,207 +71,109 @@ export default function MockPaymentPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #0f1015)', color: 'var(--text, #f0f0f5)', display: 'flex', flexDirection: 'column' }}>
+    <div className="payment-shell">
       {/* Top Navbar */}
-      <header style={{
-        height: 64,
-        borderBottom: '1px solid var(--line, rgba(255,255,255,0.08))',
-        background: 'rgba(15, 16, 21, 0.85)',
-        backdropFilter: 'blur(12px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 24px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 20, fontWeight: 900, letterSpacing: '0.1em', color: 'var(--gold, #e5a93c)' }}>
-            CINEM
-          </span>
-          <span style={{
-            fontSize: 11,
-            fontWeight: 800,
-            textTransform: 'uppercase',
-            padding: '2px 8px',
-            borderRadius: 4,
-            background: 'rgba(229, 169, 60, 0.15)',
-            color: 'var(--gold, #e5a93c)',
-            border: '1px solid rgba(229, 169, 60, 0.3)'
-          }}>
-            Payment Gateway Sandbox
+      <header className="payment-header">
+        <div className="payment-brand">
+          <Link to="/" className="payment-brand-link">
+            <span className="logo-mark" aria-hidden="true" />
+            <span>Cinem</span>
+          </Link>
+          <span className="payment-sandbox-badge">
+            <Icon name="shield-check" style={{ width: 13, height: 13 }} />
+            <span>Payment Gateway Sandbox</span>
           </span>
         </div>
 
-        <div style={{ fontSize: 13, color: 'var(--muted, #8b8d99)' }}>
+        <div className="payment-header-sub">
           Môi trường mô phỏng thanh toán đồ án
         </div>
       </header>
 
       {/* Main Sandbox Checkout Area */}
-      <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 16px' }}>
-        <div style={{
-          width: '100%',
-          maxWidth: 520,
-          background: 'var(--card-bg, #181920)',
-          border: '1px solid var(--line, rgba(255,255,255,0.1))',
-          borderRadius: 16,
-          boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
-          overflow: 'hidden'
-        }}>
+      <main className="payment-main">
+        <div className="payment-card">
           {/* Card Top Banner */}
-          <div style={{
-            background: 'linear-gradient(135deg, rgba(229, 169, 60, 0.2) 0%, rgba(229, 90, 60, 0.1) 100%)',
-            padding: '24px 28px',
-            borderBottom: '1px solid var(--line, rgba(255,255,255,0.08))'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="payment-banner payment-banner--gold">
+            <div className="payment-banner-row">
               <div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold, #e5a93c)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {channelTitle}
-                </div>
-                <h2 style={{ fontSize: 20, fontWeight: 800, margin: '4px 0 0', color: '#fff' }}>
-                  Xác nhận giao dịch thử nghiệm
-                </h2>
+                <div className="payment-eyebrow">{channelTitle}</div>
+                <h2 className="payment-title">Xác nhận giao dịch thử nghiệm</h2>
               </div>
-              <div style={{
-                textAlign: 'right',
-                background: 'rgba(0,0,0,0.3)',
-                padding: '6px 12px',
-                borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.06)'
-              }}>
-                <div style={{ fontSize: 10, color: 'var(--muted, #8b8d99)', textTransform: 'uppercase' }}>Hết hạn sau</div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: countdown < 120 ? '#ef4444' : 'var(--gold, #e5a93c)' }}>
-                  {formatCountdown(countdown)}
+
+              <div className="payment-timer">
+                <div className="payment-timer-label">Hết hạn sau</div>
+                <div className={`payment-timer-value ${countdown < 120 ? 'payment-timer-value--danger' : ''}`}>
+                  <Icon name="clock" style={{ width: 14, height: 14 }} />
+                  <span>{formatCountdown(countdown)}</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Card Body */}
-          <div style={{ padding: '28px' }}>
+          <div className="payment-body">
             {errorMsg && (
-              <div style={{
-                padding: '12px 16px',
-                borderRadius: 8,
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                color: '#ef4444',
-                fontSize: 13,
-                marginBottom: 20
-              }}>
+              <div className="payment-alert">
                 <div role="alert">{errorMsg}</div>
                 {needsStatusCheck && (
-                  <Link to="/my-tickets" className="btn btn-ghost" style={{ display: 'inline-flex', marginTop: 10 }}>
-                    Tra cứu trạng thái đơn
-                  </Link>
+                  <div className="payment-alert-action">
+                    <Link to="/my-tickets" className="btn btn-ghost btn-sm">
+                      Tra cứu trạng thái đơn
+                    </Link>
+                  </div>
                 )}
               </div>
             )}
 
-            <div style={{
-              background: 'rgba(255,255,255,0.02)',
-              border: '1px solid var(--line, rgba(255,255,255,0.06))',
-              borderRadius: 12,
-              padding: '16px 20px',
-              marginBottom: 24
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: 13 }}>
-                <span style={{ color: 'var(--muted, #8b8d99)' }}>Mã đơn hàng:</span>
-                <span style={{ fontWeight: 700, color: 'var(--text, #f0f0f5)', fontFamily: 'monospace', fontSize: 14 }}>
-                  {orderCode || 'N/A'}
+            <div className="payment-summary">
+              <div className="payment-summary-row">
+                <span className="payment-summary-label">Mã đơn hàng:</span>
+                <span className="payment-summary-code">{orderCode || 'N/A'}</span>
+              </div>
+              <div className="payment-summary-row">
+                <span className="payment-summary-label">Cổng thanh toán:</span>
+                <span className="payment-summary-channel">{channelTitle}</span>
+              </div>
+              <div className="payment-summary-row">
+                <span className="payment-summary-label">Trạng thái:</span>
+                <span className="payment-status-pill">
+                  <span className="payment-status-dot" aria-hidden="true" />
+                  <span>Đang chờ khách thanh toán</span>
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: 13 }}>
-                <span style={{ color: 'var(--muted, #8b8d99)' }}>Cổng thanh toán:</span>
-                <span style={{ fontWeight: 700, color: 'var(--gold, #e5a93c)' }}>
-                  {channelTitle}
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: 13 }}>
-                <span style={{ color: 'var(--muted, #8b8d99)' }}>Trạng thái:</span>
-                <span style={{ fontWeight: 700, color: '#38bdf8' }}>
-                  Đang chờ khách thanh toán
-                </span>
-              </div>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                paddingTop: 12,
-                borderTop: '1px dashed var(--line, rgba(255,255,255,0.1))',
-                fontSize: 15
-              }}>
-                <span style={{ fontWeight: 700, color: 'var(--text, #f0f0f5)' }}>Số tiền cần thanh toán:</span>
-                <span style={{ fontWeight: 900, color: 'var(--gold, #e5a93c)', fontSize: 18 }}>
-                  {formatPrice(amount)}
-                </span>
+              <div className="payment-summary-total">
+                <span className="payment-summary-total-label">Số tiền cần thanh toán:</span>
+                <span className="payment-summary-total-amount">{formatPrice(amount)}</span>
               </div>
             </div>
 
-            <div style={{
-              background: 'rgba(56, 189, 248, 0.08)',
-              border: '1px solid rgba(56, 189, 248, 0.2)',
-              borderRadius: 8,
-              padding: '12px 16px',
-              fontSize: 12,
-              color: '#93c5fd',
-              lineHeight: 1.5,
-              marginBottom: 28
-            }}>
-              💡 <strong>Lưu ý kiểm thử (UCS 4.2.2.3):</strong> Trang này mô phỏng giao thức thanh toán tức thời không phụ thuộc kết nối internet đến cổng ngoài, đảm bảo buổi thuyết trình / demo không bị gián đoạn.
+            <div className="payment-note">
+              <Icon name="shield-check" className="ico payment-note-ico" />
+              <div>
+                <strong>Lưu ý kiểm thử (UCS 4.2.2.3):</strong> Trang này mô phỏng giao thức thanh toán tức thời không phụ thuộc kết nối internet đến cổng ngoài, đảm bảo buổi thuyết trình / demo không bị gián đoạn.
+              </div>
             </div>
 
             {/* Action Buttons */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="payment-actions">
               <button
                 type="button"
+                className="payment-btn payment-btn-confirm"
                 disabled={isLoading || needsStatusCheck || countdown === 0}
                 onClick={() => handleSimulatePayment(true)}
-                style={{
-                  width: '100%',
-                  padding: '14px 20px',
-                  borderRadius: 10,
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  color: '#fff',
-                  fontSize: 15,
-                  fontWeight: 800,
-                  cursor: isLoading ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 4px 15px rgba(16, 185, 129, 0.35)',
-                  transition: 'all 0.2s ease',
-                  opacity: isLoading ? 0.7 : 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8
-                }}
               >
-                <span>✓</span>
+                <Icon name="check" />
                 <span>{isLoading ? 'Đang xử lý...' : 'Xác nhận thanh toán thành công (Simulate 00)'}</span>
               </button>
 
               <button
                 type="button"
+                className="payment-btn payment-btn-cancel"
                 disabled={isLoading || needsStatusCheck || countdown === 0}
                 onClick={() => handleSimulatePayment(false)}
-                style={{
-                  width: '100%',
-                  padding: '12px 20px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  color: '#ef4444',
-                  fontSize: 14,
-                  fontWeight: 700,
-                  cursor: isLoading ? 'not-allowed' : 'pointer',
-                  transition: 'all 0.2s ease',
-                  opacity: isLoading ? 0.7 : 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8
-                }}
               >
-                <span>✕</span>
+                <Icon name="x" />
                 <span>Hủy giao dịch (Simulate 24)</span>
               </button>
             </div>
@@ -279,4 +183,3 @@ export default function MockPaymentPage() {
     </div>
   )
 }
-

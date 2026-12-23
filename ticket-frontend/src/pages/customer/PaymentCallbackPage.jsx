@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom'
+import { Icon } from '../../components/common/Icons'
 import { paymentService } from '../../services/paymentService'
 import { ticketingService } from '../../services/ticketingService'
+import '../../styles/payment.css'
 
 export default function PaymentCallbackPage() {
   const [searchParams] = useSearchParams()
@@ -48,7 +50,11 @@ export default function PaymentCallbackPage() {
       const mockSuccess = searchParams.get('mockSuccess')
       const orderCode = searchParams.get('orderCode')
       const channelParam = searchParams.get('channel') || 'MOCK_FALLBACK'
-      const channelLabel = channelParam === 'VIETQR' ? 'VietQR Sandbox' : channelParam === 'MOMO' ? 'Ví MoMo Sandbox' : 'Mock Fallback Sandbox'
+      const channelLabel = channelParam === 'VIETQR'
+        ? 'VietQR Sandbox'
+        : channelParam === 'MOMO'
+          ? 'Ví MoMo Sandbox'
+          : 'Mock Fallback Sandbox'
 
       if (mockSuccess === 'true' && orderCode) {
         const stateBooking = location.state?.booking || null
@@ -119,156 +125,100 @@ export default function PaymentCallbackPage() {
   const vnd = (val) => new Intl.NumberFormat('vi-VN').format(val || 0) + ' đ'
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #0f1015)', color: 'var(--text, #f0f0f5)', display: 'flex', flexDirection: 'column' }}>
+    <div className="payment-shell">
       {/* Top Header */}
-      <header style={{
-        height: 64,
-        borderBottom: '1px solid var(--line, rgba(255,255,255,0.08))',
-        background: 'rgba(15, 16, 21, 0.85)',
-        backdropFilter: 'blur(12px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 24px'
-      }}>
-        <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 20, fontWeight: 900, letterSpacing: '0.1em', color: 'var(--gold, #e5a93c)' }}>
-            CINEM
-          </span>
-          <span style={{ fontSize: 13, color: 'var(--muted, #8b8d99)' }}>&bull; Kết quả thanh toán</span>
-        </Link>
-        <Link to="/" style={{ color: 'var(--gold, #e5a93c)', fontSize: 13, textDecoration: 'none', fontWeight: 600 }}>
+      <header className="payment-header">
+        <div className="payment-brand">
+          <Link to="/" className="payment-brand-link">
+            <span className="logo-mark" aria-hidden="true" />
+            <span>Cinem</span>
+          </Link>
+          <span className="payment-header-sub">&bull; Kết quả thanh toán</span>
+        </div>
+        <Link to="/" className="payment-header-home">
           Trang chủ
         </Link>
       </header>
 
       {/* Main Content */}
-      <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 16px' }}>
-        <div style={{
-          width: '100%',
-          maxWidth: 580,
-          background: 'var(--card-bg, #181920)',
-          border: '1px solid var(--line, rgba(255,255,255,0.1))',
-          borderRadius: 20,
-          boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
-          overflow: 'hidden',
-          textAlign: 'center'
-        }}>
-
+      <main className="payment-main">
+        <div className="payment-card payment-card--wide">
           {/* 1. STATE: VERIFYING */}
           {status === 'verifying' && (
-            <div style={{ padding: '60px 24px' }}>
-              <div style={{
-                width: 56,
-                height: 56,
-                borderRadius: '50%',
-                border: '3px solid rgba(229, 169, 60, 0.2)',
-                borderTopColor: 'var(--gold, #e5a93c)',
-                animation: 'spin 1s linear infinite',
-                margin: '0 auto 24px'
-              }} />
-              <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>Đang xác thực kết quả thanh toán</h2>
-              <p style={{ color: 'var(--muted, #8b8d99)', fontSize: 14 }}>
+            <div className="payment-verifying">
+              <div className="payment-spinner" aria-hidden="true" />
+              <h2 className="payment-title">Đang xác thực kết quả thanh toán</h2>
+              <p className="payment-subtitle" style={{ marginTop: 8 }}>
                 Hệ thống đang kiểm tra chữ ký số HMAC và trạng thái giao dịch từ cổng thanh toán...
               </p>
-              <style>{`
-                @keyframes spin {
-                  0% { transform: rotate(0deg); }
-                  100% { transform: rotate(360deg); }
-                }
-              `}</style>
             </div>
           )}
 
           {/* 2. STATE: SUCCESS */}
           {status === 'success' && (
             <div>
-              {/* Header Banner */}
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.1) 100%)',
-                padding: '32px 24px',
-                borderBottom: '1px solid var(--line, rgba(255,255,255,0.08))'
-              }}>
-                <div style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: '50%',
-                  background: 'rgba(16, 185, 129, 0.2)',
-                  color: '#10b981',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 32,
-                  marginBottom: 16
-                }}>
-                  ✓
+              <div className="payment-banner payment-banner--success">
+                <div className="payment-status-circle payment-status-circle--success" aria-hidden="true">
+                  <Icon name="check" />
                 </div>
-                <h2 style={{ fontSize: 24, fontWeight: 900, margin: '0 0 6px', color: '#fff' }}>
-                  Thanh toán thành công!
-                </h2>
-                <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, margin: 0 }}>
+                <h2 className="payment-title--lg">Thanh toán thành công!</h2>
+                <p className="payment-subtitle">
                   Giao dịch đã được ghi nhận. Bạn có thể xem vé điện tử bên dưới hoặc tra cứu lại bằng mã đơn.
                 </p>
               </div>
 
-              {/* Order Recap */}
-              <div style={{ padding: '28px 24px', textAlign: 'left' }}>
-                <div style={{
-                  background: 'rgba(229, 169, 60, 0.06)',
-                  border: '1px dashed var(--gold, #e5a93c)',
-                  borderRadius: 14,
-                  padding: '20px',
-                  marginBottom: 24
-                }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted, #8b8d99)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                    MÃ ĐẶT VÉ CINEM
-                  </div>
-                  <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--gold, #e5a93c)', letterSpacing: '0.05em', margin: '4px 0 12px' }}>
+              <div className="payment-body">
+                <div className="payment-receipt">
+                  <div className="payment-receipt-label">MÃ ĐẶT VÉ CINEM</div>
+                  <div className="payment-receipt-code">
                     {result?.orderCode || booking?.orderCode}
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, fontSize: 13, borderTop: '1px dashed rgba(229, 169, 60, 0.2)', paddingTop: 12 }}>
+                  <div className="payment-receipt-grid">
                     <div>
-                      <span style={{ color: 'var(--muted, #8b8d99)' }}>Số tiền thanh toán:</span>
-                      <div style={{ fontWeight: 800, color: 'var(--gold, #e5a93c)', fontSize: 16 }}>
+                      <div className="payment-receipt-k">Số tiền thanh toán:</div>
+                      <div className="payment-receipt-v--gold">
                         {vnd(result?.amount || booking?.totalAmount)}
                       </div>
                     </div>
                     <div>
-                      <span style={{ color: 'var(--muted, #8b8d99)' }}>Cổng thanh toán:</span>
-                      <div style={{ fontWeight: 700, color: 'var(--text, #f0f0f5)' }}>
+                      <div className="payment-receipt-k">Cổng thanh toán:</div>
+                      <div className="payment-receipt-v">
                         {result?.paymentChannel || 'VNPAY Sandbox'}
                       </div>
                     </div>
                     {result?.transactionId && (
                       <div>
-                        <span style={{ color: 'var(--muted, #8b8d99)' }}>Mã giao dịch:</span>
-                        <div style={{ fontWeight: 600, color: 'var(--text, #f0f0f5)', fontFamily: 'monospace' }}>
+                        <div className="payment-receipt-k">Mã giao dịch:</div>
+                        <div className="payment-receipt-v payment-receipt-v--mono">
                           {result.transactionId}
                         </div>
                       </div>
                     )}
                     <div>
-                      <span style={{ color: 'var(--muted, #8b8d99)' }}>Trạng thái đơn:</span>
-                      <div style={{ fontWeight: 800, color: '#10b981' }}>
-                        ĐÃ THANH TOÁN (PAID)
-                      </div>
+                      <div className="payment-receipt-k">Trạng thái đơn:</div>
+                      <div className="payment-receipt-v--paid">ĐÃ THANH TOÁN (PAID)</div>
                     </div>
                   </div>
 
                   {booking && (
-                    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px dashed rgba(229, 169, 60, 0.2)', fontSize: 13 }}>
+                    <div className="payment-booking-meta">
                       <div>Phim: <strong>{booking.movieTitle}</strong></div>
-                      <div style={{ marginTop: 2, color: 'var(--muted, #8b8d99)' }}>
-                        Phòng: <strong>{booking.roomName}</strong> &bull; Suất: <strong>{(booking.startTime || booking.showtimeStart) ? new Date(booking.startTime || booking.showtimeStart).toLocaleString('vi-VN') : 'Chưa có giờ chiếu'}</strong>
+                      <div className="payment-booking-meta-muted">
+                        Phòng: <strong>{booking.roomName}</strong> &bull; Suất:{' '}
+                        <strong>
+                          {(booking.startTime || booking.showtimeStart)
+                            ? new Date(booking.startTime || booking.showtimeStart).toLocaleString('vi-VN')
+                            : 'Chưa có giờ chiếu'}
+                        </strong>
                       </div>
                       {booking.tickets && booking.tickets.length > 0 && (
-                        <div style={{ marginTop: 4 }}>
+                        <div>
                           Ghế đã chọn: <strong>{booking.tickets.map((t) => t.seatCode).join(', ')}</strong>
                         </div>
                       )}
                       {booking.fnbItems && booking.fnbItems.length > 0 && (
-                        <div style={{ marginTop: 4, color: 'var(--gold, #e5a93c)' }}>
+                        <div className="payment-booking-meta-fnb">
                           Bắp nước: {booking.fnbItems.map((i) => `${i.itemName} (×${i.quantity})`).join(', ')}
                         </div>
                       )}
@@ -278,38 +228,24 @@ export default function PaymentCallbackPage() {
 
                 {/* Tickets Stubs Recap */}
                 {booking?.tickets && booking.tickets.length > 0 && (
-                  <div style={{ marginBottom: 24 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, color: 'var(--muted, #8b8d99)', textTransform: 'uppercase' }}>
+                  <div>
+                    <div className="payment-tickets-head">
                       Danh sách vé điện tử ({booking.tickets.length} vé)
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="payment-tickets-list">
                       {booking.tickets.map((t, idx) => (
                         <div
                           key={t.ticketCode || t.ticketUuid || t.seatCode || idx}
-                          style={{
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid var(--line, rgba(255,255,255,0.08))',
-                            borderRadius: 10,
-                            padding: '10px 16px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between'
-                          }}
+                          className="payment-ticket-row"
                         >
                           <div>
-                            <span style={{ fontWeight: 800, color: 'var(--gold, #e5a93c)', fontSize: 15, marginRight: 8 }}>
-                              Ghế {t.seatCode}
-                            </span>
-                            <span style={{ fontSize: 11, padding: '2px 6px', borderRadius: 4, background: 'rgba(255,255,255,0.06)', color: 'var(--muted, #8b8d99)' }}>
-                              {t.seatType || 'STANDARD'}
-                            </span>
-                            <div style={{ fontSize: 12, color: 'var(--muted, #8b8d99)', fontFamily: 'monospace', marginTop: 2 }}>
-                              Mã vé: {t.ticketCode}
-                            </div>
+                            <span className="payment-ticket-seat">Ghế {t.seatCode}</span>
+                            <span className="payment-ticket-type">{t.seatType || 'STANDARD'}</span>
+                            <div className="payment-ticket-code">Mã vé: {t.ticketCode}</div>
                           </div>
                           <div style={{ textAlign: 'right' }}>
-                            <div style={{ fontWeight: 700, fontSize: 14 }}>{vnd(t.unitPrice)}</div>
-                            <span style={{ fontSize: 11, color: '#10b981', fontWeight: 700 }}>Hợp lệ</span>
+                            <div className="payment-ticket-price">{vnd(t.unitPrice)}</div>
+                            <span className="payment-ticket-valid">Hợp lệ</span>
                           </div>
                         </div>
                       ))}
@@ -318,55 +254,27 @@ export default function PaymentCallbackPage() {
                 )}
 
                 {/* Actions */}
-                <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
+                <div className="payment-actions payment-actions--row">
                   <button
                     type="button"
+                    className="payment-btn payment-btn-gold"
                     onClick={() => navigate('/my-tickets')}
-                    style={{
-                      flex: 1,
-                      padding: '12px 18px',
-                      borderRadius: 10,
-                      border: 'none',
-                      background: 'var(--gold, #e5a93c)',
-                      color: '#000',
-                      fontSize: 14,
-                      fontWeight: 800,
-                      cursor: 'pointer'
-                    }}
                   >
                     Xem vé của tôi
                   </button>
 
                   <button
                     type="button"
+                    className="payment-btn payment-btn-secondary"
                     onClick={() => window.print()}
-                    style={{
-                      padding: '12px 18px',
-                      borderRadius: 10,
-                      border: '1px solid var(--line, rgba(255,255,255,0.2))',
-                      background: 'rgba(255,255,255,0.05)',
-                      color: 'var(--text, #f0f0f5)',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
                   >
                     In vé
                   </button>
 
                   <button
                     type="button"
+                    className="payment-btn payment-btn-ghost"
                     onClick={() => navigate('/')}
-                    style={{
-                      padding: '12px 18px',
-                      borderRadius: 10,
-                      border: '1px solid var(--line, rgba(255,255,255,0.1))',
-                      background: 'transparent',
-                      color: 'var(--muted, #8b8d99)',
-                      fontSize: 14,
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
                   >
                     Trang chủ
                   </button>
@@ -375,98 +283,81 @@ export default function PaymentCallbackPage() {
             </div>
           )}
 
+          {/* 3. STATE: UNKNOWN */}
           {status === 'unknown' && (
-            <div role="status" style={{ padding: '28px 24px', textAlign: 'left' }}>
-              <h2>Chưa xác nhận được thanh toán</h2>
-              <p>{errorMessage}</p>
-              {result?.orderCode && <p>Mã đơn hàng: <strong>{result.orderCode}</strong></p>}
-              <Link to="/my-tickets" className="btn btn-gold">Tra cứu trạng thái đơn</Link>
+            <div role="status">
+              <div className="payment-banner payment-banner--warn">
+                <div className="payment-status-circle payment-status-circle--warn" aria-hidden="true">
+                  <Icon name="clock" />
+                </div>
+                <h2 className="payment-title--lg">Chưa xác nhận được thanh toán</h2>
+                <p className="payment-subtitle">{errorMessage}</p>
+              </div>
+              <div className="payment-body">
+                {result?.orderCode && (
+                  <div className="payment-summary">
+                    <div className="payment-summary-row" style={{ marginBottom: 0 }}>
+                      <span className="payment-summary-label">Mã đơn hàng:</span>
+                      <strong className="payment-summary-code">{result.orderCode}</strong>
+                    </div>
+                  </div>
+                )}
+                <div className="payment-actions payment-actions--row">
+                  <Link to="/my-tickets" className="payment-btn payment-btn-gold">
+                    Tra cứu trạng thái đơn
+                  </Link>
+                  <button
+                    type="button"
+                    className="payment-btn payment-btn-secondary"
+                    onClick={() => navigate('/')}
+                  >
+                    Trang chủ
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
-          {/* 3. STATE: FAILED */}
+          {/* 4. STATE: FAILED */}
           {status === 'failed' && (
             <div>
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(185, 28, 28, 0.1) 100%)',
-                padding: '32px 24px',
-                borderBottom: '1px solid var(--line, rgba(255,255,255,0.08))'
-              }}>
-                <div style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: '50%',
-                  background: 'rgba(239, 68, 68, 0.2)',
-                  color: '#ef4444',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 32,
-                  marginBottom: 16
-                }}>
-                  ✕
+              <div className="payment-banner payment-banner--danger">
+                <div className="payment-status-circle payment-status-circle--danger" aria-hidden="true">
+                  <Icon name="x" />
                 </div>
-                <h2 style={{ fontSize: 24, fontWeight: 900, margin: '0 0 6px', color: '#fff' }}>
-                  Giao dịch không thành công
-                </h2>
-                <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, margin: 0 }}>
+                <h2 className="payment-title--lg">Giao dịch không thành công</h2>
+                <p className="payment-subtitle">
                   Thanh toán chưa hoàn tất hoặc khách hàng đã hủy phiên giao dịch.
                 </p>
               </div>
 
-              <div style={{ padding: '28px 24px' }}>
-                <div style={{
-                  padding: '16px',
-                  borderRadius: 10,
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
-                  color: '#f87171',
-                  fontSize: 14,
-                  marginBottom: 24,
-                  textAlign: 'left',
-                  lineHeight: 1.5
-                }}>
+              <div className="payment-body">
+                <div className="payment-alert">
                   <strong>Lý do:</strong> {errorMessage || 'Giao dịch bị từ chối hoặc hết thời gian thanh toán.'}
                   {result?.orderCode && (
-                    <div style={{ marginTop: 8, fontSize: 12, color: 'var(--muted, #8b8d99)' }}>
-                      Mã đơn hàng liên quan: <span style={{ fontFamily: 'monospace' }}>{result.orderCode}</span>
+                    <div style={{ marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>
+                      Mã đơn hàng liên quan:{' '}
+                      <span className="payment-summary-code" style={{ fontSize: 12 }}>
+                        {result.orderCode}
+                      </span>
                     </div>
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: 12 }}>
+                <div className="payment-actions payment-actions--row">
                   <button
                     type="button"
+                    className="payment-btn payment-btn-secondary"
+                    style={{ flex: 1 }}
                     onClick={() => navigate('/')}
-                    style={{
-                      flex: 1,
-                      padding: '12px 18px',
-                      borderRadius: 10,
-                      border: '1px solid var(--line, rgba(255,255,255,0.1))',
-                      background: 'rgba(255,255,255,0.05)',
-                      color: 'var(--text, #f0f0f5)',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
                   >
                     Về trang chủ
                   </button>
 
                   <button
                     type="button"
+                    className="payment-btn payment-btn-gold"
                     onClick={() => navigate('/movies')}
-                    style={{
-                      flex: 1,
-                      padding: '12px 18px',
-                      borderRadius: 10,
-                      border: 'none',
-                      background: 'var(--gold, #e5a93c)',
-                      color: '#000',
-                      fontSize: 14,
-                      fontWeight: 800,
-                      cursor: 'pointer'
-                    }}
                   >
                     Chọn suất chiếu khác
                   </button>
@@ -474,10 +365,8 @@ export default function PaymentCallbackPage() {
               </div>
             </div>
           )}
-
         </div>
       </main>
     </div>
   )
 }
-
