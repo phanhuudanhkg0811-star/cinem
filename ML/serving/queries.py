@@ -291,8 +291,7 @@ def fetch_heatmap(connection: Any, days: int) -> list[dict[str, Any]]:
         try:
             slot = slot_for_clock(row["start_clock"])
         except ValueError:
-            # UC17 has no feature bucket before 10:00; do not let an unrelated
-            # early showtime make the complete heatmap endpoint fail.
+            # Ignore invalid clocks outside operating hours.
             continue
         occupancy = row.get("occupancy")
         if occupancy is None:

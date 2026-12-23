@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 VIETNAM_ZONE = "Asia/Ho_Chi_Minh"
+OPENING = time(8, 0)
 TIME_SLOTS: tuple[str, ...] = ("10:00", "14:00", "18:30", "21:30")
 SLOT_CLOCKS: Mapping[str, time] = {
     "10:00": time(10, 0),
@@ -139,20 +140,21 @@ def _as_clock(value: object) -> time | None:
 
 
 def slot_for_clock(value: object) -> str:
-    """Return the greatest target slot not later than ``value``.
+    """Map a local showtime to a demand bucket without shifting its start.
 
-    This implements the UC17 rule that a shifted showtime such as 21:35 still
-    uses the 21:30 feature bucket.  Times before 10:00 are rejected because
-    they are outside the seed/model slot contract.
+    UC14 allows shows from 08:00. Until the first model anchor, use the
+    morning bucket as a proxy. Later starts use the preceding anchor.
     """
 
     clock = _as_clock(value)
     if clock is None:
         raise ValueError("start_clock is required to assign a UC17 slot")
-    eligible = [slot for slot in TIME_SLOTS if SLOT_CLOCKS[slot] <= clock]
-    if not eligible:
-        raise ValueError(f"start_clock {clock.isoformat()} is before the first UC17 slot")
-    return eligible[-1]
+    if clock < OPENING:
+        raise ValueError(f"start_clock {clock.isoformat()} is before opening time")
+    return next(
+        (slot for slot in reversed(TIME_SLOTS) if SLOT_CLOCKS[slot] <= clock),
+        TIME_SLOTS[0],
+    )
 
 
 def _slug_set(value: object) -> frozenset[str]:

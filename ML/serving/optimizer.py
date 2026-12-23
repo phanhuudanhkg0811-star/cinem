@@ -17,7 +17,7 @@ try:
 except ImportError:  # pragma: no cover - production installs requirements-serve.txt
     cp_model = None
 
-from ML.uc17.features import TIME_SLOTS, build_features, slot_for_clock
+from ML.uc17.features import OPENING, TIME_SLOTS, build_features, slot_for_clock
 
 from .predictor import DemandPredictor
 
@@ -27,7 +27,6 @@ logger = logging.getLogger(f"uvicorn.error.{__name__}")
 VIETNAM_ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 UTC = timezone.utc
 BUFFER = timedelta(minutes=15)
-OPENING = time(8, 0)
 CLOSING = time(1, 0)
 SPECIAL_DAY_COLUMNS = (
     "date_from",

@@ -208,6 +208,13 @@ week, and history before the target Monday. For the current week, already-starte
 slots are skipped. Existing non-cancelled showtimes are returned as locked items;
 Java owns the final Apply transaction through UC14.
 
+UC14 allows starts from 08:00 local time. The model's earliest demand bucket
+is 10:00, so existing shows from 08:00 up to 10:00 use that bucket for
+forecasting, historical features and heatmap averages. This is an estimate
+using the morning bucket. Locked shows keep their actual start and end times
+for display and conflict checks, including the 15-minute cleanup. New AI
+suggestions still start at 10:00 or later.
+
 The daily movie cap is evaluated against the final state across all rooms. If
 `N` is the final number of non-cancelled showtimes for a Vietnam-local day, each
 movie is limited to `max(1, floor(N / 2))`; there is no single-movie exemption.
