@@ -259,6 +259,32 @@ class Uc17OptimizerTest(unittest.TestCase):
         self.assertEqual(len(new_items), 2)
         self.assertEqual(proposal["baselineExpectedRevenue"], proposal["totalExpectedRevenue"])
 
+    def test_baseline_checks_duration_once_per_movie_across_interleaved_rooms(self):
+        # Room 1 starts again at 21:30. Movie 1 would finish cleanup one
+        # minute late. Other rooms' choices cannot fix this conflict.
+        candidates = []
+        references = []
+        for slot in ("18:30", "21:30"):
+            for room_id in range(1, 5):
+                start = datetime.combine(WEEK_START, optimizer_module._slot_time(slot), VIETNAM_ZONE)
+                for movie_id, duration in ((1, 166), (2, 165), (3, 120)):
+                    movie = candidate(movie_id, slot, 100, room_id=room_id, duration=duration)
+                    candidates.append(movie)
+                    if movie_id == (2 if slot == "18:30" else 1):
+                        references.append(optimizer_module._make_new_record(
+                            movie, start, start + timedelta(minutes=duration),
+                            (WEEK_START, room_id, slot),
+                        ))
+        index, movies, _ = optimizer_module._build_candidate_index(candidates)
+        with patch.object(optimizer_module, "_fits_candidate",
+                          wraps=optimizer_module._fits_candidate) as fits:
+            baseline = optimizer_module._baseline_schedule(index, movies, [], references)
+
+        self.assertLessEqual(fits.call_count, len(candidates))
+        self.assertEqual([r["position_key"] for r in baseline],
+                         [r["position_key"] for r in references])
+        self.assertEqual([r["candidate"]["movie_id"] for r in baseline[:4]], [2, 3, 2, 3])
+
     def test_spillover_after_midnight_is_not_returned_as_next_day_item(self):
         candidates = [candidate(1, "21:30", 100, duration=30)]
         existing = {

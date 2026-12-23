@@ -693,9 +693,8 @@ def _baseline_day_schedule(
 ) -> list[dict[str, Any]]:
     """Assign every proposal position while preferring round-robin choices.
 
-    A one-pass round-robin choice can be too long for the next position in the
-    same room.  Backtracking keeps the baseline on the exact proposal slots
-    and tries the next movie in round-robin order when that happens.
+    Each room's next start is fixed. Check the duration and cleanup once
+    per candidate so only the daily movie cap needs backtracking.
     """
 
     references = sorted(
@@ -715,49 +714,38 @@ def _baseline_day_schedule(
         movie_id: existing_movie_counts.get((show_date, movie_id), 0)
         for movie_id in movie_ids
     }
-    records_by_room_day: dict[tuple[date, int], list[dict[str, Any]]] = defaultdict(list)
+    next_start: dict[int, datetime] = {}
+    choices: list[dict[int, dict[str, Any]]] = [{} for _ in references]
+    for index in reversed(range(len(references))):
+        reference = references[index]
+        position_key = reference["position_key"]
+        room_id = int(reference["candidate"]["room_id"])
+        start = reference["start_local"]
+        fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
+        for candidate in candidate_index.get(position_key, []):
+            fits, end = _fits_candidate(candidate, start, fixed_blocks, ())
+            if not fits or (room_id in next_start and end + BUFFER > next_start[room_id]):
+                continue
+            choices[index][candidate["movie_id"]] = _make_new_record(
+                candidate, start, end, position_key
+            )
+        next_start[room_id] = start
 
     def search(index: int, cursor: int) -> list[dict[str, Any]] | None:
         if index == len(references):
             return []
 
-        reference = references[index]
-        position_key = reference["position_key"]
-        room_id = int(reference["candidate"]["room_id"])
-        fixed_blocks = fixed_by_room_day.get((show_date, room_id), [])
-        room_records = records_by_room_day[(show_date, room_id)]
-        pool = candidate_index.get(position_key, [])
-        by_movie = {candidate["movie_id"]: candidate for candidate in pool}
-
         for offset in range(len(movie_ids)):
             movie_index = (cursor + offset) % len(movie_ids)
             movie_id = movie_ids[movie_index]
-            candidate = by_movie.get(movie_id)
-            if candidate is None or counts.get(movie_id, 0) >= cap:
+            record = choices[index].get(movie_id)
+            if record is None or counts[movie_id] >= cap:
                 continue
-
-            fits, end = _fits_candidate(
-                candidate,
-                reference["start_local"],
-                fixed_blocks,
-                room_records,
-            )
-            if not fits:
-                continue
-
-            record = _make_new_record(
-                candidate,
-                reference["start_local"],
-                end,
-                position_key,
-            )
-            room_records.append(record)
-            counts[movie_id] = counts.get(movie_id, 0) + 1
+            counts[movie_id] += 1
             suffix = search(index + 1, (movie_index + 1) % len(movie_ids))
             if suffix is not None:
                 return [record, *suffix]
             counts[movie_id] -= 1
-            room_records.pop()
 
         return None
 
